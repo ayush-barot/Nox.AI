@@ -1,9 +1,26 @@
-import {createHash,timingSafeEqual} from 'node:crypto';
+import {createHash,createHmac,randomBytes,timingSafeEqual} from 'node:crypto';
 // Never log prompts, provider keys, access codes or upstream error bodies.
 const headers={'cache-control':'no-store','x-content-type-options':'nosniff'};
 const reply=(body,status=200)=>Response.json(body,{status,headers});
 const digest=s=>createHash('sha256').update(s).digest();
-let windowStart=0,requests=0,active=0;
+let windowStart=0,requests=0,active=0,loginWindow=0,loginAttempts=0;
+const cookieName='__Host-nox_session',sessionSeconds=30*24*60*60;
+const signature=payload=>createHmac('sha256',process.env.NOX_ACCESS_CODE).update('nox-session-v30:'+payload).digest('base64url');
+const same=(a,b)=>timingSafeEqual(digest(a),digest(b));
+function authenticated(req){
+ if((process.env.NOX_ACCESS_CODE||'').length<16)return false;
+ const token=(req.headers.get('cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookieName+'='))?.slice(cookieName.length+1)||'';
+ if(!/^[0-9]{10}\.[A-Za-z0-9_-]{32}\.[A-Za-z0-9_-]{43}$/.test(token))return false;
+ const [expiry,nonce,mac]=token.split('.');
+ const now=Math.floor(Date.now()/1000);
+ return Number(expiry)>now&&Number(expiry)<=now+sessionSeconds&&same(mac,signature(expiry+'.'+nonce));
+}
+function sessionReply(clear=false){
+ const expiry=Math.floor(Date.now()/1000)+sessionSeconds;
+ const payload=expiry+'.'+randomBytes(24).toString('base64url');
+ const value=clear?'':payload+'.'+signature(payload);
+ return Response.json({authenticated:!clear},{headers:{...headers,'set-cookie':cookieName+'='+value+'; Path=/; Max-Age='+(clear?0:sessionSeconds)+'; HttpOnly; Secure; SameSite=Strict'}});
+}
 const providers=(deep)=>[
  {name:'Groq',model:deep?'openai/gpt-oss-120b':'openai/gpt-oss-20b',url:'https://api.groq.com/openai/v1/chat/completions',key:process.env.GROQ_API_KEY},
  {name:'Gemini',model:'gemini-3.5-flash-lite',url:'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',key:process.env.GEMINI_API_KEY},
@@ -32,12 +49,20 @@ async function* lines(body){
  finally{try{await reader.cancel()}catch{}reader.releaseLock()}
 }
 export default {async fetch(req){
- if(req.method==='GET')return reply({cloud:enabled(),accessRequired:true,version:'28',setup:enabled()?'ready':(process.env.NOX_ACCESS_CODE||'').length<16?'access-code-missing-or-too-short':'provider-configuration-missing'});
+ if(req.method==='GET')return reply({cloud:enabled(),authenticated:authenticated(req),accessRequired:true,version:'30',setup:enabled()?'ready':(process.env.NOX_ACCESS_CODE||'').length<16?'access-code-missing-or-too-short':'provider-configuration-missing'});
  if(req.method!=='POST')return reply({error:'Method not allowed'},405);
- if(!enabled())return reply({error:'Cloud access not configured'},503);
  if(req.headers.get('origin')!==new URL(req.url).origin)return reply({error:'Origin denied'},403);
- const token=req.headers.get('x-nox-access')||'';
- if(token.length>256||!timingSafeEqual(digest(token),digest(process.env.NOX_ACCESS_CODE)))return reply({error:'Invalid access code'},401);
+ if(req.headers.get('x-nox-session-action')==='logout')return Response.json({authenticated:false},{headers:{...headers,'set-cookie':cookieName+'=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict'}});
+ if(!enabled())return reply({error:'Cloud access not configured'},503);
+ if(req.headers.get('x-nox-session-action')==='login'){
+  const token=req.headers.get('x-nox-access')||'';
+  if(Date.now()-loginWindow>60000){loginWindow=Date.now();loginAttempts=0}
+  if(loginAttempts>=8)return reply({error:'Too many attempts. Try again shortly.'},429);
+  loginAttempts++;
+  if(token.length<16||token.length>256||!same(token,process.env.NOX_ACCESS_CODE))return reply({error:'Invalid access code'},401);
+  return sessionReply();
+ }
+ if(!authenticated(req))return reply({error:'Session expired. Sign in again.'},401);
  if(!(req.headers.get('content-type')||'').startsWith('application/json'))return reply({error:'JSON required'},415);
  const size=Number(req.headers.get('content-length')||0);if(size>160000)return reply({error:'Request too large'},413);
  let input;
