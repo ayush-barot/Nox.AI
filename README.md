@@ -63,6 +63,10 @@ V33.1 fixes inline-script HTML tokenization that could prevent the composer and 
 
 New chat opens in the Work-style layout by default. Chat/Work switches are remembered locally; the Work home offers real shortcuts to projects, file upload, plugins, and drafting prompts. It is a workspace UI, not a separate autonomous computer-use agent. The Images sidebar item and composer icon open a dedicated Image Studio with prompt examples and a live provider readiness check. `https://nox.devs.surf/?images=1` opens it directly. Generation remains disabled until the Cloudflare credentials are configured. Existing code cards, blue message bubbles, and cloud sign-in are retained.
 
+## V35 — in-chat image workflows
+
+The separate Image Studio is removed. Image prompts and optional attached reference photos are handled in the regular composer. FLUX.2 Klein 4B supports generation, reference edits, AI merging, variations (up to three), and approximate reference-based outpainting once Cloudflare Workers AI Free credentials are configured. Cloud image processing requires explicit first-use consent; no paid fallback. Local browser tools provide simple border-color background removal, PNG transparency, canvas expansion, collage, interpolation resizing up to 4096 px, and a camera-zoom animated GIF. These are not neural segmentation, super-resolution, masked inpainting or AI video. Results and references use IndexedDB; chat metadata is saved locally. No cloud image provider can be tested without credentials. Image understanding/OCR and pixel-precise mask editing are not implemented in this new pipeline.
+
 ## Roadmap
 
 - Real-device and model evaluation, mobile layout and accessibility.

@@ -19,7 +19,7 @@ dialog{width:min(440px,94vw);border:1px solid var(--line);background:var(--card)
 <div id=businessHome hidden><b>Nox Business · Free</b><p>Stored on this browser · Single user</p><button id=profileBtn>Company profile</button><button id=quoteBtn>Build a quote</button><button id=example>Run profit example</button></div><article><section id=thread></section></article>
 <dialog id="cloudSetup29" aria-labelledby="cloudHeading29" style="width:min(430px,92vw);max-height:85vh;overflow:auto;padding:24px;border:1px solid var(--line);border-radius:20px;background:var(--card);color:inherit">
 <h2 id="cloudHeading29" style="font-size:22px;margin:0 0 12px">Sign in to Nox</h2>
-<small id="cloudConsent29" style="display:block;line-height:1.5;margin:8px 0 14px">Cloud AI sends your messages and recent chat context to Groq, Gemini or OpenRouter. Free providers may retain or use prompts. Avoid sensitive information. Signing in enables this processing.</small>
+<small id="cloudConsent29" style="display:block;line-height:1.5;margin:8px 0 14px">Cloud AI sends your messages and recent chat context to Groq, Gemini or OpenRouter. Image creation and cloud edits send prompts and selected references to Cloudflare Workers AI. Free providers may retain or use prompts. Avoid sensitive information. Signing in enables this processing.</small>
 <label for="cloudCode29" style="padding:0;font-size:13px;margin:8px 0 4px">Private access code</label>
 <input id="cloudCode29" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" maxlength="256" placeholder="Enter your access code" style="width:100%;box-sizing:border-box;border:1px solid var(--line);padding:12px">
 <small style="display:block;margin:8px 0">Stay signed in for up to 30 days on this browser.</small>
@@ -34,18 +34,9 @@ dialog{width:min(440px,94vw);border:1px solid var(--line);background:var(--card)
 #codePreview33{width:min(920px,96vw);max-height:90dvh;padding:16px}#codePreview33 iframe{display:block;height:min(62vh,620px);border-radius:10px;margin-top:12px;background:white}#codePreview33 small{display:block;line-height:1.5;margin-top:6px}
 @media(max-width:550px){#thread .code33{border-radius:14px}.code33 pre{font-size:11.5px;max-height:340px;padding:8px 12px 14px}.code33-head{padding:7px 9px}.code33-controls button{padding:5px}}
 </style>
-<dialog id="imageStudio34" aria-labelledby="imageHeading34">
-<div class="image34-header"><h2 id="imageHeading34">Create an image</h2><button type="button" id="closeImage34" aria-label="Close image studio">×</button></div>
-<p class="image34-desc">Describe what you want to create.</p>
-<textarea id="imagePrompt34" rows="4" maxlength="2048" placeholder="A cinematic mountain landscape at sunrise…"></textarea>
-<div class="image34-examples"><button type="button" data-prompt="A futuristic city at night, cinematic lighting and vivid blue tones">Futuristic city</button><button type="button" data-prompt="A minimal modern product photograph of white sneakers on a studio background">Product photo</button><button type="button" data-prompt="A peaceful mountain landscape, misty morning, realistic photography">Landscape</button></div>
-<small id="imageStatus34" role="status">Checking image service…</small>
-<a id="imageSetup34" href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener noreferrer" hidden>Set up free Cloudflare Workers AI</a>
-<div class="image34-bottom"><button id="imageRefresh34" type="button">Check connection</button><button id="imageCreate34" type="button" class="primary" disabled>Create image</button></div>
-</dialog>
 <dialog id="codePreview33"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Website preview</h2><button type="button" id="closePreview33">Close</button></div><small>Isolated preview. External assets and requests are restricted. Run only code you trust.</small><div id="previewHost33"></div></dialog>
-<form><div id=ragOptions hidden><label style="font-size:13px;width:fit-content"><input type=checkbox id=semantic>Meaning search · extra model download</label></div><small id=label></small><button type=button hidden id=remove>×</button><textarea id=q rows=1 placeholder="Work with Nox" maxlength=6000 required></textarea><footer>
-<button type=button id=plus title="Add files and more" data-i=plus></button><input id=file multiple type=file hidden accept=".md,.txt,.csv,.pdf,.json,.py,.js,.html,.png,.jpg,.jpeg,.docx,.xlsx">
+<form><div id="imageRefs35" hidden aria-label="Attached images"></div><div id="imageMode35" hidden><span id="imageModeLabel35">Create image</span><button type="button" id="imageModeClear35" aria-label="Exit image mode">×</button></div><div id="imageNotice35" hidden role="status"></div><div id=ragOptions hidden><label style="font-size:13px;width:fit-content"><input type=checkbox id=semantic>Meaning search · extra model download</label></div><small id=label></small><button type=button hidden id=remove>×</button><textarea id=q rows=1 placeholder="Work with Nox" maxlength=6000 required></textarea><footer>
+<button type=button id=plus title="Add files and more" data-i=plus></button><input id=file multiple type=file hidden accept=".md,.txt,.csv,.pdf,.json,.py,.js,.html,.png,.jpg,.jpeg,.webp,.gif,.docx,.xlsx">
 <button type=button id=tools data-i=tools>Tools</button><button type=button id=wiki data-i=globe title="Search Wikipedia">Search<span class=wide>Wikipedia</span></button>
 <button type=button id=stats hidden>Analyze CSV</button><select id=model hidden aria-label="Model"></select><button type=button id=img32Button class=img32-trigger hidden title="Create an image">Image</button><button id=pick24 type=button aria-expanded=false aria-controls=speed24><span>Default</span></button><button type=button id=refresh title="Model manager" data-i=info></button><button type=button id=mic title="Dictate" data-i=mic></button><button type=button id=voiceOpen data-i=mic title="Voice chat">Voice</button><button type=button id=stop title="Stop generating" hidden data-i=stop></button><button id=send title="Send message" data-i=send></button></footer></form>
 <div id="workbar34" aria-label="Workspace tools" hidden>
@@ -381,7 +372,10 @@ main.empty.work34 #status{position:static;min-height:0;margin:6px auto}main.empt
 @media(max-width:370px){.work34-grid{grid-template-columns:1fr}.work34-grid>button{min-height:unset}#workCards34{margin-bottom:12px}}
 @media(max-height:570px){main.empty.work34:not(.dot25):not(.business34) article{margin-top:18px}main.empty.work34 #workCards34{margin:14px auto}main.empty.work34 form{margin-top:0}main.empty.work34 #footnote{display:none}}
 </style>
-<script src="./office.js"></script><script src="./advanced.js"></script><script src="./context.js"></script><script src="./math.js"></script><script src="./data.js"></script><script src="./session.js"></script><script src="./backup.js"></script><script src="./transfer.js"></script><script src="./rag.js"></script><script>
+<style>
+#imageRefs35{display:flex;gap:7px;flex-wrap:wrap;padding:5px 8px}#imageRefs35 .ref35{position:relative;width:58px;height:58px;border-radius:9px;overflow:hidden;background:var(--hover)}.ref35 img{width:100%;height:100%;object-fit:cover}.ref35 button{position:absolute;top:1px;right:1px;background:#111c;color:white;width:21px;height:21px;padding:0;border-radius:50%;font-size:15px}#imageMode35{display:flex;align-items:center;gap:4px;width:max-content;margin:3px 8px 0;padding:2px 5px 2px 9px;background:#173657;color:#9bceff;border-radius:20px;font-size:12px}#imageMode35 button{padding:1px 5px}#imageNotice35{font-size:12px;padding:5px 9px;line-height:1.45;color:var(--muted)}#imageNotice35 button{font-size:12px;text-decoration:underline;padding:3px}#thread .ref35-history{display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin:6px 0}.ref35-history img{width:88px;height:88px;border-radius:10px;object-fit:cover}.img35-batch{display:grid;gap:10px}.img35-label{display:block;color:var(--muted);font-size:12px;margin-top:5px}.img32-actions{margin-bottom:10px}.img32-actions button{font-size:11px}.img35-error{font-size:13px;color:var(--muted);line-height:1.5}
+</style>
+<script src="./office.js"></script><script src="./advanced.js"></script><script src="./context.js"></script><script src="./math.js"></script><script src="./data.js"></script><script src="./session.js"></script><script src="./backup.js"></script><script src="./transfer.js"></script><script src="./rag.js"></script><script src="./images-v35.js"></script><script>
 const $=id=>document.getElementById(id), mobile=()=>innerWidth<=700
 const business=['#business','#business-example'].includes(location.hash),ns=business?'biz.':''
 let company=JSON.parse(localStorage['biz.company']||'{}')
@@ -444,7 +438,7 @@ function render(){
  let a=document.querySelector('article');a.scrollTop=a.scrollHeight
 }
 let activeSet=''
-function clearFile(){activeSet='';dataReport=null;resetIndex();$('ragOptions').hidden=true;citations=[];$('stats').hidden=true;doc='';$('file').value='';$('label').textContent='';$('remove').hidden=true}
+function clearFile(){resetImageRefs35();activeSet='';dataReport=null;resetIndex();$('ragOptions').hidden=true;citations=[];$('stats').hidden=true;doc='';$('file').value='';$('label').textContent='';$('remove').hidden=true}
 function openChat(c,isDot=!!meta(c).dot25){if(busy||reading)return;dot25=isDot;if(temporary){init24();restoreLength24()}active=c;bot=meta(c).bot||null;temporary=false;notice('');clearFile();$('q').value='';if(mobile())sidebar(true);render();if(c.at(-1)?.refs)notice('Saved excerpts only. Use saved excerpts or reattach original files for new questions.')}
 $('fresh').onclick=()=>openChat([])
 $('menu').onclick=()=>$('side').hidden=!$('side').hidden
@@ -580,7 +574,7 @@ async function initCloud30(){
   cloudAccess=state.authenticated===true;cloudConsent=cloudAccess;
  }catch(e){error=e.message||'Could not connect. Try signing in.'}
  finally{cloudChecking=false;updateCloudMode()}
- if(cloudEligible()&&!cloudAccess&&!busy&&!reading&&!$('imageStudio34').open)showCloudSetup(error);
+ if(cloudEligible()&&!cloudAccess&&!busy&&!reading)showCloudSetup(error);
 }
 $('cloudMode28').onclick=()=>{if(busy||reading||cloudSigning)return;if(cloudMode&&cloudAccess){switchLocal29();return}cloudMode=cloudHost;try{localStorage.setItem(cloudModeKey,'cloud')}catch{}updateCloudMode();initCloud30()};
 $('cloudLocal29').onclick=()=>{if(!busy&&!cloudSigning)switchLocal29()};
@@ -771,103 +765,13 @@ $('ragAll').onclick=()=>{
  if(list.reduce((a,r)=>a+r.text.length,0)>2000000)return alert('Choose a smaller library. Maximum 2 million characters.')
  attachPages(list);$('lib').close();if(mobile())sidebar(true)
 }
-async function refreshImage34(){
- const status=$('imageStatus34'),create=$('imageCreate34'),setup=$('imageSetup34');create.disabled=true;setup.hidden=true;
- if(!cloudHost){status.textContent='Image generation is available on the hosted Nox website.';return}
- status.textContent='Checking image service…';
- try{const response=await fetch('/api/chat',{cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(8000)});if(!response.ok)throw Error();const result=await response.json();
- if(!result.imageAvailable){status.textContent='Image provider is not connected yet. Activate your free Cloudflare Workers AI credentials to generate images.';setup.hidden=false;return}
- status.textContent='Image service connected. Your prompt will be sent to Cloudflare Workers AI.';create.disabled=false;
- }catch{status.textContent='Could not connect to the image service. Check connection and retry.'}
-}
-function openImage34(){
- if(busy||reading)return;
- if(!cloudHost){notice('Open nox.devs.surf to use hosted image generation.');return}
- const d=$('imageStudio34');if(!d.open)d.showModal();
- const q=$('q').value.trim();if(q.startsWith('/image'))$('imagePrompt34').value=q.replace(/^\/image\s*/i,'');
- refreshImage34();$('imagePrompt34').focus();
-}
-$('closeImage34').onclick=()=>$('imageStudio34').close();
-$('imageRefresh34').onclick=refreshImage34;
-for(const b of $('imageStudio34').querySelectorAll('[data-prompt]'))b.onclick=()=>{$('imagePrompt34').value=b.dataset.prompt;$('imagePrompt34').focus()};
-$('imageCreate34').onclick=()=>{
- if(busy||reading)return;
- const prompt=$('imagePrompt34').value.trim();if(!prompt){$('imageStatus34').textContent='Enter a description first.';return}
- $('imageStudio34').close();
- if(temporary||doc||business||dot25)openChat([]);
- cloudMode=cloudHost;try{localStorage.setItem(cloudModeKey,'cloud')}catch{}updateCloudMode();
- draft('/image '+prompt);document.querySelector('form').requestSubmit();
-};
-$('images34').onclick=openImage34;
-$('img32Button').hidden=!cloudHost;$('img32Button').innerHTML="<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 3h18v18H3zM3 17l5-5 4 4 4-6 5 7M9 7h.01\"/></svg>";$('img32Button').onclick=openImage34;
-window.addEventListener('load',()=>{if(new URLSearchParams(location.search).get('images')==='1')openImage34()},{once:true});
-function imagePrompt32(query){
- const q=query.trim();
- if(/^\/image(?:\s|$)/i.test(q))return {prompt:q.replace(/^\/image\s*/i,'')};
- if(/^(?:(?:please|can you|could you)\s+)?(?:create|generate|draw|make|render|design)\s+(?:(?:me|for me)\s+)?(?:(?:a|an|the|new|realistic|beautiful|3d)\s+){0,4}(?:image|picture|photo|illustration|artwork|wallpaper|poster)\b/i.test(q))return {prompt:q};
- if(/^(?:image|photo|picture|wallpaper|poster)\s+(?:banao|bana do|banado|create karo|generate karo)\b/i.test(q)||/^(?:mujhe|mujhei|mere liye)\s+.{0,120}\b(?:image|photo|picture|wallpaper|poster)\s+(?:bana|create|generate)/i.test(q))return {prompt:q};
- return null;
-}
-function imageDb32(){
- return new Promise((resolve,reject)=>{const req=indexedDB.open('nox-generated-images-v32',1);req.onupgradeneeded=()=>req.result.createObjectStore('images');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)});
-}
-async function imagePut32(id,blob){
- const db=await imageDb32();try{await new Promise((resolve,reject)=>{const tx=db.transaction('images','readwrite');tx.objectStore('images').put(blob,id);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error)})}finally{db.close()}
-}
-async function imageGet32(id){
- const db=await imageDb32();try{return await new Promise((resolve,reject)=>{const r=db.transaction('images','readonly').objectStore('images').get(id);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}finally{db.close()}
-}
-function imageLoader32(){
- const box=add('div','');box.className='img32';box.setAttribute('role','status');box.setAttribute('aria-label','Creating image, estimated progress');
- add('div','Creating image',box).className='img32-title';
- const frame=add('div','',box);frame.className='img32-frame';
- add('div','',frame).className='img32-field';add('div','',frame).className='img32-glow';add('div','',frame).className='img32-glow';
- const badge=add('span','≈ 0%',frame);badge.className='img32-progress';badge.title='Estimated progress; the image service does not report actual percentage';
- const started=performance.now();const timer=setInterval(()=>{const seconds=(performance.now()-started)/1000;badge.textContent='≈ '+Math.min(90,Math.floor(90*(1-Math.exp(-seconds/8))))+'%'},350);
- const a=document.querySelector('article');a.scrollTop=a.scrollHeight;
- return {stop(){clearInterval(timer);box.remove()}};
-}
-async function imageRender32(row,m){
- const box=add('div','',row);box.className='img32';let blob;
- try{blob=await imageGet32(m.imageId)}catch{}
- if(!row.isConnected)return;
- if(!(blob instanceof Blob)){add('p','Image is unavailable in this browser. Generate it again.',box).className='img32-error';action(box,'Regenerate',()=>{draft('/image '+m.imagePrompt);document.querySelector('form').requestSubmit()});return}
- const img=add('img','',box);img.className='img32-result';img.alt='AI-generated image';img.loading='lazy';const url=URL.createObjectURL(blob);img.onload=img.onerror=()=>URL.revokeObjectURL(url);img.src=url;
- const controls=add('div','',box);controls.className='img32-actions';
- action(controls,'Download',()=>{const a=document.createElement('a');const link=URL.createObjectURL(blob);a.href=link;a.download='nox-image-'+m.imageId+'.jpg';a.click();setTimeout(()=>URL.revokeObjectURL(link),1000)});
- action(controls,'Regenerate',()=>{draft('/image '+m.imagePrompt);document.querySelector('form').requestSubmit()});
- action(controls,'Edit prompt',()=>draft('/image '+m.imagePrompt));
-}
-async function runImage32(query,prompt){
- if(!cloudEligible())return notice('Image generation uses cloud AI. Enable cloud mode in a regular chat (without private files).');
- if(!cloudAccess||!cloudConsent){if(cloudChecking)return notice('Connecting…');showCloudSetup();return}
- if(!prompt||prompt.length>2048)return notice('Enter an image description (1–2048 characters).');
- const ctrl=new AbortController();const timer=setTimeout(()=>ctrl.abort(),55000);
- cancelled=false;busy=true;inflight=()=>ctrl.abort();$('stop').hidden=false;$('send').hidden=true;
- for(const id of ['q','attach','remove','model','tools','plus','learn','code','write','temp'])$(id).disabled=true;
- main.classList.remove('empty');$('thread').replaceChildren();for(const [i,m] of active.entries())message(m,i);add('p',query).className='user';
- const loader=imageLoader32();notice('');
- try{
-  const r=await fetch('/api/chat',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json','x-nox-session-action':'image'},body:JSON.stringify({prompt}),signal:ctrl.signal});
-  if(r.status===401){cloudAccess=false;cloudConsent=false;updateCloudMode();showCloudSetup('Session expired. Sign in again.');throw Error('Session expired.')}
-  if(!r.ok){const v=await r.json().catch(()=>({}));throw Error(v.error||'Image generation failed.')}
-  const blob=await r.blob();if(blob.type!=='image/jpeg'||!blob.size||blob.size>3000000)throw Error('Invalid image response.');
-  if(cancelled)throw Error('Stopped.');
-  const id=crypto.randomUUID();
-  try{await imagePut32(id,blob)}catch{const link=URL.createObjectURL(blob);const a=document.createElement('a');a.href=link;a.download='nox-image.jpg';a.click();setTimeout(()=>URL.revokeObjectURL(link),1000);throw Error('Browser image storage unavailable. The generated image was offered as a download.')}
-  if(cancelled)throw Error('Stopped.');
-  active.push({role:'user',content:query},{role:'assistant',content:'Generated image',imageId:id,imagePrompt:prompt,source:'Image generation'});
-  if(dot25)meta(active).dot25=true;if(bot)active[0].bot=bot;if(!meta(active).project&&active.length===2)meta(active).project=dot25?'':group;
-  chats=[active,...chats.filter(c=>c!==active)];persist();$('q').value='';render();notice('');
- }catch(e){render();if(!cancelled){main.classList.remove('empty');add('p',query).className='user';add('p',e.message||'Image generation failed.').className='img32-error';action($('thread'),'Retry',()=>document.querySelector('form').requestSubmit())}notice(cancelled?'Stopped · Your draft is still here.':'Image request not completed. Your draft is retained.')}
- finally{loader.stop();clearTimeout(timer);busy=false;inflight=null;$('stop').hidden=true;$('send').hidden=false;for(const id of ['q','attach','remove','model','tools','plus','learn','code','write','temp'])$(id).disabled=false;$('send').disabled=false}
-}
+initImages35();
 
 $('q').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();document.querySelector('form').requestSubmit()}}
 document.querySelector('form').onsubmit=async e=>{
  e.preventDefault();let query=$('q').value.trim()
  if(!query||busy||reading)return
- const imageRequest=imagePrompt32(query);if(imageRequest)return await runImage32(query,imageRequest.prompt);
+ const imageRequest=imageIntent35(query);if(imageRequest)return await runImage35(query,imageRequest);
  if(dot25&&runTask25(query))return
  if(dot25&&!mode24[2]&&!doc)select24('auto',false)
  let model=engine24(mode24,query,ready?loadedModel:'');$('model').value=model
@@ -980,7 +884,7 @@ function assistantContent33(parent,content){
 }
 
 function message(m,i){
- let row=add('div','');if(m.imageId){imageRender32(row,m);return}if(m.source&&!/ · Cloud$|^Nox · Quick greeting$/.test(m.source))add('small',m.source,row);else if(m.source)row.title=m.source
+ let row=add('div','');if(m.role==='assistant'&&(m.imageId||m.imageIds)){renderImage35(row,m);return}if(m.role==='user'&&m.imageRefs?.length)renderAttached35(row,m.imageRefs);if(m.source&&!/ · Cloud$|^Nox · Quick greeting$/.test(m.source))add('small',m.source,row);else if(m.source)row.title=m.source
  if(m.role==='user')add('p',m.content,row).className='user'
  else assistantContent33(row,m.content)
  if(m.role!=='user')files20(row,m,i)
@@ -1056,6 +960,7 @@ $('mic').onclick=()=>{
 }
 $('file').onchange=async()=>{
  let files=[...$('file').files];if(!files.length||busy||reading)return;if(files.length>8)return notice('Select up to 8 files.')
+ if(files.some(f=>/\.(png|jpe?g|webp|gif)$/i.test(f.name))){if(!files.every(f=>/\.(png|jpe?g|webp|gif)$/i.test(f.name)))return notice('Attach images or documents separately.');return await attachImages35(files)}
  clearFile();reading=true;notice('Reading file…')
  try{
  let batch=[],warnings=[];for(let f of files){doc='';let before=batch.length

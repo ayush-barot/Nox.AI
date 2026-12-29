@@ -1,0 +1,161 @@
+/* In-chat image pipeline. No separate generator screen. */
+let imageRefs35=[],imageMode35=false,imageExplicit35='',imageReady35=null,refUrls35=[],imageConsent35=false;
+try{imageConsent35=localStorage.getItem('nox.image.consent35')==='yes'}catch{}
+function imageDb32(){return new Promise((resolve,reject)=>{const r=indexedDB.open('nox-generated-images-v32',1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('images'))r.result.createObjectStore('images')};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
+async function imagePut32(id,blob){const db=await imageDb32();try{await new Promise((resolve,reject)=>{const tx=db.transaction('images','readwrite');tx.objectStore('images').put(blob,id);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error)})}finally{db.close()}}
+async function imageGet32(id){const db=await imageDb32();try{return await new Promise((resolve,reject)=>{const r=db.transaction('images','readonly').objectStore('images').get(id);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}finally{db.close()}}
+function imageNoticeText35(text,allow=false){
+ const box=$('imageNotice35');box.replaceChildren();box.hidden=!text;if(!text)return;box.append(document.createTextNode(text));
+ if(allow){const b=add('button','Allow cloud image processing',box);b.type='button';b.onclick=()=>{imageConsent35=true;try{localStorage.setItem('nox.image.consent35','yes')}catch{}imageNoticeText35('Cloud image processing enabled.');document.querySelector('form').requestSubmit()}}
+}
+function updateRefs35(){
+ const box=$('imageRefs35');if(!box)return;for(const u of refUrls35)URL.revokeObjectURL(u);refUrls35=[];box.replaceChildren();box.hidden=!imageRefs35.length;
+ imageRefs35.forEach((r,i)=>{const item=add('div','',box);item.className='ref35';const pic=add('img','',item);pic.alt=r.name||'Reference photo';const u=URL.createObjectURL(r.blob);refUrls35.push(u);pic.src=u;const x=add('button','×',item);x.type='button';x.setAttribute('aria-label','Remove image '+(i+1));x.onclick=()=>{if(!busy&&!reading){imageRefs35.splice(i,1);updateRefs35()}}});
+ $('imageMode35').hidden=!imageMode35;$('imageModeLabel35').textContent=imageExplicit35?imageExplicit35.replace(/-/g,' '):imageRefs35.length?'Edit image':'Create image';if(imageMode35)$('q').placeholder=imageRefs35.length?'Describe the change you want…':'Describe the image you want…';
+}
+function resetImageRefs35(){imageRefs35=[];imageMode35=false;imageExplicit35='';if($('imageRefs35')){updateRefs35();imageNoticeText35('')}}
+function openImage34(){if(busy||reading)return;imageMode35=true;imageExplicit35='';updateRefs35();$('q').focus()}
+function initImages35(){
+ $('images34').onclick=openImage34;$('img32Button').hidden=false;$('img32Button').innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 3h18v18H3zM3 17l5-5 4 4 4-6 5 7M9 7h.01"/></svg>';$('img32Button').onclick=openImage34;
+ $('imageModeClear35').onclick=()=>{if(busy||reading)return;resetImageRefs35();syncHome34();$('q').focus()};
+ if(new URLSearchParams(location.search).get('images')==='1')window.addEventListener('load',openImage34,{once:true});
+}
+async function attachImages35(files){
+ if(files.length>4||files.some(f=>f.size>10000000))return notice('Up to four images, 10 MB each.');
+ clearFile();reading=true;
+ try{for(const f of files){const bitmap=await createImageBitmap(f);if(bitmap.width*bitmap.height>40000000){bitmap.close();throw Error('Image exceeds 40 megapixels.')}bitmap.close();imageRefs35.push({blob:f,name:f.name})}imageMode35=true;updateRefs35();imageNoticeText35('Photos stay on this device unless you request a cloud AI edit.');$('q').focus()}catch(e){resetImageRefs35();notice(e.message||'Could not read image.')}finally{reading=false;$('file').value=''}
+}
+function imageIntent35(query){
+ const q=query.trim(),lower=q.toLowerCase(),has=!!imageRefs35.length||active.some(m=>m.imageId||m.imageIds?.length);
+ if(/^(?:how (?:do|can|to)|explain|what is|write (?:code|a prompt|an article)|give me (?:code|a prompt))\b/i.test(q)&&!imageMode35&&!imageRefs35.length)return null;
+ let op=imageExplicit35;
+ if(!op){
+  if(/(?:remove|erase|delete|hata|hatado|nikaal)\s*(?:the\s*)?(?:background|bg)|background\s*(?:remove|hata|hatado|nikal)|transparent\s*(?:background|png)/i.test(q))op='remove-background';
+  else if(/\b(?:animate|gif|animation|animated)\b|hila[o]?|animation bana/i.test(q))op='animate';
+  else if(/\b(?:upscale|upscaling|increase resolution|enlarge|2x|4x)\b|resolution badha/i.test(q))op='upscale';
+  else if(/\b(?:collage|side.by.side|contact sheet)\b/i.test(q))op='collage';
+  else if(/\b(?:extend|expand|outpaint|uncrop)\b|photo.{0,30}(?:extend|badha)/i.test(q)&&has)op=/\b(?:canvas|border|padding|plain|non.generative)\b/i.test(q)?'expand-canvas':'expand';
+  else if(/\b(?:variations?|variants?|versions?)\b|aur (?:version|variations|versions)|same image but/i.test(q)&&has)op='variations';
+  else if(/\b(?:merge|combine|blend)\b|photos?.{0,25}(?:merge|jod)/i.test(q)&&has)op='merge';
+  else if(imageRefs35.length||has&&/\b(?:edit|change|replace|recolor|restyle|remove|add|make it|make this|turn it|turn this)\b|(?:isme|iss? (?:photo|image)|isko|is photo|yeh photo|usme|background|colour|color).{0,100}(?:karo|krdo|kar do|bana|change|add|hata|rakho)/i.test(q))op='edit';
+  else if(imageMode35||/^\/image(?:\s|$)/i.test(q)||/^(?:(?:please|can you|could you)\s+)?(?:create|generate|draw|render|make|design)\s+(?:me\s+|for me\s+)?(?:a\s+|an\s+|the\s+)?(?:.{0,100}\b(?:image|picture|photo|illustration|artwork|wallpaper|poster|logo|thumbnail|banner|avatar|portrait)\b|(?:a |an )?(?:cat|dog|car|city|landscape|mountain|character|house|robot)\b)/i.test(q)||/\b(?:image|photo|picture|wallpaper|poster|logo|thumbnail|banner|avatar|dp)\b.{0,100}\b(?:banao|bana do|banado|bana|create|generate|banake)\b|\b(?:banao|bana do|banado|create|generate)\b.{0,100}\b(?:image|photo|picture|wallpaper|poster|logo|thumbnail|banner|avatar|dp)\b/i.test(q))op='create';
+ }
+ if(!op)return null;
+ if(/^(?:describe|analyze|analyse|what (?:is|are|do you see)|read|extract text|ocr)\b|(?:kya hai|ky hai|kya dikh)/i.test(q)&&imageRefs35.length&&!imageExplicit35)return {op:'unsupported-analysis',prompt:q};
+ const n=op==='variations'?Math.min(3,Math.max(1,Number(q.match(/\b([1-3])\s*(?:variations?|versions?|variants?)/i)?.[1]||2))):1;
+ return {op,prompt:q.replace(/^\/image\s*/i,''),count:n,aspect:/\b(?:landscape|16:9|wide)\b/i.test(q)?'landscape':/\b(?:portrait|9:16|vertical|phone wallpaper)\b/i.test(q)?'portrait':'square'};
+}
+function canvas35(w,h){const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c}
+function blob35(c,type='image/png',quality=.9){return new Promise((resolve,reject)=>c.toBlob(b=>b?resolve(b):reject(Error('Image encoding failed.')),type,quality))}
+async function bitmap35(b,max=2048){const im=await createImageBitmap(b);const scale=Math.min(1,max/Math.max(im.width,im.height));const c=canvas35(im.width*scale,im.height*scale);c.getContext('2d').drawImage(im,0,0,c.width,c.height);im.close();return c}
+async function reference35(b){const c=await bitmap35(b,512);const dst=canvas35(c.width,c.height),ctx=dst.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,dst.width,dst.height);ctx.drawImage(c,0,0);const jpeg=await blob35(dst,'image/jpeg',.87);const a=new Uint8Array(await jpeg.arrayBuffer());let s='';for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode(...a.subarray(i,i+8192));return btoa(s)}
+function removeBg35(c){
+ // Border-connected color key, not neural subject segmentation.
+ const ctx=c.getContext('2d',{willReadFrequently:true}),w=c.width,h=c.height,d=ctx.getImageData(0,0,w,h),a=d.data,seen=new Uint8Array(w*h),queue=new Int32Array(w*h);
+ const corners=[0,w-1,(h-1)*w,h*w-1].map(i=>[a[i*4],a[i*4+1],a[i*4+2]]);
+ const close=i=>{let p=i*4;return a[p+3]<8||corners.some(rgb=>(a[p]-rgb[0])**2+(a[p+1]-rgb[1])**2+(a[p+2]-rgb[2])**2<=55**2)};
+ let start=0,end=0;function push(i){if(i<0||i>=w*h||seen[i])return;seen[i]=1;if(close(i))queue[end++]=i}
+ for(let x=0;x<w;x++){push(x);push((h-1)*w+x)}for(let y=0;y<h;y++){push(y*w);push(y*w+w-1)}
+ while(start<end){const i=queue[start++];a[i*4+3]=0;const x=i%w;if(x>0)push(i-1);if(x<w-1)push(i+1);push(i-w);push(i+w)}
+ ctx.putImageData(d,0,0);return c
+}
+function expandCanvas35(c,q){
+ const left=/\bleft\b/i.test(q),right=/\bright\b/i.test(q),top=/\btop\b|\bupward\b/i.test(q),bottom=/\bbottom\b|\bdownward\b/i.test(q),specific=left||right||top||bottom;
+ const x=Math.round(c.width*.22),y=Math.round(c.height*.22),l=left||!specific?x:0,r=right||!specific?x:0,t=top||!specific?y:0,b=bottom||!specific?y:0;
+ const out=canvas35(c.width+l+r,c.height+t+b),ctx=out.getContext('2d');
+ if(!/transparent/i.test(q)){ctx.filter='blur(24px)';ctx.drawImage(c,0,0,out.width,out.height);ctx.filter='none'}ctx.drawImage(c,l,t);return out
+}
+function gifBytes35(frames,w,h,delay=8){
+ // GIF89a, fixed 256-color RGB332 palette. Frequent clear codes keep LZW at 9 bits.
+ const out=[],byte=n=>out.push(n&255),word=n=>{byte(n);byte(n>>8)},str=s=>{for(const c of s)byte(c.charCodeAt(0))};
+ str('GIF89a');word(w);word(h);byte(247);byte(0);byte(0);
+ for(let i=0;i<256;i++){byte(Math.round(((i>>5)&7)*255/7));byte(Math.round(((i>>2)&7)*255/7));byte((i&3)*85)}
+ byte(33);byte(255);byte(11);str('NETSCAPE2.0');byte(3);byte(1);word(0);byte(0);
+ for(const pixels of frames){byte(33);byte(249);byte(4);byte(4);word(delay);byte(0);byte(0);byte(44);word(0);word(0);word(w);word(h);byte(0);byte(8);
+  const packed=[];let bits=0,acc=0;const emit=n=>{acc|=n<<bits;bits+=9;while(bits>=8){packed.push(acc&255);acc>>>=8;bits-=8}};
+  emit(256);for(let i=0;i<pixels.length;i++){if(i&&i%200===0)emit(256);emit(pixels[i])}emit(257);if(bits)packed.push(acc&255);
+  for(let i=0;i<packed.length;i+=255){const n=Math.min(255,packed.length-i);byte(n);for(let j=0;j<n;j++)byte(packed[i+j])}byte(0)
+ }byte(59);return new Uint8Array(out)
+}
+async function animate35(c,signal){
+ const scale=288/Math.max(c.width,c.height),w=Math.max(1,Math.round(c.width*scale)),h=Math.max(1,Math.round(c.height*scale)),frame=canvas35(w,h),ctx=frame.getContext('2d',{willReadFrequently:true}),frames=[];
+ for(let k=0;k<16;k++){if(signal.aborted)throw Error('Stopped');const z=1+.10*(1-Math.cos(2*Math.PI*k/16))/2;ctx.fillStyle='#111';ctx.fillRect(0,0,w,h);ctx.drawImage(c,(w-w*z)/2,(h-h*z)/2,w*z,h*z);const d=ctx.getImageData(0,0,w,h).data,p=new Uint8Array(w*h);for(let i=0;i<p.length;i++)p[i]=(d[4*i]&224)|((d[4*i+1]&224)>>3)|(d[4*i+2]>>6);frames.push(p);await new Promise(r=>setTimeout(r,0))}
+ return new Blob([gifBytes35(frames,w,h,9)],{type:'image/gif'})
+}
+async function localImage35(op,refs,q,signal){
+ if(!refs.length)throw Error('Attach a photo or select a previous image first.');
+ const c=await bitmap35(refs[0].blob,op==='remove-background'?1400:2048);
+ if(op==='remove-background')return {blob:await blob35(removeBg35(c)),label:'Background removed (simple color-key; best on plain backgrounds)'};
+ if(op==='upscale'){const factor=/\b4x\b/i.test(q)?4:2,s=Math.min(factor,4096/Math.max(c.width,c.height)),out=canvas35(c.width*s,c.height*s),ctx=out.getContext('2d');ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(c,0,0,out.width,out.height);return {blob:await blob35(out),label:'Resized '+out.width+' × '+out.height+' (interpolation, not AI detail recovery)'}}
+ if(op==='expand-canvas')return {blob:await blob35(expandCanvas35(c,q)),label:'Expanded canvas (non-generative)'};
+ if(op==='animate')return {blob:await animate35(c,signal),label:'Animated GIF · subtle camera zoom loop (not AI video)'};
+ if(op==='collage'){if(refs.length<2)throw Error('Attach at least two photos for a collage.');const cols=2,rows=Math.ceil(refs.length/cols),out=canvas35(1024,rows*512),ctx=out.getContext('2d');ctx.fillStyle='#151515';ctx.fillRect(0,0,out.width,out.height);for(let i=0;i<refs.length;i++){const im=await bitmap35(refs[i].blob,512),x=i%2*512,y=Math.floor(i/2)*512,ratio=Math.min(496/im.width,496/im.height);ctx.drawImage(im,x+(512-im.width*ratio)/2,y+(512-im.height*ratio)/2,im.width*ratio,im.height*ratio)}return {blob:await blob35(out),label:'Combined photos · collage'}}
+ throw Error('Unsupported local image operation.')
+}
+async function latestRefs35(){
+ if(imageRefs35.length)return imageRefs35.slice();const m=[...active].reverse().find(x=>x.role==='assistant'&&(x.imageId||x.imageIds?.length));if(!m)return [];
+ const ids=m.imageIds||[m.imageId];const list=[];for(const id of ids.slice(0,4)){const blob=await imageGet32(id);if(blob instanceof Blob)list.push({blob,id,name:'Previous image'})}return list
+}
+function imageLoader35(label){
+ const box=add('div','');box.className='img32';box.setAttribute('role','status');add('div',label,box).className='img32-title';const frame=add('div','',box);frame.className='img32-frame';for(const cls of ['img32-field','img32-glow','img32-glow'])add('div','',frame).className=cls;
+ const badge=add('span','≈ 0%',frame);badge.className='img32-progress';badge.title='Estimated progress, not provider-reported';const start=performance.now(),timer=setInterval(()=>badge.textContent='≈ '+Math.min(90,Math.floor(90*(1-Math.exp(-(performance.now()-start)/8000))))+'%',350);
+ document.querySelector('article').scrollTop=document.querySelector('article').scrollHeight;return {stop(){clearInterval(timer);box.remove()}}
+}
+function downloadImage35(blob,id){const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download='nox-image-'+id+'.'+({ 'image/jpeg':'jpg','image/gif':'gif','image/png':'png'}[blob.type]||'png');a.click();setTimeout(()=>URL.revokeObjectURL(url),1500)}
+async function useImage35(ids,op,prompt=''){
+ if(busy||reading)return;clearFile();for(const id of ids.slice(0,4)){try{const blob=await imageGet32(id);if(blob instanceof Blob)imageRefs35.push({id,blob,name:'Previous image'})}catch{}}
+ imageMode35=true;imageExplicit35=op;updateRefs35();draft(prompt);updateRefs35();$('q').focus()
+}
+async function renderAttached35(row,ids){const box=add('div','',row);box.className='ref35-history';for(const id of ids){try{const b=await imageGet32(id);if(!b||!box.isConnected)continue;const im=add('img','',box),u=URL.createObjectURL(b);im.alt='Attached reference image';im.onload=im.onerror=()=>URL.revokeObjectURL(u);im.src=u}catch{}}}
+async function renderImage35(row,m){
+ const ids=m.imageIds||[m.imageId],box=add('div','',row);box.className='img32 img35-batch';
+ for(const id of ids){let blob;try{blob=await imageGet32(id)}catch{}if(!row.isConnected)return;if(!(blob instanceof Blob)){add('p','Image unavailable in this browser.',box);continue}
+  const img=add('img','',box);img.className='img32-result';img.alt='Image result';const url=URL.createObjectURL(blob);img.onload=img.onerror=()=>URL.revokeObjectURL(url);img.src=url;
+  const controls=add('div','',box);controls.className='img32-actions';
+  action(controls,'Download',()=>downloadImage35(blob,id));action(controls,'Edit',()=>useImage35([id],'edit'));action(controls,'Variations',()=>useImage35([id],'variations','Create 2 variations'));action(controls,'Remove background',()=>useImage35([id],'remove-background','Remove background'));action(controls,'Expand',()=>useImage35([id],'expand','Extend the image'));action(controls,'Upscale',()=>useImage35([id],'upscale','Upscale 2x'));action(controls,'Animate',()=>useImage35([id],'animate','Animate as GIF'));action(controls,'Use as reference',()=>useImage35([id],''));
+ }
+ if(m.imageLabel)add('small',m.imageLabel,box).className='img35-label';if(m.imagePrompt)action(box,'Reuse prompt',()=>draft(m.imagePrompt))
+}
+async function runImage35(query,request){
+ if(request.op==='unsupported-analysis'){imageNoticeText35('Image editing is available here. Image description/OCR is not implemented in this workflow.');return}
+ const local=['remove-background','upscale','expand-canvas','collage','animate'].includes(request.op);
+ if(temporary){return notice('Leave temporary chat before using image tools; results are stored in this browser.')}
+ if(!local){
+  if(!cloudHost||business||doc)return notice('Use a regular hosted cloud chat for generative image tools.');
+  if(!cloudMode){cloudMode=true;try{localStorage.setItem(cloudModeKey,'cloud')}catch{}updateCloudMode()}
+  if(!cloudAccess||!cloudConsent){if(cloudChecking)return notice('Connecting…');showCloudSetup();return}
+  if(!imageConsent35){imageNoticeText35('Cloud generation and editing send the prompt and selected reference photos to Cloudflare Workers AI.',true);return}
+ }
+ if(!request.prompt||request.prompt.length>2048)return notice('Enter a description up to 2048 characters.');
+ const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),request.count>1?155000:55000),results=[],refIds=[];let loader;
+ busy=true;cancelled=false;inflight=()=>ctrl.abort();$('stop').hidden=false;$('send').hidden=true;
+ for(const id of ['q','attach','remove','model','tools','plus','learn','code','write','temp','img32Button'])$(id).disabled=true;
+ main.classList.remove('empty');$('thread').replaceChildren();for(const [i,m] of active.entries())message(m,i);add('p',query).className='user';
+ loader=imageLoader35(local?'Processing image':request.op==='create'?'Creating image':'Editing image');notice('');
+ try{
+  let refs=request.op==='create'&&!imageRefs35.length?[]:await latestRefs35();
+  if(request.op!=='create'&&!refs.length)throw Error('Attach an image or select a previous image as reference.');
+  if(!local){const check=await fetch('/api/chat',{cache:'no-store',credentials:'same-origin',signal:ctrl.signal});if(!check.ok||!(await check.json()).imageAvailable)throw Error('Cloud image generation is not active. Add CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN to Vercel production secrets. Local image tools are available.')}
+  for(const r of refs){if(!r.id){r.id=crypto.randomUUID();await imagePut32(r.id,r.blob)}refIds.push(r.id)}
+  if(local)results.push(await localImage35(request.op,refs,query,ctrl.signal));
+  else{
+   if(request.op==='merge'&&refs.length<2)throw Error('Attach at least two references for AI merging.');
+   if(request.op==='expand'&&refs.length){const c=await bitmap35(refs[0].blob,1024);const padded=expandCanvas35(c,'transparent '+query);refs=[{blob:await blob35(padded)},...refs.slice(1)]}
+   const references=await Promise.all(refs.slice(0,4).map(r=>reference35(r.blob)));
+   const prompt=(request.op==='expand'?'Extend the original scene into the added borders; preserve the center subject. ':request.op==='variations'?'Create a distinct variation of the reference, maintaining its subject. ':request.op==='merge'?'Blend the reference images into a single coherent composition. ':'')+request.prompt;
+   for(let k=0;k<request.count;k++){
+    const res=await fetch('/api/chat',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json','x-nox-session-action':'image'},body:JSON.stringify({prompt:prompt.slice(0,2048),references,aspect:request.aspect}),signal:ctrl.signal});
+    if(res.status===401){cloudAccess=false;cloudConsent=false;updateCloudMode();throw Error('Session expired. Retry to sign in again.')}
+    if(!res.ok){const v=await res.json().catch(()=>({}));throw Error(v.error||'Image request failed.')}
+    const blob=await res.blob();if(!['image/jpeg','image/png'].includes(blob.type)||!blob.size||blob.size>3000000)throw Error('Invalid image response.');
+    results.push({blob,label:'AI-generated image · FLUX.2 Klein'})
+   }
+  }
+  if(cancelled||ctrl.signal.aborted)throw Error('Stopped');
+ }catch(e){if(!results.length){render();if(!cancelled){main.classList.remove('empty');add('p',query).className='user';add('p',e.message||'Image request failed.').className='img35-error';action($('thread'),'Retry',()=>document.querySelector('form').requestSubmit())}notice(cancelled?'Stopped · Draft retained.':'Image request not completed. Draft retained.')}else notice('Partial batch completed: '+e.message)}
+ finally{
+  try{if(results.length&&!cancelled){const ids=[];for(const r of results){const id=crypto.randomUUID();await imagePut32(id,r.blob);ids.push(id)}active.push({role:'user',content:query,imageRefs:refIds},{role:'assistant',content:results.map(r=>r.label).join('; '),imageId:ids[0],imageIds:ids,imagePrompt:request.prompt,imageLabel:results[0].label});if(dot25)meta(active).dot25=true;if(bot)active[0].bot=bot;if(!meta(active).project&&active.length===2)meta(active).project=dot25?'':group;chats=[active,...chats.filter(c=>c!==active)];persist();resetImageRefs35();$('q').value='';render();if(results.length===request.count)notice('')}}
+  catch(e){notice('Could not save the result locally. Your draft is retained.')}
+  finally{loader?.stop();clearTimeout(timer);busy=false;inflight=null;$('stop').hidden=true;$('send').hidden=false;for(const id of ['q','attach','remove','model','tools','plus','learn','code','write','temp','img32Button'])$(id).disabled=false;$('send').disabled=false}
+ }
+}

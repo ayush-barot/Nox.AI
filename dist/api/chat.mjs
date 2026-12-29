@@ -30,22 +30,31 @@ function enabled(){return (process.env.NOX_ACCESS_CODE||'').length>=16&&provider
 function imageEnabled(){return /^[a-f0-9]{32}$/i.test(process.env.CLOUDFLARE_ACCOUNT_ID||'')&&!!process.env.CLOUDFLARE_API_TOKEN}
 let imageWindow=0,imageRequests=0,imageActive=0;
 async function generateImage(req,body){
- if(!imageEnabled())return reply({error:'Image generation is not configured. Add the free Cloudflare Workers AI credentials.'},503);
- const prompt=typeof body?.prompt==='string'?body.prompt.trim():'';
- if(!prompt||prompt.length>2048)return reply({error:'Enter an image prompt of 1–2048 characters.'},400);
+ if(!imageEnabled())return reply({error:'Cloud image service not connected. Configure the Cloudflare Workers AI Free credentials in Vercel.'},503);
+ const prompt=typeof body?.prompt==='string'?body.prompt.trim():'',refs=body?.references??[];
+ if(!prompt||prompt.length>2048||!Array.isArray(refs)||refs.length>4)return reply({error:'Use a description up to 2048 characters and at most four reference photos.'},400);
+ const form=new FormData();form.set('prompt',prompt);
+ const sizes={'square':[1024,1024],'portrait':[768,1024],'landscape':[1024,768]},[w,h]=sizes[body.aspect]||sizes.square;
+ form.set('width',String(w));form.set('height',String(h));
+ for(let i=0;i<refs.length;i++){
+  const data=refs[i];if(typeof data!=='string'||data.length>800000||!/^[A-Za-z0-9+/]+={0,2}$/.test(data))return reply({error:'Invalid reference image.'},400);
+  const bytes=Buffer.from(data,'base64');
+  if(bytes.length<4||bytes.length>600000||bytes[0]!==255||bytes[1]!==216||bytes[2]!==255)return reply({error:'Invalid JPEG reference.'},400);
+  form.set('input_image_'+i,new Blob([bytes],{type:'image/jpeg'}),'reference-'+i+'.jpg');
+ }
  if(Date.now()-imageWindow>=60000){imageWindow=Date.now();imageRequests=0}
- if(imageActive>=1||imageRequests>=4)return reply({error:'Image service is busy. Try again shortly.'},429);
+ if(imageActive>=1||imageRequests>=4)return reply({error:'Image service busy or free request limit reached.'},429);
  imageActive++;imageRequests++;
  try{
-  const response=await fetch('https://api.cloudflare.com/client/v4/accounts/'+process.env.CLOUDFLARE_ACCOUNT_ID+'/ai/run/@cf/black-forest-labs/flux-1-schnell',{method:'POST',headers:{authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN,'content-type':'application/json'},body:JSON.stringify({prompt,steps:4}),signal:AbortSignal.any([req.signal,AbortSignal.timeout(45000)])});
-  if(!response.ok){await response.body?.cancel();return reply({error:response.status===429?'Free image quota reached. Try again later.':'Image provider rejected the request or is unavailable.'},response.status===429?429:502)}
-  let data;try{data=await response.json()}catch{return reply({error:'Invalid image provider response.'},502)}
-  const encoded=data?.result?.image;
+  const response=await fetch('https://api.cloudflare.com/client/v4/accounts/'+process.env.CLOUDFLARE_ACCOUNT_ID+'/ai/run/@cf/black-forest-labs/flux-2-klein-4b',{method:'POST',headers:{authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN},body:form,signal:AbortSignal.any([req.signal,AbortSignal.timeout(45000)])});
+  if(!response.ok){await response.body?.cancel();return reply({error:response.status===429?'Free image quota reached. Try again later.':response.status===403?'Image model access denied. Check the free account permissions; do not enable paid billing.':'Image provider could not complete the request.'},response.status===429?429:502)}
+  const data=await response.json();const encoded=data?.result?.image;
   if(data.success!==true||typeof encoded!=='string'||encoded.length>4000000||!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded))return reply({error:'Image provider did not return a usable image.'},502);
   const bytes=Buffer.from(encoded,'base64');
-  if(bytes.length<4||bytes.length>3000000||bytes[0]!==255||bytes[1]!==216||bytes[2]!==255)return reply({error:'Invalid image format or size.'},502);
-  return new Response(bytes,{headers:{...headers,'content-type':'image/jpeg'}});
- }catch{return reply({error:'Image generation timed out or was interrupted. Retry if needed.'},502)}
+  const mime=bytes[0]===255&&bytes[1]===216&&bytes[2]===255?'image/jpeg':bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))?'image/png':'';
+  if(!mime||bytes.length>3000000)return reply({error:'Invalid image output format or size.'},502);
+  return new Response(bytes,{headers:{...headers,'content-type':mime}});
+ }catch{return reply({error:'Image request timed out or was interrupted.'},502)}
  finally{imageActive--}
 }
 function validate(body){
@@ -70,7 +79,7 @@ async function* lines(body){
  finally{try{await reader.cancel()}catch{}reader.releaseLock()}
 }
 export default {async fetch(req){
- if(req.method==='GET')return reply({cloud:enabled(),authenticated:authenticated(req),accessRequired:true,imageAvailable:imageEnabled(),version:'32',setup:enabled()?'ready':(process.env.NOX_ACCESS_CODE||'').length<16?'access-code-missing-or-too-short':'provider-configuration-missing'});
+ if(req.method==='GET')return reply({cloud:enabled(),authenticated:authenticated(req),accessRequired:true,imageAvailable:imageEnabled(),imageEditing:imageEnabled(),version:'35',setup:enabled()?'ready':(process.env.NOX_ACCESS_CODE||'').length<16?'access-code-missing-or-too-short':'provider-configuration-missing'});
  if(req.method!=='POST')return reply({error:'Method not allowed'},405);
  if(req.headers.get('origin')!==new URL(req.url).origin)return reply({error:'Origin denied'},403);
  if(req.headers.get('x-nox-session-action')==='logout')return Response.json({authenticated:false},{headers:{...headers,'set-cookie':cookieName+'=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict'}});
@@ -85,11 +94,12 @@ export default {async fetch(req){
  }
  if(!authenticated(req))return reply({error:'Session expired. Sign in again.'},401);
  if(!(req.headers.get('content-type')||'').startsWith('application/json'))return reply({error:'JSON required'},415);
- const size=Number(req.headers.get('content-length')||0);if(size>160000)return reply({error:'Request too large'},413);
+ const imageAction=req.headers.get('x-nox-session-action')==='image';const limit=imageAction?3400000:160000;
+ const size=Number(req.headers.get('content-length')||0);if(size>limit)return reply({error:'Request too large'},413);
  let input;
  try{
   const reader=req.body.getReader(),decoder=new TextDecoder();let raw='',bytes=0;
-  try{while(true){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>160000){await reader.cancel();return reply({error:'Request too large'},413)}raw+=decoder.decode(value,{stream:true})}raw+=decoder.decode()}
+  try{while(true){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>limit){await reader.cancel();return reply({error:'Request too large'},413)}raw+=decoder.decode(value,{stream:true})}raw+=decoder.decode()}
   finally{reader.releaseLock()}
   const body=JSON.parse(raw);if(req.headers.get('x-nox-session-action')==='image')return await generateImage(req,body);
   input=validate(body)
