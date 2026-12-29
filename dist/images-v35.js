@@ -469,7 +469,7 @@ async function runImage35(query,request){
   if(!count)return notice('Attach a photo or generate one in this chat first.')
   if(!confirm('Send your question and '+count+(imageRefs35.length?' attached':' most recent chat')+' image(s) to Gemini or OpenRouter free vision providers? They may store inputs. Avoid sensitive photos.'))return
  }
- const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),['matte','superres'].includes(request.op)?300000:request.count>1?155000:55000),results=[],refIds=[];let loader;
+ const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),['matte','superres'].includes(request.op)?900000:request.count>1?155000:55000),results=[],refIds=[];let loader;
  busy=true;cancelled=false;inflight=()=>ctrl.abort();$('stop').hidden=false;$('send').hidden=true;
  for(const id of ['q','attach','remove','model','tools','plus','learn','code','write','temp'])$(id).disabled=true;
  main.classList.remove('empty');$('thread').replaceChildren();for(const [i,m] of active.entries())message(m,i);add('p',query).className='user';

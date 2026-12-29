@@ -2401,7 +2401,7 @@ window.Nox41=(()=>{
   app:'Produce a functional multi-file web application. Output ONLY a valid JSON object mapping relative filenames to complete file contents as strings, no Markdown. Include index.html, styles.css and app.js linked together with relative paths and optionally more files. Use only local assets. Keep all files concise, under 2000 tokens combined, and escape JSON correctly. No commentary.',
   xlsx:'Output ONLY a JSON array of rows for a spreadsheet including a header. Each row is an array of strings or numbers. For totals use =SUM(B2:B4) style formulas with correct coordinates. Limit to 80 rows and 20 columns. The interface downloads an actual XLSX. No Markdown.',
   pptx:'Output ONLY a JSON array of slides, each an object with title (string) and bullets (short string array), up to 10 slides. The interface will create the PowerPoint. No Markdown.',
-  docx:'Write the complete Word document body directly, with headings and paragraphs. No file disclaimers or code. The interface will create the document.',
+  docx:'Never invent metrics, events or results. Mark unknowns as placeholders. Write the complete Word document body directly, with headings and paragraphs. No file disclaimers or code. The interface will create the document.',
   pdf:'Write the finished printable document with headings and paragraphs, no file disclaimers or code. The interface handles printing.'
  }
  function guide(q){return instructions[intent(q)]||''}
@@ -2467,16 +2467,16 @@ window.Nox41=(()=>{
    editor.value=data[0][1];list.onchange=()=>editor.value=data[list.value][1];editor.oninput=()=>data[list.value][1]=editor.value
    control(card,'Download project ZIP',async()=>save40('Nox-app.zip',await archive40(data),'application/zip'))
    control(card,'Preview app',()=>{
-    const f=Object.fromEntries(data),root=new DOMParser().parseFromString(f['index.html'],'text/html')
-    for(const node of root.querySelectorAll('script[src],link[href]')){
+    const f=Object.fromEntries(data),root=document.createElement('template');root.innerHTML=f['index.html']
+    for(const node of root.content.querySelectorAll('script[src],link[href]')){
      const path=(node.getAttribute('src')||node.getAttribute('href')||'').replace(/^\.\//,'')
      if(!Object.hasOwn(f,path))continue
-     const item=document.createElement(node.tagName==='SCRIPT'?'script':'style')
+     const item=root.content.ownerDocument.createElement(node.tagName==='SCRIPT'?'script':'style')
      item.textContent=f[path].replace(/<\/(script|style)/gi,'<\\/$1')
      if(node.type==='module')item.type='module'
      node.replaceWith(item)
     }
-    previewCode33('<!doctype html>'+root.documentElement.outerHTML,'html')
+    previewCode33('<!doctype html>'+root.innerHTML,'html')
    })
    el(card,'small','Edits are in this view only. Download before leaving. Review generated code before running.')
   }else if(kind==='xlsx'){
@@ -2503,35 +2503,62 @@ window.Nox41=(()=>{
  }
 
 
- const nets=new Map()
+ function modelWorker(){
+  let model
+  self.onmessage=async({data:{pixels,width,height,portrait}})=>{
+   try{
+    const {RawImage,pipeline,env}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2/dist/transformers.min.js')
+    if(!model){
+     env.allowLocalModels=false
+     env.backends.onnx.wasm.numThreads=1
+     model=await pipeline(portrait?'background-removal':'image-to-image',portrait?'Xenova/modnet':'Xenova/swin2SR-lightweight-x2-64',{dtype:'fp32',device:'wasm'})
+    }
+    const src=new RawImage(pixels,width,height,4)
+    const result=await model(src.rgb())
+    const img=(Array.isArray(result)?result[0]:result).rgba()
+    self.postMessage({pixels:new Uint8ClampedArray(img.data),width:img.width,height:img.height})
+   }catch(e){self.postMessage({error:e.message||'Model unavailable'})}
+  }
+ }
  async function neural(op,ref,signal){
   const portrait=op==='matte'
-  if(!nets.has(op)){
-   if(!confirm('Download '+(portrait?'MODNet portrait matting':'Swin2SR 2× super-resolution')+' from Hugging Face and load Transformers.js? Processing runs on this device and may take several minutes.'))throw Error('Download cancelled.')
-   nets.set(op,(async()=>{
-    const {pipeline,env}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2/dist/transformers.min.js')
-    env.allowLocalModels=false;env.backends.onnx.wasm.numThreads=1
-    return pipeline(portrait?'background-removal':'image-to-image',portrait?'Xenova/modnet':'Xenova/swin2SR-lightweight-x2-64',{dtype:'fp32',device:'wasm'})
-   })())
-  }
-  let model
-  try{model=await nets.get(op)}catch{nets.delete(op);throw Error('AI model download failed. Check access to Hugging Face and jsDelivr.')}
-  const src=await bitmap35(ref,portrait?2048:1024)
-  const input=async c=>{
-   if(signal.aborted)throw Error('Stopped')
-   const result=await model(c.toDataURL('image/png'))
-   return (Array.isArray(result)?result[0]:result).toCanvas()
-  }
-  if(portrait)return {blob:await blob35(await input(src)),label:'Portrait cutout · MODNet'}
-  const out=canvas35(src.width*2,src.height*2),ctx=out.getContext('2d')
-  for(let y=0;y<src.height;y+=112)for(let x=0;x<src.width;x+=112){
-   const patch=canvas35(128,128)
-   patch.getContext('2d').drawImage(src,8-x,8-y)
-   const tile=await input(patch),w=2*Math.min(112,src.width-x),h=2*Math.min(112,src.height-y)
-   ctx.drawImage(tile,16,16,w,h,x*2,y*2,w,h)
-  }
-  return {blob:await blob35(out),label:'Swin2SR · '+out.width+' × '+out.height}
+  if(!confirm('Load '+(portrait?'MODNet portrait matting':'Swin2SR 2× super-resolution (up to 1024px input)')+' from Hugging Face and Transformers.js? Runs locally and may take several minutes.'))throw Error('Download cancelled.')
+  const url=URL.createObjectURL(new Blob(['('+modelWorker.toString()+')()'],{type:'text/javascript'}))
+  const worker=new Worker(url,{type:'module'})
+  const stop=()=>worker.terminate()
+  signal.addEventListener('abort',stop,{once:true})
+  try{
+   const src=await bitmap35(ref,portrait?2048:1024)
+   const input=c=>new Promise((resolve,reject)=>{
+    if(signal.aborted)return reject(Error('Stopped'))
+    const cancel=()=>reject(Error('Stopped'))
+    signal.addEventListener('abort',cancel,{once:true})
+    worker.onmessage=({data})=>{
+     signal.removeEventListener('abort',cancel)
+     if(data.error)return reject(Error(data.error.slice(0,220)))
+     const out=canvas35(data.width,data.height)
+     out.getContext('2d').putImageData(new ImageData(data.pixels,data.width,data.height),0,0)
+     resolve(out)
+    }
+    worker.onerror=()=>reject(Error('Model worker could not load.'))
+    const pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data
+    worker.postMessage({pixels,width:c.width,height:c.height,portrait},[pixels.buffer])
+   })
+   if(portrait)return {blob:await blob35(await input(src)),label:'Portrait cutout · MODNet'}
+   const out=canvas35(src.width*2,src.height*2),ctx=out.getContext('2d')
+   const total=Math.ceil(src.width/112)*Math.ceil(src.height/112)
+   let completed=0
+   for(let y=0;y<src.height;y+=112)for(let x=0;x<src.width;x+=112){
+    notice('AI upscale · tile '+(++completed)+' of '+total)
+    const patch=canvas35(128,128)
+    patch.getContext('2d').drawImage(src,8-x,8-y)
+    const tile=await input(patch),w=2*Math.min(112,src.width-x),h=2*Math.min(112,src.height-y)
+    ctx.drawImage(tile,16,16,w,h,x*2,y*2,w,h)
+   }
+   return {blob:await blob35(out),label:'Swin2SR · '+out.width+' × '+out.height}
+  }finally{stop();signal.removeEventListener('abort',stop);URL.revokeObjectURL(url)}
  }
+
  function shortcuts(q){
   if(temporary||business)return false
   if(/^\/sync$/i.test(q)){s.showModal();return true}
