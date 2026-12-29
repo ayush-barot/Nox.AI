@@ -53,6 +53,10 @@ Auto mode follows the latest user message rather than earlier assistant replies;
 
 Generate new images in regular cloud-enabled chats with `/image your description`, the Image button, or supported natural-language requests. An animated blue-dot grid shows estimated (not provider-reported) progress. Generated JPEGs are stored in this browser's IndexedDB; chat messages retain image references. Download, regenerate and edit-prompt controls are included. The signed cloud session protects the endpoint. Configure `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` (production secrets) using a Cloudflare Workers AI **Free** account, with Workers AI Read/Edit permissions; do not upgrade or enable paid usage. The FLUX.1 schnell model uses the provider's free daily allocation; no paid image fallback is configured. The endpoint fails closed without credentials. The free quota and live output must be verified with the configured account. Images are not included in the existing text-only export/backup; download them separately. Image editing and cloud vision are not part of this release.
 
+## V33 — chat code presentation
+
+Blue user-message bubbles, language-labeled scrollable code cards, local syntax coloring, Copy and Edit controls, and on-demand isolated HTML/CSS/JavaScript preview or the existing Python runner. Model text is rendered through text nodes, not inserted as executable HTML; only the explicit preview action runs code in a sandboxed frame. External assets are restricted. Syntax coloring is heuristic. Browser interaction and mobile layout still require live testing.
+
 ## Roadmap
 
 - Real-device and model evaluation, mobile layout and accessibility.

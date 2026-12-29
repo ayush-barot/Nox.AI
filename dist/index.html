@@ -28,6 +28,13 @@ dialog{width:min(440px,94vw);border:1px solid var(--line);background:var(--card)
 <style>
 .img32{width:min(350px,100%);margin:12px 0 16px}.img32-title{font-size:14px;color:var(--muted);margin:0 0 10px}.img32-frame{position:relative;aspect-ratio:1;background:#050506;border-radius:16px;overflow:hidden}.img32-field{position:absolute;inset:13px 12px;background-image:radial-gradient(circle,#29313c 0.9px,transparent 1.35px);background-size:12px 12px;opacity:.45}.img32-glow{position:absolute;inset:13px 12px;background-image:radial-gradient(circle,#368dff 1px,transparent 1.7px);background-size:12px 12px;filter:drop-shadow(0 0 3px #3186ff);mask-image:radial-gradient(ellipse 23% 24% at 16% 20%,#000,transparent 95%),radial-gradient(ellipse 27% 25% at 83% 77%,#000,transparent 95%);animation:img32shine 2.8s ease-in-out infinite}.img32-glow:nth-child(3){animation-delay:-1.4s;mask-image:radial-gradient(ellipse 27% 23% at 26% 27%,#000,transparent 95%),radial-gradient(ellipse 24% 26% at 69% 68%,#000,transparent 95%)}@keyframes img32shine{0%,100%{opacity:.12}50%{opacity:1}}.img32-progress{position:absolute;right:10px;bottom:10px;background:#1b1f27;color:#68a9ff;padding:5px 11px;border-radius:20px;font-size:12px;font-variant-numeric:tabular-nums}.img32-result{display:block;width:min(420px,100%);height:auto;border-radius:14px;margin:8px 0;animation:img32appear .24s ease-out}@keyframes img32appear{from{opacity:0}to{opacity:1}}.img32-actions{display:flex;gap:5px;flex-wrap:wrap}.img32-actions button{border:1px solid var(--line);padding:6px 10px;font-size:12px}.img32-error{color:var(--muted);font-size:13px;line-height:1.5}.img32-trigger{border:1px solid var(--line);font-size:12px;white-space:nowrap}@media(prefers-reduced-motion:reduce){.img32-glow,.img32-result{animation:none}}
 </style>
+<style>
+#thread p.user{background:#174277;color:#f5f9ff}.light #thread p.user{background:#2165b7;color:white}main.dot25{--user25:#174277}.light main.dot25{--user25:#2165b7}main.dot25 #thread>div.mine25 p.user{background:transparent;color:inherit}#send{background:#246cc5;color:white}.light #send{background:#246cc5;color:white}
+#thread .code33{width:100%;min-width:0;max-width:100%;overflow:hidden;margin:22px 0 18px;border-radius:20px;background:#393939;color:#e6e9ee;border:1px solid #ffffff0c}.code33-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 13px 7px;font-size:12px;font-weight:600}.code33-controls{display:flex;align-items:center;gap:4px}.code33-controls button{padding:7px;border-radius:8px;font-size:12px;color:#e6e9ee;min-width:30px}.code33-controls button:hover{background:#ffffff18}.code33-controls svg{width:16px;height:16px}.code33 pre{box-sizing:border-box;background:transparent!important;color:inherit;border:0;border-radius:0;margin:0;padding:8px 17px 18px;font:12.5px/1.65 ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;white-space:pre;overflow:auto;max-height:390px;width:100%;tab-size:2;scrollbar-width:thin;scrollbar-color:#858585 transparent;overflow-wrap:normal}.code33 code{font:inherit;white-space:inherit}.code33 .tok-key{color:#8bc4fc}.code33 .tok-str{color:#a6d6a1}.code33 .tok-num{color:#f5c891}.code33 .tok-comment{color:#a1a9b1}.code33 .tok-tag{color:#8ec9ff}.code33 .tok-prop{color:#f4d88f}.code33 .tok-punc{color:#d9e2ef}.light #thread .code33{background:#f0f2f5;color:#26364a;border-color:#c8d0db}.light .code33-controls button{color:#26364a}.light .code33 .tok-key,.light .code33 .tok-tag{color:#115aaf}.light .code33 .tok-str{color:#23754b}.light .code33 .tok-num,.light .code33 .tok-prop{color:#9a5413}.light .code33 .tok-comment{color:#68737e}.light .code33 .tok-punc{color:#34465b}
+#codePreview33{width:min(920px,96vw);max-height:90dvh;padding:16px}#codePreview33 iframe{display:block;height:min(62vh,620px);border-radius:10px;margin-top:12px;background:white}#codePreview33 small{display:block;line-height:1.5;margin-top:6px}
+@media(max-width:550px){#thread .code33{border-radius:14px}.code33 pre{font-size:11.5px;max-height:340px;padding:8px 12px 14px}.code33-head{padding:7px 9px}.code33-controls button{padding:5px}}
+</style>
+<dialog id="codePreview33"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Website preview</h2><button type="button" id="closePreview33">Close</button></div><small>Isolated preview. External assets and requests are restricted. Run only code you trust.</small><div id="previewHost33"></div></dialog>
 <form><div id=ragOptions hidden><label style="font-size:13px;width:fit-content"><input type=checkbox id=semantic>Meaning search · extra model download</label></div><small id=label></small><button type=button hidden id=remove>×</button><textarea id=q rows=1 placeholder="Work with Nox" maxlength=6000 required></textarea><footer>
 <button type=button id=plus title="Add files and more" data-i=plus></button><input id=file multiple type=file hidden accept=".md,.txt,.csv,.pdf,.json,.py,.js,.html,.png,.jpg,.jpeg,.docx,.xlsx">
 <button type=button id=tools data-i=tools>Tools</button><button type=button id=wiki data-i=globe title="Search Wikipedia">Search<span class=wide>Wikipedia</span></button>
@@ -542,7 +549,7 @@ async function cloudGenerate(messages,out){
  function draw(){paint=0;out.textContent=partial;const a=document.querySelector('article');if(a.scrollHeight-a.scrollTop-a.clientHeight<180)a.scrollTop=a.scrollHeight}
  try{
   if(!cloudConsent||!cloudAccess)throw Error('Sign in to Cloud AI before sending your message.');
-  const base=[{role:'system',content:(dot25?'You are Dot, the user’s personal assistant. ':'You are Nox, a helpful assistant. ')+'Be accurate, never claim external actions you did not take. '+mode24[4]+(bot?.rules?' '+bot.rules.slice(0,1000):'')+' '+languageRule31()},...messages.slice(1,-1).filter(m=>typeof m.content==='string').slice(-8),messages.at(-1)];
+  const base=[{role:'system',content:(dot25?'You are Dot, the user’s personal assistant. ':'You are Nox, a helpful assistant. ')+'Be accurate, never claim external actions you did not take. '+mode24[4]+(bot?.rules?' '+bot.rules.slice(0,1000):'')+' '+languageRule31()+' Put all code in fenced Markdown code blocks with the correct language identifier. For a complete webpage, put its HTML, CSS and JavaScript in one html block when practical.'},...messages.slice(1,-1).filter(m=>typeof m.content==='string').slice(-8),messages.at(-1)];
   const context=[base[0],base.at(-1)];let used=context.reduce((n,m)=>n+m.content.length,0);
   if(used>16000)throw Error('Cloud message too long. Shorten the prompt.');
   for(let i=base.length-2;i>=2;i-=2){
@@ -804,13 +811,69 @@ document.querySelector('form').onsubmit=async e=>{
 }
 $('export').onclick=()=>{if(!active.length)return notice('Start a conversation to export it.');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([active.map(m=>(m.role==='user'?'You':'Nox')+'\n'+m.content+(m.refs?.rows?.length&&m.source!=='File search'?'\nSources\n'+NoxRAG.context(m.refs.rows):'')+(m.sources?.length?'\n'+m.sources.map(v=>v.url).join('\n'):'')).join('\n\n')],{type:'text/plain'}));a.download='Nox-chat.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 function action(parent,name,fn){let b=add('button',name,parent);b.onclick=()=>{if(!busy&&!reading)fn()};return b}
+function codeLanguage33(lang,code){
+ const v=String(lang||'').toLowerCase().trim();
+ if(v)return ({js:'javascript',ts:'typescript',py:'python',sh:'bash',htm:'html',csharp:'c#',cs:'c#',yml:'yaml'})[v]||v;
+ if(/^\s*<(?:!doctype\s+html|html\b|head\b|body\b|div\b|style\b|script\b|section\b|main\b)/i.test(code))return 'html';
+ if(/^\s*(?:def |import |from \w+ import |print\()/m.test(code))return 'python';
+ return 'text';
+}
+function codeHighlight33(code,lang,target){
+ if(code.length>80000){target.textContent=code;return}
+ // Tokenize original text; never inject model HTML into the chat.
+ const pattern=/<!--[\s\S]*?(?:-->|$)|\/\*[\s\S]*?(?:\*\/|$)|\/\/[^\n]*|(?:^|\n)[ \t]*#[^\n]*|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|`(?:\\[\s\S]|[^`\\])*`|<\/?[A-Za-z][\w:-]*|\b(?:0x[\da-fA-F]+|\d+(?:\.\d+)?)(?:%|px|rem|em|vh|vw)?\b|#[\da-fA-F]{3,8}\b|\b(?:const|let|var|function|return|if|else|for|while|class|new|import|export|from|async|await|try|catch|throw|true|false|null|undefined|def|print|elif|except|with|lambda|pass|in|not|and|or|SELECT|FROM|WHERE|INSERT|UPDATE|DELETE|CREATE|TABLE|public|private|static|void|int|string|bool|namespace|using)\b|[A-Za-z_$][\w$-]*(?=\s*:(?!:))|[A-Za-z_:][\w:.-]*(?=\s*=)|[{}()[\];<>/=:+*-]/gm;
+ let last=0,count=0;const frag=document.createDocumentFragment();
+ for(const m of code.matchAll(pattern)){
+  if(++count>8000){target.textContent=code;return}
+  if(m.index>last)frag.append(document.createTextNode(code.slice(last,m.index)));
+  const t=m[0],trim=t.trim();let kind='key';
+  if(trim.startsWith('<!--')||trim.startsWith('/*')||trim.startsWith('//')||(/^(python|bash|ruby|yaml)$/.test(lang)&&trim.startsWith('#')))kind='comment';
+  else if(/^["'`]/.test(trim))kind='str';
+  else if(/^<\/?[A-Za-z]/.test(trim))kind='tag';
+  else if(/^(?:\d|#[\da-fA-F]{3,8}$)/.test(trim))kind='num';
+  else if(/^[{}()[\];<>/=:+*-]$/.test(trim))kind='punc';
+  else if(/^\w[\w$-]*$/.test(trim)&&/^\s*[:=]/.test(code.slice(m.index+t.length)))kind='prop';
+  const span=document.createElement('span');span.className='tok-'+kind;span.textContent=t;frag.append(span);last=m.index+t.length;
+ }
+ if(last<code.length)frag.append(document.createTextNode(code.slice(last)));target.replaceChildren(frag);
+}
+function previewCode33(code,lang){
+ if(lang==='python'){openPy(code);return}
+ if(!['html','javascript','css'].includes(lang))return;
+ const host=$('previewHost33');host.replaceChildren();
+ const f=document.createElement('iframe');f.title='Isolated code preview';f.setAttribute('sandbox','allow-scripts');f.referrerPolicy='no-referrer';
+ const csp='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; font-src data:; connect-src \'none\'; frame-src \'none\'; object-src \'none\'; base-uri \'none\'; form-action \'none\';">';
+ let body=code;if(lang==='javascript')body='<script>'+code.replace(/<\/script/gi,'<\\/script')+'</scr'+'ipt>';if(lang==='css')body='<style>'+code.replace(/<\/style/gi,'<\\/style')+'</style><main><h1>CSS preview</h1><p>Example paragraph</p><button>Example button</button></main>';
+ f.srcdoc=csp+body;host.append(f);$('codePreview33').showModal();
+}
+$('closePreview33').onclick=()=>$('codePreview33').close();
+$('codePreview33').addEventListener('close',()=>$('previewHost33').replaceChildren());
+function codeCard33(parent,code,rawLang){
+ const lang=codeLanguage33(rawLang,code),card=add('div','',parent);card.className='code33';
+ const head=add('div','',card);head.className='code33-head';add('span','‹/›  '+(lang==='text'?'Code':lang.toUpperCase()),head);
+ const controls=add('div','',head);controls.className='code33-controls';
+ const edit=action(controls,'Edit',()=>canvasOpen(code));edit.title='Edit in Canvas';edit.setAttribute('aria-label','Edit code');
+ const cp=action(controls,'Copy',()=>copy(code));cp.title='Copy code';cp.setAttribute('aria-label','Copy code');
+ if(['html','javascript','css','python'].includes(lang)){const run=action(controls,'▷ Run',()=>previewCode33(code,lang));run.title=lang==='python'?'Open Python runner':'Run isolated preview';run.setAttribute('aria-label',run.title)}
+ const pre=add('pre','',card);pre.tabIndex=0;const c=add('code','',pre);codeHighlight33(code,lang,c);
+}
+function textPart33(parent,text){
+ if(!text.trim())return;
+ const p=add('p','',parent);p.className='assistant';text.split('**').forEach((part,j)=>add(j%2?'b':'span',part,p));
+}
+function assistantContent33(parent,content){
+ const parts=String(content).split('\x60\x60\x60');
+ if(parts.length>1){parts.forEach((part,i)=>{if(i%2){const m=part.match(/^([a-zA-Z][\w#+.-]*)[ \t]*\r?\n/);codeCard33(parent,(m?part.slice(m[0].length):part).replace(/^\r?\n/,'').replace(/\r?\n$/,''),m?.[1])}else textPart33(parent,part)});return}
+ // Some models omit fences around full HTML documents.
+ const start=content.search(/(?:^|\n)[ \t]*<(?:!doctype\s+html|html\b)/i);
+ if(start>=0){const before=content.slice(0,start),rest=content.slice(start).trimStart(),end=rest.search(/<\/html\s*>/i);if(end>=0){const close=rest.indexOf('>',end)+1;textPart33(parent,before);codeCard33(parent,rest.slice(0,close),'html');textPart33(parent,rest.slice(close));return}if(/^\s*<!doctype\s+html/i.test(rest)){textPart33(parent,before);codeCard33(parent,rest,'html');return}}
+ textPart33(parent,content);
+}
+
 function message(m,i){
  let row=add('div','');if(m.imageId){imageRender32(row,m);return}if(m.source&&!/ · Cloud$|^Nox · Quick greeting$/.test(m.source))add('small',m.source,row);else if(m.source)row.title=m.source
  if(m.role==='user')add('p',m.content,row).className='user'
- else m.content.split('```').forEach((s,n)=>{
- if(n%2){let code=s.replace(/^[\w+-]*\n/,'');add('pre',code,row);action(row,'Copy code',()=>copy(code));action(row,'Edit code',()=>canvasOpen(code));if(/^python|^py\b/i.test(s))action(row,'Open Python',()=>openPy(code))}
- else if(s.trim()){let p=add('p','',row);p.className='assistant';s.split('**').forEach((part,j)=>add(j%2?'b':'span',part,p))}
- })
+ else assistantContent33(row,m.content)
  if(m.role!=='user')files20(row,m,i)
  let bar=add('nav','',row)
  action(bar,'Copy',()=>copy(m.content))
