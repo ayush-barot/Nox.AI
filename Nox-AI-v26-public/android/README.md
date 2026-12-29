@@ -1,0 +1,4 @@
+# Android packaging candidate (not built)
+Requires Android Studio, Android SDK 35, JDK 17 and Gradle 8.9 (AGP 8.7.3). Open the android directory in Android Studio, sync, then Build APK(s) for a debug APK. No SDK/Gradle available in the creation environment, so no APK is provided. The wrapper loads the existing HTTPS private Site, not the un-deployed v16 bundle. Change SITE only after authorized v16 hosting is verified. Private login may need the normal browser; the wrapper does not transfer browser cookies. Microphone, camera, file upload, downloads and companion API are not implemented in this wrapper. Use the browser PWA for those workflows where supported. Do not publish until authentication, WebView security, device QA and release signing are complete.
+
+Windows users with Gradle and SDK already installed can run `Build-Android.bat` from the package root. Debug APK only; no release signing or store upload.

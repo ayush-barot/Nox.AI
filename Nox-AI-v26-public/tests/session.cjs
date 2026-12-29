@@ -1,0 +1,23 @@
+const assert=require('node:assert/strict'),S=require('../dist/session.js')
+const gate=S.gate(),id=gate.begin(),id2=gate.begin()
+assert.ok(!gate.valid(id))
+gate.end(id);assert.ok(gate.valid(id2))
+gate.end(id2);assert.ok(!gate.valid(id2))
+let mem=new Map(),store={getItem:k=>mem.get(k),setItem:(k,v)=>mem.set(k,v),removeItem:k=>mem.delete(k)}
+const chats=[[{role:'user',content:'Test',chatId:'xyz'},{role:'assistant',content:'text'}]]
+const d={draft:'hello',model:'qwen',id:'xyz'}
+assert.ok(S.save(store,'biz.tab',false,d))
+assert.equal(S.restore(store,'biz.tab',chats).chat,chats[0])
+assert.equal(S.restore(store,'biz.tab',chats).model,'qwen')
+assert.equal(S.restore(store,'biz.tab',chats).draft,'hello')
+assert.equal(S.restore(store,'tab',chats).draft,'')
+S.save(store,'biz.tab',true,d)
+assert.equal(mem.size,0)
+store.setItem('tab','{')
+assert.deepEqual(S.restore(store,'tab',chats).chat,[])
+assert.equal(S.history(chats[0],'test').length,2)
+assert.equal(S.history([...chats[0],{}, {interrupted:true}],'test').length,2)
+assert.equal(S.history([...chats[0],{}, {refs:{}}],'test').length,2)
+assert.equal(S.history(Array(12).fill(chats[0]).flat(),'test').length,12)
+assert.equal(S.restore(store,'other',chats).model,'mini')
+console.log('15 session checks passed')

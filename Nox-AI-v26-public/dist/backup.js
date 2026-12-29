@@ -1,0 +1,73 @@
+const NoxBackup=(()=>{
+ const keys=['nox','projects','noxBots','noxShelf','profile','canvas','company','memories','v11.canvasFiles','v11.tasks']
+ const labels=['Chats','Projects','Custom assistants','Library entries','Memory','Canvas','Company profile','Saved memories','Canvas files & revisions','Local reminders']
+ const str=x=>typeof x==='string',obj=x=>!!x&&typeof x==='object'&&!Array.isArray(x)
+ function requireValid(ok){if(!ok)throw Error('Invalid Nox backup. Nothing was imported.')}
+ const list=(x,f)=>Array.isArray(x)&&x.every(f)
+ const bot=x=>obj(x)&&str(x.name)&&str(x.rules)
+ const page=x=>obj(x)&&str(x.name)&&str(x.text)&&(x.page==null||Number.isInteger(x.page))
+ const file=x=>obj(x)&&str(x.name)&&(x.pages?list(x.pages,page):str(x.text))
+ const link=x=>obj(x)&&str(x.name)&&str(x.url)&&/^https:\/\//i.test(x.url)
+ const msg=(x,i)=>obj(x)&&x.role===(i%2?'assistant':'user')&&str(x.content)&&
+ ['project','title','source'].every(k=>x[k]==null||str(x[k]))&&
+ (x.bot==null||bot(x.bot))&&(x.sources==null||list(x.sources,link))&&
+ (x.refs==null||(obj(x.refs)&&str(x.refs.name)&&(x.refs.rows?list(x.refs.rows,page):str(x.refs.text))))
+ const validators=[x=>list(x,c=>c.length>0&&c.length%2===0&&list(c,msg)),x=>list(x,str),x=>list(x,bot),x=>list(x,file),str,str,x=>obj(x)&&['name','services','rate'].every(k=>x[k]==null||str(x[k])),x=>list(x,m=>obj(m)&&str(m.id)&&str(m.text)&&m.text.length<=400&&str(m.source)&&str(m.created)&&(m.enabled==null||typeof m.enabled==='boolean')),x=>list(x,f=>obj(f)&&str(f.id)&&str(f.name)&&f.name.length<=100&&str(f.text)&&f.text.length<=200000&&list(f.history,h=>obj(h)&&str(h.text)&&h.text.length<=200000&&str(h.time))&&f.history.length<=5)&&x.length<=30,x=>list(x,t=>obj(t)&&str(t.id)&&str(t.title)&&t.title.length<=6000&&Number.isFinite(t.at)&&typeof t.done==='boolean')&&x.length<=100]
+ function validate(b,space){
+ requireValid(obj(b)&&b.format==='nox-workspace'&&b.version===1&&obj(b.data))
+ if(b.space!==space)throw Error('Wrong workspace. Switch between Personal and Business before importing.')
+ requireValid(Object.keys(b.data).length>0)
+ for(let [k,v] of Object.entries(b.data)){
+ let i=keys.indexOf(k);requireValid(i>=0&&(i!==6||space==='Business')&&validators[i](v))
+ }
+ return b
+ }
+ const prefix=s=>s==='Business'?'biz.':''
+ const decode=(k,v)=>['profile','canvas'].includes(k)?v:JSON.parse(v)
+ const encode=(k,v)=>['profile','canvas'].includes(k)?v:JSON.stringify(v)
+ function capture(storage,space,selection){
+ let data={}
+ for(let k of selection){
+ let v=storage.getItem(prefix(space)+k)
+ if(v!==null)data[k]=decode(k,v)
+ }
+ if(!Object.keys(data).length)throw Error('No saved data in these categories yet.')
+ return validate({format:'nox-workspace',version:1,space,created:new Date().toISOString(),data},space)
+ }
+ function plan(storage,space,b,selection){
+ validate(b,space)
+ let entries=[]
+ for(let [k,v] of Object.entries(b.data)){
+ if(!selection.includes(k))continue
+ let key=prefix(space)+k,old=storage.getItem(key),next,added=0,skipped=0
+ if(Array.isArray(v)){
+ let merged=old===null?[]:JSON.parse(old)
+ requireValid(validators[keys.indexOf(k)](merged))
+ const identity=item=>['memories','v11.canvasFiles','v11.tasks'].includes(k)?item.id:JSON.stringify(item)
+ const seen=new Set(merged.map(identity))
+ for(let item of v){
+ let tag=identity(item)
+ if(seen.has(tag)){skipped++;continue}
+ seen.add(tag);merged.push(item);added++
+ }
+ requireValid(validators[keys.indexOf(k)](merged));next=JSON.stringify(merged)
+ }else{
+ if(old!==null&&old!==''&&old!=='{}'){skipped++;next=old}
+ else{next=encode(k,v);added=+(old!==next)}
+ }
+ entries.push({key,old,next,added,skipped,label:labels[keys.indexOf(k)]})
+ }
+ return entries
+ }
+ function commit(storage,entries){
+ if(entries.some(e=>storage.getItem(e.key)!==e.old))throw Error('Data changed in another tab. Preview the import again.')
+ let done=[]
+ try{for(let e of entries)if(e.added){storage.setItem(e.key,e.next);done.push(e)}}
+ catch(e){
+ for(let v of done.reverse())if(v.old===null)storage.removeItem(v.key);else storage.setItem(v.key,v.old)
+ throw Error('Storage write failed. Import rolled back. Check available browser space.')
+ }
+ }
+ return {keys,labels,capture,validate,plan,commit}
+})()
+if(typeof module!=='undefined')module.exports=NoxBackup

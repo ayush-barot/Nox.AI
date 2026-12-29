@@ -1,0 +1,26 @@
+const assert=require('node:assert/strict'),vm=require('node:vm')
+const src=require('node:fs').readFileSync(require('node:path').join(__dirname,'../dist/index.html'),'utf8')
+const list=[],c=[{content:'example'}],active=[{content:'active'}],chats=[active,c]
+const pop23={style:{},offsetHeight:310,offsetWidth:210,replaceChildren(){list.length=0},showPopover(){},hidePopover(){},matches(){return false},querySelector(){return {focus(){}}}}
+const b={parentElement:{classList:{add(){},remove(){}}},setAttribute(){},getBoundingClientRect(){return {right:250,top:150}}}
+const ctx={pop23,active,chats,focus23:null,busy:false,reading:false,meta:x=>x[0],notice(){},persist(){},refreshRows23(){},$:()=>({}),innerWidth:800,innerHeight:800,temporary:false,icon:()=>'',add:(t,s,parent)=>{const el={label:s,dataset:{},insertAdjacentHTML(){}};if(t==='button')list.push(el);return el}}
+vm.runInNewContext(src.slice(src.indexOf('function change23('),src.indexOf('pop23.addEventListener')),ctx)
+const open=()=>ctx.showActions23(c,b),pick=n=>list.find(x=>x.label===n)
+open()
+assert.deepEqual(list.map(x=>x.label),['Pin','Rename','Share','Copy link','Lock','Move to project','Archive','Delete'])
+pick('Pin').onclick()
+assert.equal(c[0].pin,true)
+assert.equal(active[0].pin,undefined)
+open();pick('Lock').onclick();open()
+assert.equal(pick('Delete').disabled,true)
+pick('Delete').onclick()
+assert.equal(chats.length,2)
+pick('Unlock').onclick();open()
+assert.equal(pick('Delete').disabled,false)
+pick('Unpin').onclick()
+assert.equal(c[0].pin,false)
+pick('Archive').onclick();open()
+assert.equal(c[0].archived,true)
+pick('Restore').onclick()
+assert.equal(c[0].archived,false)
+console.log('9 sidebar action checks passed')

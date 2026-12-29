@@ -1,0 +1,3 @@
+# Nox v26 — local setup
+
+See README.md for setup and development status. Run `python server.py` in this folder (Python 3.11+) and open http://127.0.0.1:8765/. Keep the companion loopback-only. Optional Office libraries are pinned in requirements-office.txt. Static browser files are in dist/. Model downloads and optional external providers need independent setup. Never include real account data, credentials, database files or backups in a repository. Android and Windows build scripts are scaffolding; compiled native packages are not included. The full internal development handoff is retained separately.

@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict'),context=require('../dist/context.js'),math=require('../dist/math.js')
+const rows=[{text:'first'},{text:'second'}]
+assert.deepEqual(context.reference('Explain source 2',rows),[rows[1]])
+assert.deepEqual(context.reference('reference #1',rows),[rows[0]])
+assert.deepEqual(context.reference('Summarize [2]',rows),[rows[1]])
+assert.deepEqual(context.reference('source 3',rows),[])
+assert.deepEqual(context.reference('source 0',rows),[])
+assert.equal(context.reference('How much?',rows),null)
+assert.equal(context.reference('source 1',[]),null)
+assert.equal(math.calculate('Multiply that by 7.',{source:'Arithmetic calculator',content:'2 + 2 = 4'}).value,28)
+assert.equal(math.calculate('Divide it by 4!',{source:'Arithmetic calculator',content:'2 + 2 = 4'}).value,1)
+assert.equal(context.fit([{role:'system',content:'Nox'},{role:'user',content:'Hello'}],xs=>xs.length).tokens,2)
+console.log('10 v19 checks passed')

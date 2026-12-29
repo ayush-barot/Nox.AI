@@ -1,0 +1,5 @@
+const assert=require('node:assert/strict'),S=require('../dist/session.js')
+const a=S.attempt({model:'mini',warm:false,kind:'chat',online:true,device:'desktop viewport'},100)
+a.progress({file:'a',loaded:100});a.progress({file:'a',loaded:80});a.progress({file:'b',loaded:40});a.progress({file:'x',loaded:-1});a.ready(200);a.first(350);a.first(400);a.finish('completed',700);a.finish('failed',900)
+const x=a.snapshot();assert.equal(x.reportedBytes,140);assert.equal(x.readyMs,100);assert.equal(x.firstMs,250);assert.equal(x.totalMs,600);assert.equal(x.status,'completed');assert.match(S.describeAttempt(x),/cold worker/);assert.match(S.describeAttempt(x),/not network bytes/)
+const b=S.attempt({model:'qwen',warm:true,kind:'chat',online:false,device:'narrow viewport'},0);b.finish('cancelled',10);assert.equal(b.snapshot().firstMs,null);assert.equal(b.snapshot().totalMs,10);assert.match(S.describeAttempt(b.snapshot()),/offline/);console.log('10 diagnostics checks passed')
