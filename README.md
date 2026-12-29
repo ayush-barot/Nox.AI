@@ -41,6 +41,10 @@ Run individual `tests/*.cjs` files with Node.js and `python tests/server_test.py
 - Batches streaming DOM updates and avoids scanning complete chat text when the sidebar search is empty.
 - Browser-local WASM inference still depends on device performance; multi-threaded WASM is used only in a cross-origin-isolated environment. First-use model downloads remain necessary. No measured latency improvement is claimed until browser benchmarks are run.
 
+## V28 — optional cloud text chat
+
+Hosted deployment at https://nox.devs.surf supports a server-side streaming endpoint with Groq GPT-OSS, Gemini Flash-Lite and the OpenRouter free router. Configure production-only secrets `GROQ_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY` and a strong random `NOX_ACCESS_CODE` (at least 16 characters); redeploy after adding secrets. Cloud mode fails closed without the access code. Keep Groq and Gemini accounts on free plans with billing disabled; OpenRouter uses only its zero-price router. The provider's own quotas apply, and the per-instance request limit is best-effort, not a distributed quota ledger. No paid fallback is configured. First cloud use asks for consent and the access code; the code stays in memory in the tab. Recent text messages can be processed by external providers; private files, saved-memory profiles, temporary chat, and Business mode remain local in this release. Cloud failure before streaming can offer local fallback; partial responses are preserved and not silently retried. Cloud output limits range from 256 to 3000 tokens. This is text chat, not full cloud multimodal/tool execution or unlimited usage. Test with real account quotas before relying on it.
+
 ## Roadmap
 
 - Real-device and model evaluation, mobile layout and accessibility.

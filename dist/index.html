@@ -213,7 +213,7 @@ main.dot25 .hello25 p{color:var(--muted);font-size:14px}
 #speed24 output{display:block;font-size:11px;color:var(--muted);margin-top:6px;text-align:center}
 #speed24 #length24:disabled{cursor:default;opacity:.4}
 </style>
-<div popover=auto id=speed24 aria-label="Model and response length"><div><svg viewBox="0 0 24 24" stroke="currentColor" stroke-linejoin="round" stroke-width="1.6" fill="none"><path d="M14 2 4 14h7l-1 8 10-12h-8z"/></svg><button id=choose24 type=button title="Select model" aria-haspopup=menu></button></div><input id=length24 type=range min=0 max=4 step=1 value=4 aria-label="Response length"><output for=length24 id=size24></output></div>
+<div popover=auto id=speed24 aria-label="Model and response length"><div><svg viewBox="0 0 24 24" stroke="currentColor" stroke-linejoin="round" stroke-width="1.6" fill="none"><path d="M14 2 4 14h7l-1 8 10-12h-8z"/></svg><button id=choose24 type=button title="Select model" aria-haspopup=menu></button></div><input id=length24 type=range min=0 max=4 step=1 value=4 aria-label="Response length"><output for=length24 id=size24></output><button type=button id=cloudMode28 hidden>Cloud AI · ON</button></div>
 <div popover=auto id=picker24 role=menu aria-label="Select model"><h3>Select model</h3></div>
 <dialog id=manager><button class=close>Close</button><h2>Model manager</h2><p id=loadState role=status></p><small id=quota></small><p>Load the selected model before chatting. The first load downloads its files. Your browser may clear cached files. Unload releases memory in this tab.</p><button id=preload class=primary>Load model</button><button id=cancelLoad hidden>Cancel load</button><button id=unload>Unload</button><hr><h3>Session diagnostics</h3><p><small>Timings are measured in this tab. No prompts or responses are recorded. Cold means a new worker, not necessarily an empty browser cache.</small></p><pre id=diagnostics aria-live=polite>No model attempts yet.</pre></dialog><style>
 #account22{position:fixed;inset:auto;margin:0;width:min(280px,calc(100vw - 12px));max-height:calc(100dvh - 16px);padding:6px 7px 8px;background:#2a2a2a;color:#f2f2f2;border:1px solid #ffffff0d;border-radius:14px;box-shadow:0 7px 32px #0006;overflow:auto}
@@ -452,10 +452,58 @@ function infer(messages,selected,out){
  }catch(e){fail(e.message,'worker startup error')}
  })
 }
+let cloudAccess='',cloudConsent=false,generatedSource='';
+const cloudHost=location.protocol==='https:'&&location.hostname==='nox.devs.surf';
+let cloudMode=cloudHost;
+function cloudEligible(){return cloudMode&&cloudHost&&!temporary&&!doc&&!business}
+function updateCloudMode(){const b=$('cloudMode28');b.hidden=!cloudHost;b.textContent=cloudMode?'Cloud AI · ON':'Local AI · ON';b.title='Switch cloud/local processing';}
+$('cloudMode28').onclick=()=>{if(busy||reading)return;cloudMode=!cloudMode;if(!cloudMode){cloudAccess='';cloudConsent=false}updateCloudMode()};
+updateCloudMode();
+async function cloudGenerate(messages,out){
+ if(!cloudEligible())return null;
+ let ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),55000),paint=0,completed=false;
+ inflight=()=>ctrl.abort();
+ function draw(){paint=0;out.textContent=partial;const a=document.querySelector('article');if(a.scrollHeight-a.scrollTop-a.clientHeight<180)a.scrollTop=a.scrollHeight}
+ try{
+  const status=await fetch('/api/chat',{cache:'no-store',signal:ctrl.signal});
+  if(!status.ok||!(await status.json()).cloud)throw Error('Cloud access not configured. Use local mode or configure NOX_ACCESS_CODE.');
+  if(!cloudConsent){
+   if(!confirm('Cloud AI sends your message and recent chat context to Groq, Gemini or OpenRouter. Free providers may retain or use prompts. Do not send sensitive information. Continue?')){cloudMode=false;updateCloudMode();return null}
+   cloudConsent=true;
+  }
+  if(!cloudAccess){cloudAccess=prompt('Enter your private Nox cloud access code. It stays in this tab.')||'';if(!cloudAccess){cloudMode=false;updateCloudMode();return null}}
+  const base=[{role:'system',content:(dot25?'You are Dot, the user’s personal assistant. ':'You are Nox, a helpful assistant. ')+'Answer in the user’s language, be accurate, never claim external actions you did not take. '+mode24[4]+(bot?.rules?' '+bot.rules.slice(0,1000):'')},...messages.slice(1,-1).filter(m=>typeof m.content==='string').slice(-8),messages.at(-1)];
+  const context=[base[0],base.at(-1)];let used=context.reduce((n,m)=>n+m.content.length,0);
+  if(used>16000)throw Error('Cloud message too long. Shorten the prompt.');
+  for(let i=base.length-2;i>=2;i-=2){
+   const pair=base.slice(i-1,i+1),n=pair.reduce((a,m)=>a+m.content.length,0);
+   if(pair[0].role!=='user'||pair[1].role!=='assistant'||used+n>24000||pair.some(m=>m.content.length>16000))continue;
+   context.splice(1,0,...pair);used+=n;
+  }
+  const resp=await fetch('/api/chat',{method:'POST',headers:{'content-type':'application/json','x-nox-access':cloudAccess},body:JSON.stringify({messages:context,deep:['strange','iron','storm'].includes(mode24[0])||NoxV18.route(messages.at(-1).content,'auto')==='deep',maxTokens:[256,1024,1536,2048,3000][Number(range24.value)]||1024}),signal:ctrl.signal});
+  if(resp.status===401){cloudAccess='';throw Error('Incorrect cloud access code. Retry to enter it again.')}
+  if(!resp.ok||!resp.body)throw Error('Cloud AI unavailable ('+resp.status+').');
+  const reader=resp.body.getReader(),decoder=new TextDecoder();let buffer='';
+  function handle(line){if(!line.trim())return;const event=JSON.parse(line);
+   if(event.type==='provider'){generatedSource=event.name+' · Cloud';waitLine.textContent='Writing…';notice(generatedSource)}
+   if(event.type==='chunk'&&typeof event.text==='string'){const first=!partial;partial+=event.text;if(first)draw();else if(!paint)paint=requestAnimationFrame(draw)}
+   if(event.type==='done')completed=true;
+   if(event.type==='error')throw Error(event.message||'Cloud error');
+  }
+  try{while(true){const {done,value}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});let i;while((i=buffer.indexOf('\n'))>=0){handle(buffer.slice(0,i));buffer=buffer.slice(i+1)}if(buffer.length>1000000)throw Error('Cloud stream too large')}buffer+=decoder.decode();if(buffer.trim())handle(buffer)}
+  finally{try{await reader.cancel()}catch{}reader.releaseLock()}
+  if(!completed||!partial.trim())throw Error('Cloud reply incomplete.');
+  return partial;
+ }finally{clearTimeout(timer);if(paint)cancelAnimationFrame(paint);draw();inflight=null}
+}
+
 async function generate(messages){
  let selected=$('model').value
  waitLine=add('small','Thinking…')
  let out=add('p',''),a=document.querySelector('article');a.scrollTop=a.scrollHeight
+ generatedSource='';const cloudWasEligible=cloudEligible();
+ if(cloudWasEligible){try{const answer=await cloudGenerate(messages,out);if(answer)return answer}catch(e){if(cancelled||partial.trim())throw e;if(!confirm(e.message+' Use slower local AI instead?'))throw e}
+ if(cancelled)throw Error('Stopped');generatedSource='';if((loadedModel!==selected||!ready)&&!confirm('Local fallback may download '+(selected==='qwen'?'512':'388')+' MB. Continue?'))throw Error('Local download declined');waitLine.textContent='Thinking…';}
  for(let attempt=0;attempt<2;attempt++){
  try{return await infer(messages,selected,out)}
  catch(e){
@@ -577,9 +625,9 @@ document.querySelector('form').onsubmit=async e=>{
  let arithmetic=!doc?NoxMath.calculate(query,active.at(-1)):null
  let calculation=!doc?(arithmetic?(arithmetic.error?'Calculator: '+arithmetic.error:arithmetic.expression+' = '+arithmetic.value):optimize(query)):null
  if(!model&&!doc&&!calculation)return notice('Attach a file, enter an arithmetic expression, or select a chat model.')
- if(!calculation&&model&&loadedModel!==model&&!doc&&!confirm('Load '+source24()+' ('+(model==='qwen'?'Qwen 2.5':'SmolLM2 360M')+')'+' locally? First use may download '+(model==='qwen'?'512':'388')+' MB. Cancel to keep your draft.'))return
+ if(!calculation&&model&&loadedModel!==model&&!doc&&!cloudEligible()&&!confirm('Load '+source24()+' ('+(model==='qwen'?'Qwen 2.5':'SmolLM2 360M')+')'+' locally? First use may download '+(model==='qwen'?'512':'388')+' MB. Cancel to keep your draft.'))return
 
- remember();partial='';let refs=null;main.classList.remove('empty');cancelled=false;busy=true;$('stop').hidden=false;$('send').hidden=true
+ remember();partial='';generatedSource='';let refs=null;main.classList.remove('empty');cancelled=false;busy=true;$('stop').hidden=false;$('send').hidden=true
  $('thread').replaceChildren();for(let m of active)add('p',m.content).className=m.role;add('p',query).className='user'
  for(let id of ['q','attach','remove','model','tools','plus','learn','code','write','temp'])$(id).disabled=true;$('send').disabled=true;notice('Working…')
  try{
@@ -604,14 +652,14 @@ document.querySelector('form').onsubmit=async e=>{
  if(unsupported.length)answer+='\n\nCheck the figures: some numbers do not appear in the selected excerpts.'
  }
  if(refs)delete refs.text
- active.push({role:'user',content:query},{role:'assistant',content:answer,sources:citations.filter(v=>!refs||refs.rows.some(r=>r.name===v.name||r.text.includes(v.url))).map(({name,url})=>({name,url})),source:calculation?(arithmetic?'Arithmetic calculator':'Project calculator'):!model||doc&&!text?'File search':source24(),refs})
+ active.push({role:'user',content:query},{role:'assistant',content:answer,sources:citations.filter(v=>!refs||refs.rows.some(r=>r.name===v.name||r.text.includes(v.url))).map(({name,url})=>({name,url})),source:calculation?(arithmetic?'Arithmetic calculator':'Project calculator'):!model||doc&&!text?'File search':generatedSource||source24(),refs})
  if(dot25)meta(active).dot25=true;if(bot)active[0].bot=bot;if(!temporary){if(!meta(active).project&&active.length===2)meta(active).project=dot25?'':group;chats=[active,...chats.filter(c=>c!==active)];notice(dot25?'':'Nox can make mistakes. Check important info.');persist()}else notice('Temporary chat · Not saved')
  $('q').value='';render()
  speakTurn(answer)
  }catch(e){if(speechOn)quiet('Check chat for details.')
  if(partial.trim()){
  if(refs)delete refs.text
- active.push({role:'user',content:query},{role:'assistant',content:partial,source:source24()+' · Incomplete',interrupted:true,refs})
+ active.push({role:'user',content:query},{role:'assistant',content:partial,source:(generatedSource||source24())+' · Incomplete',interrupted:true,refs})
  if(dot25)meta(active).dot25=true;if(bot)active[0].bot=bot
  if(!temporary){if(active.length===2)meta(active).project=dot25?'':group;chats=[active,...chats.filter(c=>c!==active)];persist()}
  $('q').value='';render();notice('Partial answer kept. Use Retry to generate a new branch.')
