@@ -128,14 +128,14 @@ export default {async fetch(req){
  }
  if(!authenticated(req))return reply({error:'Session expired. Sign in again.'},401);
  if(!(req.headers.get('content-type')||'').startsWith('application/json'))return reply({error:'JSON required'},415);
- const imageAction=req.headers.get('x-nox-session-action')==='image';const vision=req.headers.get('x-nox-session-action')==='vision';const limit=imageAction?3400000:vision?3100000:160000;
+ const imageAction=req.headers.get('x-nox-session-action')==='image';const vision=req.headers.get('x-nox-session-action')==='vision';const syncing=req.headers.get('x-nox-session-action')==='sync';const limit=syncing?3100000:imageAction?3400000:vision?3100000:160000;
  const size=Number(req.headers.get('content-length')||0);if(size>limit)return reply({error:'Request too large'},413);
  let input;
  try{
   const reader=req.body.getReader(),decoder=new TextDecoder();let raw='',bytes=0;
   try{while(true){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>limit){await reader.cancel();return reply({error:'Request too large'},413)}raw+=decoder.decode(value,{stream:true})}raw+=decoder.decode()}
   finally{reader.releaseLock()}
-  const body=JSON.parse(raw);if(req.headers.get('x-nox-session-action')==='image')return await generateImage(req,body);
+  const body=JSON.parse(raw);if(syncing)return await sync41(body);if(req.headers.get('x-nox-session-action')==='image')return await generateImage(req,body);
   if(vision){
    const refs=body.references
    if(typeof body.prompt!=='string'||!body.prompt.trim()||body.prompt.length>2048||!Array.isArray(refs)||!refs.length||refs.length>4)return reply({error:'Invalid visual question'},400)
@@ -200,3 +200,39 @@ export default {async fetch(req){
  });
  return new Response(stream,{headers:{...headers,'content-type':'application/x-ndjson; charset=utf-8','x-accel-buffering':'no'}});
 }};
+
+let syncWindow=0,syncRequests=0
+async function sync41(body){
+ if(!process.env.BLOB_READ_WRITE_TOKEN)return reply({error:'Storage not connected'},503)
+ if(!body||!/^[a-f0-9]{64}$/.test(body.id)||!['read','write','probe'].includes(body.op))return reply({error:'Invalid sync request'},400)
+ if(Date.now()-syncWindow>60000){syncWindow=Date.now();syncRequests=0}
+ if(++syncRequests>24)return reply({error:'Sync rate limit. Retry in a minute.'},429)
+ const path='nox/v1/'+body.id+'.enc'
+ try{
+  const {get,put,del}=await import('@vercel/blob')
+  const read=async name=>get(name,{access:'private',useCache:false})
+  if(body.op==='probe'){
+   const name='nox/probes/'+randomBytes(20).toString('hex')
+   const data=randomBytes(32).toString('hex')
+   const test=await put(name,data,{access:'private',addRandomSuffix:false})
+   try{
+    const result=await read(name)
+    if(!result||await new Response(result.stream).text()!==data)throw Error('Probe failed')
+   }finally{await del(test.url)}
+   return reply({ok:true})
+  }
+  if(body.op==='read'){
+   const result=await read(path)
+   if(!result)return reply({empty:true})
+   if(result.statusCode!==200||!result.blob.etag)throw Error('Read failed')
+   return reply({data:await new Response(result.stream).text(),etag:result.blob.etag})
+  }
+  const {data,etag}=body
+  if(typeof data!=='string'||data.length<40||data.length>3000000||!/^[A-Za-z0-9+/]+={0,2}$/.test(data)||typeof etag!=='string'||etag.length>128||/[\r\n*]/.test(etag))return reply({error:'Invalid snapshot'},400)
+  const result=await put(path,data,{access:'private',contentType:'application/octet-stream',addRandomSuffix:false,allowOverwrite:!!etag,...(etag?{ifMatch:etag}:{})})
+  return reply({etag:result.etag})
+ }catch(e){
+  if(/Precondition|already exists/i.test(e.name+' '+e.message))return reply({error:'Newer cloud data. Merge before saving.'},409)
+  return reply({error:'Private storage unavailable. Local data is unchanged.'},503)
+ }
+}
