@@ -49,6 +49,10 @@ Hosted deployment at https://nox.devs.surf supports a server-side streaming endp
 
 Auto mode follows the latest user message rather than earlier assistant replies; the reply language preference is respected unless the user requests another language. Plain English greetings have a deterministic fast path, respecting the selected reply language. Cloud provider labels are hidden from the normal chat transcript while retained in message metadata. General multilingual model accuracy still requires real conversation testing.
 
+## V32 — cloud image generation
+
+Generate new images in regular cloud-enabled chats with `/image your description`, the Image button, or supported natural-language requests. An animated blue-dot grid shows estimated (not provider-reported) progress. Generated JPEGs are stored in this browser's IndexedDB; chat messages retain image references. Download, regenerate and edit-prompt controls are included. The signed cloud session protects the endpoint. Configure `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` (production secrets) using a Cloudflare Workers AI **Free** account, with Workers AI Read/Edit permissions; do not upgrade or enable paid usage. The FLUX.1 schnell model uses the provider's free daily allocation; no paid image fallback is configured. The endpoint fails closed without credentials. The free quota and live output must be verified with the configured account. Images are not included in the existing text-only export/backup; download them separately. Image editing and cloud vision are not part of this release.
+
 ## Roadmap
 
 - Real-device and model evaluation, mobile layout and accessibility.

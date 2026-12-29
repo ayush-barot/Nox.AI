@@ -27,6 +27,27 @@ const providers=(deep)=>[
  {name:'OpenRouter',model:'openrouter/free',url:'https://openrouter.ai/api/v1/chat/completions',key:process.env.OPENROUTER_API_KEY}
 ].filter(p=>p.key);
 function enabled(){return (process.env.NOX_ACCESS_CODE||'').length>=16&&providers(false).length>0}
+function imageEnabled(){return /^[a-f0-9]{32}$/i.test(process.env.CLOUDFLARE_ACCOUNT_ID||'')&&!!process.env.CLOUDFLARE_API_TOKEN}
+let imageWindow=0,imageRequests=0,imageActive=0;
+async function generateImage(req,body){
+ if(!imageEnabled())return reply({error:'Image generation is not configured. Add the free Cloudflare Workers AI credentials.'},503);
+ const prompt=typeof body?.prompt==='string'?body.prompt.trim():'';
+ if(!prompt||prompt.length>2048)return reply({error:'Enter an image prompt of 1–2048 characters.'},400);
+ if(Date.now()-imageWindow>=60000){imageWindow=Date.now();imageRequests=0}
+ if(imageActive>=1||imageRequests>=4)return reply({error:'Image service is busy. Try again shortly.'},429);
+ imageActive++;imageRequests++;
+ try{
+  const response=await fetch('https://api.cloudflare.com/client/v4/accounts/'+process.env.CLOUDFLARE_ACCOUNT_ID+'/ai/run/@cf/black-forest-labs/flux-1-schnell',{method:'POST',headers:{authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN,'content-type':'application/json'},body:JSON.stringify({prompt,steps:4}),signal:AbortSignal.any([req.signal,AbortSignal.timeout(45000)])});
+  if(!response.ok){await response.body?.cancel();return reply({error:response.status===429?'Free image quota reached. Try again later.':'Image provider rejected the request or is unavailable.'},response.status===429?429:502)}
+  let data;try{data=await response.json()}catch{return reply({error:'Invalid image provider response.'},502)}
+  const encoded=data?.result?.image;
+  if(data.success!==true||typeof encoded!=='string'||encoded.length>4000000||!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded))return reply({error:'Image provider did not return a usable image.'},502);
+  const bytes=Buffer.from(encoded,'base64');
+  if(bytes.length<4||bytes.length>3000000||bytes[0]!==255||bytes[1]!==216||bytes[2]!==255)return reply({error:'Invalid image format or size.'},502);
+  return new Response(bytes,{headers:{...headers,'content-type':'image/jpeg'}});
+ }catch{return reply({error:'Image generation timed out or was interrupted. Retry if needed.'},502)}
+ finally{imageActive--}
+}
 function validate(body){
  if(!body||!Array.isArray(body.messages)||body.messages.length<2||body.messages.length>18)return null;
  let size=0;
@@ -49,7 +70,7 @@ async function* lines(body){
  finally{try{await reader.cancel()}catch{}reader.releaseLock()}
 }
 export default {async fetch(req){
- if(req.method==='GET')return reply({cloud:enabled(),authenticated:authenticated(req),accessRequired:true,version:'30',setup:enabled()?'ready':(process.env.NOX_ACCESS_CODE||'').length<16?'access-code-missing-or-too-short':'provider-configuration-missing'});
+ if(req.method==='GET')return reply({cloud:enabled(),authenticated:authenticated(req),accessRequired:true,imageAvailable:imageEnabled(),version:'32',setup:enabled()?'ready':(process.env.NOX_ACCESS_CODE||'').length<16?'access-code-missing-or-too-short':'provider-configuration-missing'});
  if(req.method!=='POST')return reply({error:'Method not allowed'},405);
  if(req.headers.get('origin')!==new URL(req.url).origin)return reply({error:'Origin denied'},403);
  if(req.headers.get('x-nox-session-action')==='logout')return Response.json({authenticated:false},{headers:{...headers,'set-cookie':cookieName+'=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict'}});
@@ -70,7 +91,8 @@ export default {async fetch(req){
   const reader=req.body.getReader(),decoder=new TextDecoder();let raw='',bytes=0;
   try{while(true){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>160000){await reader.cancel();return reply({error:'Request too large'},413)}raw+=decoder.decode(value,{stream:true})}raw+=decoder.decode()}
   finally{reader.releaseLock()}
-  input=validate(JSON.parse(raw))
+  const body=JSON.parse(raw);if(req.headers.get('x-nox-session-action')==='image')return await generateImage(req,body);
+  input=validate(body)
  }catch{return reply({error:'Invalid request'},400)}
  if(!input)return reply({error:'Invalid or oversized chat context'},400);
  // Best-effort per-instance limit; provider free-tier limits remain authoritative.
