@@ -19,7 +19,7 @@ function resetImageRefs35(){
 async function attachImages35(files){
  if(files.length>4||files.some(f=>f.size>10000000))return notice('Up to four images, 10 MB each.');
  clearFile();reading=true;
- try{for(const f of files){const bitmap=await createImageBitmap(f);if(bitmap.width*bitmap.height>40000000){bitmap.close();throw Error('Image exceeds 40 megapixels.')}bitmap.close();imageRefs35.push({blob:f,name:f.name})}updateRefs35();imageNoticeText35('Photos stay on this device unless you request a cloud AI edit.');$('q').focus()}catch(e){resetImageRefs35();notice(e.message||'Could not read image.')}finally{reading=false;$('file').value=''}
+ try{for(const f of files){const bitmap=await createImageBitmap(f);if(bitmap.width*bitmap.height>40000000){bitmap.close();throw Error('Image exceeds 40 megapixels.')}bitmap.close();imageRefs35.push({blob:f,name:f.name})}updateRefs35();imageNoticeText35('Use /vision to ask about a photo or /ocr to read text. Cloud requests require consent.');$('q').focus()}catch(e){resetImageRefs35();notice(e.message||'Could not read image.')}finally{reading=false;$('file').value=''}
 }
 // Route each message independently. History supplies a reference only for visual edits.
 function imageIntent35(query){
@@ -29,8 +29,9 @@ function imageIntent35(query){
  const has=attached||recent;
  const visual=/\b(?:images?|photos?|pics?|pictures?|illustrations?|artwork|wallpapers?|posters?|logos?|thumbnails?|banners?|avatars?|portraits?|sketch|drawing|dp|tasveer|chitra)\b|तस्वीर|फोटो|इमेज/i.test(q);
  const direct=/^\/image(?:\s|$)/i.test(q);
- if(!direct&&!attached&&(/\b(?:prompt|tutorial|how to|kaise|kaisa|code|explain|website|component|css|javascript|python|lyrics|essay|article|email|poem)\b/i.test(q)||/^(?:how (?:can|do)|what is|why|write|describe|tell me about)\b/i.test(q)))return null;
- if(attached&&/^(?:describe|analyze|analyse|what (?:is|are|do you see)|read|extract text|ocr)\b|(?:kya hai|ky hai|kya dikh)/i.test(q))return {op:'unsupported-analysis',prompt:q};
+ if(!direct&&!attached&&!/^\/(?:ocr|vision)\b/i.test(q)&&(/\b(?:prompt|tutorial|how to|kaise|kaisa|code|explain|website|component|css|javascript|python|lyrics|essay|article|email|poem)\b/i.test(q)||/^(?:how (?:can|do)|what is|why|write|describe|tell me about)\b/i.test(q)))return null;
+ if(/^\/(?:vision|ocr)\b/i.test(q)||(has&&/^(?:describe (?:this|the) (?:image|photo|picture)|what (?:is|can you see) in (?:this|the) (?:image|photo)|read (?:the )?text|extract text|ocr\b)|^(?:is|iss|yeh) (?:photo|image).*(?:likha|dikh)/i.test(q)))return {op:'vision',count:1,prompt:q.replace(/^\/vision\s*/i,'').replace(/^\/ocr\b/i,'Transcribe all visible text exactly. ')||'Describe this image.'}
+ if(attached&&/^(?:describe|analyze|analyse|what (?:is|are|do you see)|read|extract text|ocr)\b|(?:kya hai|ky hai|kya dikh)/i.test(q))return {op:'vision',count:1,prompt:q};
  const create=direct||visual&&/\b(?:create|generate|draw|render|make|design|paint|bana(?:o|do|na|ke|de)?|bna(?:o|do|de)?|chahiye|chaiye)\b|बना/i.test(q)
   ||/^(?:(?:please|can you|could you) )?(?:draw|paint|sketch|render)\s+(?!a?\s*(?:conclusion|comparison|attention|table|graph|chart|diagram)\b)/i.test(q)
   ||/^(?:generate|create|make) (?:a |an )?(?:cat|dog|car|city|landscape|mountain|character|house|robot)\b/i.test(q);
@@ -420,28 +421,57 @@ async function renderImage35(row,m){
   if(m.imagePrompt)item('Reuse prompt',()=>draft(m.imagePrompt))
  }
 }
+async function understand40(refs,prompt,signal){
+ const references=[]
+ for(const ref of refs){
+  const canvas=await bitmap35(ref.blob,refs.length>1?880:1440)
+  const flat=canvas35(canvas.width,canvas.height),ctx=flat.getContext('2d')
+  ctx.fillStyle='white';ctx.fillRect(0,0,flat.width,flat.height);ctx.drawImage(canvas,0,0)
+  references.push(flat.toDataURL('image/jpeg',.82).split(',')[1])
+ }
+ if(references.some(v=>v.length>1500000)||references.join('').length>3000000)throw Error('Photos too large. Crop them or ask about fewer photos.')
+ const r=await fetch('/api/chat',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','x-nox-session-action':'vision'},body:JSON.stringify({prompt,references}),signal})
+ if(!r.ok)throw Error(r.status===401?'Sign in and retry.':'Vision request failed (HTTP '+r.status+').')
+ let answer='',done=false
+ for(const line of (await r.text()).split('\n')){
+  if(!line.trim())continue
+  const e=JSON.parse(line)
+  if(e.type==='error')throw Error('Vision providers unavailable or quota reached. Your draft was kept.')
+  if(e.type==='chunk')answer+=e.text
+  if(e.type==='done')done=true
+ }
+ if(!done||!answer.trim())throw Error('Incomplete vision response.')
+ return answer
+}
 async function runImage35(query,request){
- if(request.op==='unsupported-analysis'){imageNoticeText35('Image editing is available here. Image description/OCR is not implemented in this workflow.');return}
+ const vision=request.op==='vision';let answer40=''
  const local=['transform','remove-background','upscale','expand-canvas','collage','animate'].includes(request.op);
  if(temporary){return notice('Leave temporary chat before using image tools; results are stored in this browser.')}
  if(!local){
   if(!cloudHost||business||doc)return notice('Use a regular hosted cloud chat for generative image tools.');
   if(!cloudMode){cloudMode=true;try{localStorage.setItem(cloudModeKey,'cloud')}catch{}updateCloudMode()}
   if(!cloudAccess||!cloudConsent){if(cloudChecking)return notice('Connecting…');showCloudSetup();return}
-  if(!imageConsent35){imageNoticeText35('Cloud generation and editing send the prompt and selected reference photos to Cloudflare Workers AI.',true);return}
+  if(!vision&&!imageConsent35){imageNoticeText35('Cloud generation and editing send the prompt and selected reference photos to Cloudflare Workers AI.',true);return}
  }
  if(!request.prompt||request.prompt.length>2048)return notice('Enter a description up to 2048 characters.');
+ if(vision){
+  const previous=[...active].reverse().find(m=>m.role==='assistant'&&(m.imageId||m.imageIds?.length))
+  const count=imageRefs35.length||previous?.imageIds?.length||(previous?.imageId?1:0)
+  if(!count)return notice('Attach a photo or generate one in this chat first.')
+  if(!confirm('Send your question and '+count+(imageRefs35.length?' attached':' most recent generated')+' image(s) to Gemini or OpenRouter free vision providers? They may store inputs. Avoid sensitive photos.'))return
+ }
  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),request.count>1?155000:55000),results=[],refIds=[];let loader;
  busy=true;cancelled=false;inflight=()=>ctrl.abort();$('stop').hidden=false;$('send').hidden=true;
  for(const id of ['q','attach','remove','model','tools','plus','learn','code','write','temp'])$(id).disabled=true;
  main.classList.remove('empty');$('thread').replaceChildren();for(const [i,m] of active.entries())message(m,i);add('p',query).className='user';
- loader=imageLoader35(local?'Processing image':request.op==='create'?'Creating image':'Editing image');notice('');
+ loader=imageLoader35(vision?'Reading image':local?'Processing image':request.op==='create'?'Creating image':'Editing image');notice('');
  try{
   let refs=request.op==='create'&&!imageRefs35.length?[]:await latestRefs35();
   if(request.op!=='create'&&!refs.length)throw Error('Attach an image or select a previous image as reference.');
-  if(!local){const check=await fetch('/api/chat',{cache:'no-store',credentials:'same-origin',signal:ctrl.signal});if(!check.ok||!(await check.json()).imageAvailable)throw Error('Cloud image generation is not active. Add CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN to Vercel production secrets. Local image tools are available.')}
+  if(!local&&!vision){const check=await fetch('/api/chat',{cache:'no-store',credentials:'same-origin',signal:ctrl.signal});if(!check.ok||!(await check.json()).imageAvailable)throw Error('Cloud image generation is not active. Add CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN to Vercel production secrets. Local image tools are available.')}
   for(const r of refs){if(!r.id){r.id=crypto.randomUUID();await imagePut32(r.id,r.blob)}refIds.push(r.id)}
-  if(local)results.push(await localImage35(request.op,refs,query,ctrl.signal));
+  if(vision)answer40=await understand40(refs,request.prompt,ctrl.signal);
+  else if(local)results.push(await localImage35(request.op,refs,query,ctrl.signal));
   else{
    if(request.op==='merge'&&refs.length<2)throw Error('Attach at least two references for AI merging.');
    if(request.op==='expand'&&refs.length){const c=await bitmap35(refs[0].blob,1024);const padded=expandCanvas35(c,'transparent '+query);refs=[{blob:await blob35(padded)},...refs.slice(1)]}
@@ -460,7 +490,13 @@ async function runImage35(query,request){
   if(cancelled||ctrl.signal.aborted)throw Error('Stopped');
  }catch(e){if(!results.length){render();if(!cancelled){main.classList.remove('empty');add('p',query).className='user';add('p',e.message||'Image request failed.').className='img35-error';action($('thread'),'Retry',()=>document.querySelector('form').requestSubmit())}notice(cancelled?'Stopped · Draft retained.':'Image request not completed. Draft retained.')}else notice('Partial batch completed: '+e.message)}
  finally{
-  try{if(results.length&&!cancelled){const ids=[];for(const r of results){const id=crypto.randomUUID();await imagePut32(id,r.blob);ids.push(id)}active.push({role:'user',content:query,imageRefs:refIds},{role:'assistant',content:results.map(r=>r.label).join('; '),imageId:ids[0],imageIds:ids,imagePrompt:request.prompt,imageLabel:results[0].label});if(dot25)meta(active).dot25=true;if(bot)active[0].bot=bot;if(!meta(active).project&&active.length===2)meta(active).project=dot25?'':group;chats=[active,...chats.filter(c=>c!==active)];persist();resetImageRefs35();$('q').value='';render();if(results.length===request.count)notice('')}}
+  try{if(answer40&&!cancelled&&!ctrl.signal.aborted){
+   active.push({role:'user',content:query,imageRefs:refIds},{role:'assistant',content:answer40,source:'Cloud vision'})
+   if(dot25)meta(active).dot25=true
+   if(bot)active[0].bot=bot
+   if(active.length===2)meta(active).project=dot25?'':group
+   chats=[active,...chats.filter(c=>c!==active)];persist();resetImageRefs35();$('q').value='';render();notice('Check extracted text against the original image.')
+  }else if(results.length&&!cancelled){const ids=[];for(const r of results){const id=crypto.randomUUID();await imagePut32(id,r.blob);ids.push(id)}active.push({role:'user',content:query,imageRefs:refIds},{role:'assistant',content:results.map(r=>r.label).join('; '),imageId:ids[0],imageIds:ids,imagePrompt:request.prompt,imageLabel:results[0].label});if(dot25)meta(active).dot25=true;if(bot)active[0].bot=bot;if(!meta(active).project&&active.length===2)meta(active).project=dot25?'':group;chats=[active,...chats.filter(c=>c!==active)];persist();resetImageRefs35();$('q').value='';render();if(results.length===request.count)notice('')}}
   catch(e){notice('Could not save the result locally. Your draft is retained.')}
   finally{loader?.stop();clearTimeout(timer);busy=false;inflight=null;$('stop').hidden=true;$('send').hidden=false;for(const id of ['q','attach','remove','model','tools','plus','learn','code','write','temp'])$(id).disabled=false;$('send').disabled=false}
  }
