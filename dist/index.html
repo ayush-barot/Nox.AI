@@ -1538,7 +1538,7 @@ $('sideScroll').addEventListener('scroll',hideActions23)
 window.addEventListener('resize',hideActions23)
 
 const modes24=[
- ['auto','Default','auto','Recommended · Auto-select by prompt',''],
+ ['auto','Default','auto','',''],
  ['storm','Stormbreaker Medium','qwen','Qwen 2.5 · General chat','Give a direct answer, then explain the key details.'],
  ['hammer','Mjolnir Fast','mini','SmolLM2 360M · Everyday chat','Answer simply and directly.'],
  ['iron','Iron Man','qwen','Qwen 2.5 · Coding','Focus on practical engineering. For code requests include working code and a small test.'],
@@ -1566,7 +1566,7 @@ function select24(id,announce=true){
  if(!temporary)try{sessionStorage.setItem(pref24,mode24[0])}catch{}
  if(announce){
  $('model').onchange()
- notice(mode24[1]+' · '+mode24[3]+(mode24[2]==='auto'?'':mode24[2]==='qwen'?' · 512 MB on first use':mode24[2]?' · 388 MB on first use':''))
+ notice(mode24[2]==='auto'?'':mode24[1]+' · '+mode24[3]+(mode24[2]==='auto'?'':mode24[2]==='qwen'?' · 512 MB on first use':mode24[2]?' · 388 MB on first use':''))
  }
 }
 function init24(){
@@ -2046,7 +2046,7 @@ $('confirm22').onclick=async()=>{
  };
  tools.before(homeMode);
  const status=$('status');
- function quiet(){status.classList.toggle('phoneHint',/^(Recommended ·|Restored in this tab|Aayush can make mistakes)/.test(status.textContent))}
+ function quiet(){status.classList.toggle('phoneHint',/^(Restored in this tab|Aayush can make mistakes)/.test(status.textContent))}
  new MutationObserver(quiet).observe(status,{childList:true,characterData:true,subtree:true});quiet();
  function greeting(){if($('phoneGreeting')&&mobile())phoneGreeting()}
  setInterval(greeting,60000);
