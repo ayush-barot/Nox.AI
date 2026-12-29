@@ -150,9 +150,109 @@ function openViewer38(blob,id,alt){
  const save=button(bar,'Download','M12 3v12m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4',()=>downloadImage35(blob,id));
  save.append('Download');
  const stage=add('div','',viewer);stage.className='viewerStage';
- const image=add('img','',stage),url=URL.createObjectURL(blob);
- image.src=url;image.alt=alt;
+ const image=add('img','',stage);
+ let url=URL.createObjectURL(blob);
+ image.src=url;image.alt=alt;image.draggable=false;
+ // References may reappear in several turns. Keep each photo at its first position.
+ const ids=[...new Set(active.flatMap(m=>[...(m.imageRefs||[]),...(m.imageIds||[]),m.imageId]).filter(Boolean))];
+ if(!ids.includes(id))ids.push(id);
+ let index=ids.indexOf(id),target=index,revision=0;
+ const prev=button(viewer,'Previous image','M15 5l-7 7 7 7',()=>move(-1));
+ const next=button(viewer,'Next image','M9 5l7 7-7 7',()=>move(1));
+ prev.className='galleryPrev';next.className='galleryNext';
+ const zoom=add('div','',viewer);zoom.className='galleryZoom';
+ const minus=button(zoom,'Zoom out','M5 12h14',()=>scaleTo(scale/1.25));
+ const reset=add('button','100%',zoom);reset.title='Reset zoom';reset.type='button';
+ reset.onclick=()=>scaleTo(1);
+ const plus=button(zoom,'Zoom in','M5 12h14M12 5v14',()=>scaleTo(scale*1.25));
+ const counter=add('span','',zoom);counter.setAttribute('aria-live','polite');
+ const drafts=new Map();
+ async function move(step){
+  const dest=target+step;
+  if(dest<0||dest>=ids.length)return;
+  target=dest;
+  const ticket=++revision;
+  refresh();
+  if(dest===index)return;
+  let newUrl;
+  try{
+   const candidate=await imageGet32(ids[dest]);
+   if(!viewer.open||ticket!==revision)return;
+   if(!(candidate instanceof Blob))throw Error();
+   newUrl=URL.createObjectURL(candidate);
+   const preload=new Image();preload.src=newUrl;await preload.decode();
+   if(!viewer.open||ticket!==revision)return;
+   drafts.set(id,field.value);
+   index=dest;id=ids[index];blob=candidate;
+   field.value=drafts.get(id)||'';
+   image.alt='Chat image '+(index+1);
+   image.src=newUrl;URL.revokeObjectURL(url);url=newUrl;newUrl=null;
+   pointers.clear();scaleTo(1);
+  }catch{
+   if(ticket===revision){target=index;refresh();counter.textContent='Unavailable'}
+  }finally{if(newUrl)URL.revokeObjectURL(newUrl)}
+ }
+ let scale=1,x=0,y=0;
+ function refresh(){
+  prev.hidden=next.hidden=counter.hidden=ids.length<2;
+  prev.setAttribute('aria-disabled',String(target===0));next.setAttribute('aria-disabled',String(target===ids.length-1));
+  counter.textContent=(index+1)+' / '+ids.length;
+  reset.textContent=Math.round(scale*100)+'%';
+  minus.disabled=scale<=1;plus.disabled=scale>=5;
+  const dx=Math.max(0,(image.offsetWidth*scale-stage.clientWidth)/2);
+  const dy=Math.max(0,(image.offsetHeight*scale-stage.clientHeight)/2);
+  x=Math.max(-dx,Math.min(dx,x));y=Math.max(-dy,Math.min(dy,y));
+  image.style.transform='translate('+x+'px,'+y+'px) scale('+scale+')';
+  image.style.cursor=scale===1?'zoom-in':'grab'
+ }
+ function scaleTo(value,clientX,clientY){
+  const bounds=stage.getBoundingClientRect();
+  const px=clientX==null?0:clientX-bounds.left-bounds.width/2;
+  const py=clientY==null?0:clientY-bounds.top-bounds.height/2;
+  const size=Math.max(1,Math.min(5,value));
+  x=px+(x-px)*size/scale;y=py+(y-py)*size/scale;
+  scale=size;refresh()
+ }
+ stage.addEventListener('wheel',e=>{
+  e.preventDefault();scaleTo(scale*Math.exp(-e.deltaY*.002),e.clientX,e.clientY)
+ },{passive:false});
+ image.ondblclick=e=>scaleTo(scale>1?1:2,e.clientX,e.clientY);
+ const pointers=new Map();
+ function distance(){
+  const [a,b]=pointers.values();
+  return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)
+ }
+ image.onpointerdown=e=>{
+  if(e.button!==0||pointers.size>=2)return;
+  image.setPointerCapture(e.pointerId);pointers.set(e.pointerId,e)
+ };
+ image.onpointermove=e=>{
+  const last=pointers.get(e.pointerId);if(!last)return;
+  const before=pointers.size===2?distance():0;
+  pointers.set(e.pointerId,e);
+  if(before){
+   const [a,b]=pointers.values();
+   scaleTo(scale*distance()/before,(a.clientX+b.clientX)/2,(a.clientY+b.clientY)/2)
+  }else if(scale>1){
+   x+=e.clientX-last.clientX;y+=e.clientY-last.clientY;refresh()
+  }
+ };
+ image.onlostpointercapture=image.onpointerup=image.onpointercancel=e=>pointers.delete(e.pointerId);
  stage.onclick=e=>{if(e.target===stage)viewer.close()};
+ viewer.addEventListener('keydown',e=>{
+  if(e.target.matches('input,textarea,select,[contenteditable]')||e.altKey||e.metaKey||e.ctrlKey)return;
+  switch(e.key){
+   case 'ArrowLeft':move(-1);break;
+   case 'ArrowRight':move(1);break;
+   case '+':case '=':scaleTo(scale*1.25);break;
+   case '-':scaleTo(scale/1.25);break;
+   case '0':scaleTo(1);break;
+   default:return
+  }
+  e.preventDefault();e.stopPropagation()
+ });
+ const resize=new ResizeObserver(refresh);
+ resize.observe(stage);resize.observe(image);
  const controls=add('div','',viewer);controls.className='viewerEdit';controls.hidden=true;
  button(controls,'Adjust photo','M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7zM13 15h4v4h-4z',()=>edit36(blob));
  const field=add('input','',controls);
@@ -169,8 +269,8 @@ function openViewer38(blob,id,alt){
  button(controls,'Apply edit','M12 20V4m-7 7 7-7 7 7',submitEdit);
  field.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();submitEdit()}};
  edit.disabled=busy||reading;
- viewer.onclose=()=>{URL.revokeObjectURL(url);viewer.remove()};
- viewer.showModal()
+ viewer.onclose=()=>{revision++;resize.disconnect();URL.revokeObjectURL(url);viewer.remove()};
+ viewer.showModal();refresh()
 }
 
 async function renderAttached35(row,ids){const box=add('div','',row);box.className='ref35-history';for(const id of ids){try{const b=await imageGet32(id);if(!b||!box.isConnected)continue;const im=add('img','',box),u=URL.createObjectURL(b);im.alt='Attached reference image';im.onload=im.onerror=()=>URL.revokeObjectURL(u);im.src=u;bindViewer38(im,b,id)}catch{}}}
@@ -259,15 +359,24 @@ async function runImage35(query,request){
 function initImages35(){
  add('style',`
  #viewer38{inset:0;position:fixed;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:#0d0d0e;color:white;overflow:hidden;box-sizing:border-box}
- #viewer38[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+ #viewer38[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto auto}
  #viewer38::backdrop{background:#0d0d0e}
  #viewer38 .viewerBar,#viewer38 .viewerEdit{display:flex;align-items:center;gap:8px}
  #viewer38 .viewerBar{padding:calc(12px + env(safe-area-inset-top)) 16px 12px}
  #viewer38 button{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:40px;min-width:40px;width:auto;padding:0 14px;background:#ffffff12;color:white;border:0;border-radius:24px;font:500 14px system-ui}
  #viewer38 button:hover{background:#ffffff27}
  #viewer38 .viewerBar button:first-child{margin-right:auto;padding:0}
- #viewer38 .viewerStage{min-height:0;min-width:0;display:grid;place-items:center;padding:0 12px calc(16px + env(safe-area-inset-bottom));cursor:zoom-out;grid-template:100% / 100%}
+ #viewer38 .viewerStage{min-height:0;min-width:0;display:grid;place-items:center;padding:0;overflow:hidden;touch-action:none;user-select:none;cursor:zoom-out;grid-template:100% / 100%}
  #viewer38 .viewerStage img{max-height:100%;max-width:100%;width:auto;height:auto;object-fit:contain;cursor:auto;border-radius:8px}
+ #viewer38 button[hidden]{display:none}
+ #viewer38 button[aria-disabled=true],#viewer38 button:disabled{opacity:.35;cursor:default}
+ #viewer38 .galleryPrev,#viewer38 .galleryNext{position:absolute;z-index:2;top:50%;transform:translateY(-50%);padding:0;background:#161616aa;color:white;backdrop-filter:blur(10px);border:1px solid #ffffff24}
+ #viewer38 .galleryPrev{left:max(10px,env(safe-area-inset-left))}
+ #viewer38 .galleryNext{right:max(10px,env(safe-area-inset-right))}
+ #viewer38 .galleryZoom{display:flex;align-items:center;justify-self:center;gap:2px;border-radius:28px;padding:3px;background:#222;margin:10px auto calc(10px + env(safe-area-inset-bottom));font:13px system-ui;font-variant-numeric:tabular-nums}
+ #viewer38 .galleryZoom button{background:transparent;padding:0;min-width:42px}
+ #viewer38 .galleryZoom button:hover:not(:disabled){background:#ffffff18}
+ #viewer38 .galleryZoom span{padding:0 14px;border-left:1px solid #ffffff30;color:#ddd}
  #viewer38 .viewerEdit{border-radius:32px;background:#292929;padding:7px;width:min(570px,94vw);box-sizing:border-box;margin:0 auto calc(16px + env(safe-area-inset-bottom))}
  #viewer38 .viewerEdit[hidden]{display:none}
  #viewer38 .viewerEdit input{margin:0;min-width:0;flex:1;padding:6px 0;background:none;color:white;border:0;font-size:16px}
