@@ -227,8 +227,8 @@ function setupOutput36(){
  .imageMenu37{position:fixed;inset:auto;margin:0;padding:6px;border:1px solid var(--line);border-radius:16px;background:var(--card);color:inherit;box-shadow:0 6px 30px #0004;width:min(196px,90vw);max-height:75dvh;overflow:auto}
  .imageMenu37 button{display:block;text-align:left;width:100%;color:inherit;background:transparent;border:0;border-radius:10px;padding:10px 12px;font-size:14px}
  .imageMenu37 button:hover,.imageMenu37 button:focus-visible{background:#8883}
- #imageMode35{display:none;position:fixed;inset:auto;margin:0;width:min(210px,90vw);max-height:70dvh;overflow:auto;box-sizing:border-box;border-radius:16px;background:#222;color:#fafafa;padding:12px;gap:8px;border:1px solid #ffffff20;box-shadow:0 8px 30px #0003;font-size:14px}
- #imageMode35:popover-open{display:grid}
+ body > #imageMode35{display:none!important;position:fixed;inset:auto;margin:0;width:min(210px,90vw);max-height:70dvh;overflow:auto;box-sizing:border-box;border-radius:16px;background:#222;color:#fafafa;padding:12px;gap:8px;border:1px solid #ffffff20;box-shadow:0 8px 30px #0003;font-size:14px}
+ body > #imageMode35:popover-open{display:grid!important}
  #imageMode35 #imageModeClear35{color:inherit;padding:8px;background:#ffffff0d;border-radius:9px}
  #img32Button[aria-pressed=true]{color:#539cf8}
  #imageMode35 select,#imageMode35 .adjust36,#editor36 select,#editor36 button{font:inherit;color:inherit;background:#ffffff10;border:1px solid #ffffff25;padding:6px 8px;border-radius:9px;width:auto;cursor:pointer}
