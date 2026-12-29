@@ -2257,7 +2257,7 @@ async function archive40(files){
    add('pre',str.slice(0,12000),output).style.whiteSpace='pre-wrap'
   }else add('p','README unavailable',output)
  })
- const help=add('small','Commands · /research · /github · /canvas · /python · /site · /memory · /csv · /vision · /ocr · /agent · /app · /xlsx · /pptx · /docx · /pdf · /camera · /sync · /cutout · /superres',$('options'))
+ const help=add('small','Commands · /research · /github · /canvas · /python · /site · /memory · /csv · /vision · /ocr · /agent · /app · /xlsx · /pptx · /docx · /pdf · /camera · /video · /sync · /cutout · /superres',$('options'))
  help.style.display='block'
 })()
 
@@ -2302,6 +2302,7 @@ window.Nox41=(()=>{
  }
  let working=false
  async function transfer(write){
+  if(auto)throw Error("Stop auto-save before switching snapshots.")
   if(working||temporary||busy||reading)return
   if(secret.value.length<16||!secret.value.trim())throw Error('Use at least 16 characters, ideally a unique random passphrase.')
   working=true
@@ -2596,7 +2597,124 @@ window.Nox41=(()=>{
   }finally{stop();signal.removeEventListener('abort',stop);URL.revokeObjectURL(url)}
  }
 
+
+ // Session-only automatic uploads. Retain a non-extractable key, never the secret.
+ const autoNote=el(s,'p','Auto-save is off. Enable for this tab after signing in. Changes on other devices pause uploads until you merge.')
+ let auto=null,epoch=0
+ function stopAuto(message='Auto-save off'){
+  epoch++;clearInterval(auto?.timer);auto=null;autoNote.textContent=message
+ }
+ function snapshot42(){
+  const data=NoxBackup.capture(localStorage,space,keys)
+  return {data,signature:JSON.stringify(data.data)}
+ }
+ async function upload42(state,snapshot){
+  const iv=bytes(12),cipher=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},state.key,utf.encode(JSON.stringify(snapshot.data))))
+  if(cipher.length>2249900)throw Error('Snapshot too large. Export a ZIP instead.')
+  if(auto!==state||temporary||busy||!cloudEligible()||!cloudAccess)return
+  const packed=new Uint8Array(12+cipher.length)
+  packed.set(iv);packed.set(cipher,12)
+  const result=await rpc('write',state.id,{data:encode(packed),etag:state.etag})
+  if(!result.etag)throw Error('Check the cloud copy before resuming.')
+  state.etag=result.etag;state.signature=snapshot.signature
+  if(auto===state)autoNote.textContent='Auto-save on · saved '+new Date().toLocaleTimeString()
+ }
+ async function tick42(){
+  if(!auto||working||busy||temporary||reading||document.hidden)return
+  if(!cloudAccess||!cloudMode){stopAuto();return}
+  if(!cloudEligible())return
+  const state=auto
+  working=true
+  try{
+   const snapshot=snapshot42()
+   if(state.signature!==snapshot.signature)await upload42(state,snapshot)
+  }catch(e){if(auto===state){stopAuto('Auto-save paused. '+e.message);notice(autoNote.textContent)}}
+  finally{working=false}
+ }
+ control(s,'Enable auto-save for this tab',async()=>{
+  if(working||temporary||busy||!cloudEligible()||!cloudAccess)throw Error('Start from an idle signed-in cloud chat without attached files.')
+  if(secret.value.trim().length<16)throw Error('Use a unique passphrase of at least 16 characters.')
+  if(!confirm('Save encrypted chats, project names, memories and Canvas files now and after changes every 30 seconds while this tab is active? Existing cloud copies for this passphrase will be updated.'))return
+  stopAuto();const run=epoch
+  working=true
+  try{
+   const auth=await identity(secret.value);secret.value=''
+   const remote=await rpc('read',auth.id)
+   if(!remote.empty){
+    const raw=decode(remote.data)
+    const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:raw.slice(0,12)},auth.key,raw.slice(12))
+    const data=JSON.parse(new TextDecoder().decode(plain))
+    if(!remote.etag||NoxBackup.plan(localStorage,space,data,keys).some(e=>e.added))throw Error('Merge cloud changes first.')
+   }
+   if(epoch!==run||!s.open)return
+   auto={...auth,etag:remote.etag||'',signature:null}
+   auto.timer=setInterval(tick42,30000)
+   await upload42(auto,snapshot42())
+  }catch(e){if(epoch===run)stopAuto();throw e}finally{working=false}
+ })
+ control(s,'Stop auto-save',()=>stopAuto())
+ window.addEventListener('pagehide',()=>stopAuto())
+ $('logout22').addEventListener('click',()=>stopAuto())
+ const clip=panel('Video timeline'),cd=clip.d
+ el(cd,'p','Choose a browser-playable video. Analyze up to 24 evenly spaced frames, without audio. Only the frames and your question go to Gemini or OpenRouter after confirmation.')
+ const file=field(cd,'Choose video','file');file.accept='video/*'
+ const player=el(cd,'video');player.controls=true;player.muted=true;player.playsInline=true;player.style.cssText='width:100%;max-height:35vh'
+ const ask=field(cd,'Question about video');ask.value='Describe what changes in order. Mention visible text and uncertainties.'
+ const report=el(cd,'div')
+ let objectURL='',task=null
+ function release42(){
+  task?.abort();task=null
+  player.pause();player.removeAttribute('src');player.load()
+  if(objectURL)URL.revokeObjectURL(objectURL)
+  objectURL='';report.replaceChildren();clip.status.textContent=''
+ }
+ cd.onclose=()=>{release42();file.value=''}
+ file.onchange=()=>{release42();const f=file.files[0];if(f)player.src=objectURL=URL.createObjectURL(f)}
+ function seek42(at,signal){
+  return new Promise((ok,fail)=>{
+   const done=()=>{clearTimeout(timer);player.removeEventListener('seeked',ready);signal.removeEventListener('abort',cancel)}
+   const ready=()=>{done();ok()},cancel=()=>{done();fail(Error('Video seek stopped or timed out.'))}
+   const timer=setTimeout(cancel,9000)
+   signal.addEventListener('abort',cancel,{once:true})
+   player.addEventListener('seeked',ready,{once:true});player.currentTime=at
+  })
+ }
+ control(cd,'Analyze video',async()=>{
+  if(!cloudEligible()||!cloudAccess||!cloudConsent)throw Error('Use a signed-in regular cloud chat first.')
+  const duration=player.duration
+  if(!Number.isFinite(duration)||duration<=0||!player.videoWidth)throw Error('Load a supported video first.')
+  const n=Math.min(24,Math.max(2,Math.ceil(duration))),question=ask.value.slice(0,1000)
+  if(!confirm('Send '+n+' video frames and your question to cloud vision providers? Avoid sensitive footage.'))return
+  const ctrl=task=new AbortController(),signal=ctrl.signal
+  report.replaceChildren();player.pause();player.controls=false
+  const scale=Math.min(1,768/Math.max(player.videoWidth,player.videoHeight)),cv=canvas35(player.videoWidth*scale,player.videoHeight*scale)
+  try{
+   for(let i=0;i<n;i+=4){
+    const refs=[],times=[]
+    for(let j=i;j<Math.min(i+4,n);j++){
+     signal.throwIfAborted()
+     const at=(j+.5)*duration/n
+     clip.status.textContent='Sampling '+(j+1)+' of '+n
+     await seek42(at,signal);cv.getContext('2d').drawImage(player,0,0,cv.width,cv.height)
+     times.push(at.toFixed(2)+'s');refs.push({blob:await blob35(cv,'image/jpeg',.85)})
+    }
+    signal.throwIfAborted()
+    clip.status.textContent='Reading frames at '+times.join(', ')
+    const answer=await understand40(refs,'These sampled frames are chronological at '+times.join(', ')+'. Answer using timestamps. Do not assume activity between frames. '+question,signal)
+    signal.throwIfAborted()
+    el(report,'strong',times.join(' · '));el(report,'p',answer)
+   }
+   clip.status.textContent='Completed · '+n+' frames'
+  }catch(e){if(task===ctrl)clip.status.textContent=signal.aborted?'Stopped':e.message}
+  finally{player.controls=true;if(task===ctrl)task=null}
+ })
+ control(cd,'Stop analysis',()=>task?.abort())
+ control(cd,'Download timeline',()=>{if(report.innerText.trim())save40('Nox-timeline.txt',report.innerText)})
+ control($('imageStudio'),'Video timeline',()=>{$('imageStudio').close();cd.showModal()})
+
+
  function shortcuts(q){
+  if(!temporary&&!business&&/^\/video$/i.test(q)){cd.showModal();return true}
   if(temporary||business)return false
   if(/^\/sync$/i.test(q)){s.showModal();return true}
   if(/^\/camera$/i.test(q)){cam.showModal();return true}
