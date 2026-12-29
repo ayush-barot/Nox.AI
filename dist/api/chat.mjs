@@ -32,7 +32,7 @@ async function* lines(body){
  finally{try{await reader.cancel()}catch{}reader.releaseLock()}
 }
 export default {async fetch(req){
- if(req.method==='GET')return reply({cloud:enabled(),accessRequired:true,version:'28'});
+ if(req.method==='GET')return reply({cloud:enabled(),accessRequired:true,version:'28',setup:enabled()?'ready':(process.env.NOX_ACCESS_CODE||'').length<16?'access-code-missing-or-too-short':'provider-configuration-missing'});
  if(req.method!=='POST')return reply({error:'Method not allowed'},405);
  if(!enabled())return reply({error:'Cloud access not configured'},503);
  if(req.headers.get('origin')!==new URL(req.url).origin)return reply({error:'Origin denied'},403);
