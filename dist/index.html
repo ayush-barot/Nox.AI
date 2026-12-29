@@ -2151,14 +2151,45 @@ async function archive40(files){
    const blob=await imageGet32(id)
    if(!blob){missing++;continue}
    const ext=({'image/jpeg':'jpg','image/png':'png','image/gif':'gif','image/webp':'webp'})[blob.type]||'bin'
-   const path='images/'+files.length+'.'+ext
+   const path='images/'+(/^[a-f0-9-]{36}$/i.test(id)?id:files.length)+'.'+ext
    files.push([path,blob]);map[id]=path
   }
   files.push(['images.json',JSON.stringify(map,null,2)])
+  files.push(['restore.json',JSON.stringify({format:'nox-workspace',version:1,created:new Date().toISOString(),space:business?'Business':'Personal',data:{nox:selected,projects:name?[name]:projects}})])
+  files.push(['README.txt','Unzip this archive. In Backup & restore, preview restore.json and merge desired chats. Then use Restore missing images to select the files inside images/. Existing photos will be kept.'])
   if(missing&&!confirm(missing+' missing images. Continue with a partial archive?'))return
   save40('Nox-chats.zip',await archive40(files),'application/zip')
  })
  button($('transfer'),'Export chats with images',()=>{$('transfer').close();$('organize').showModal();refresh();exportButton.focus()})
+ const restore=add('input','',$('transfer'))
+ Object.assign(restore,{type:'file',multiple:true,hidden:true,accept:'image/png,image/jpeg,image/gif,image/webp'})
+ button($('transfer'),'Restore missing images',()=>restore.click())
+ add('small','Unzip the project ZIP. Import restore.json first, then select files in the images folder. Existing images are kept.',$('transfer'))
+ restore.onchange=async()=>{
+  const note=$('transferNote'),files=Array.from(restore.files)
+  restore.value=''
+  if(temporary||busy||!files.length)return
+  if(files.length>2000||files.reduce((n,f)=>n+f.size,0)>134217728){note.textContent='Select at most 128 MB at a time.';return}
+  const ids=new Set()
+  for(const c of chats)for(const m of c){
+   if(m.imageId)ids.add(m.imageId)
+   for(const group of [m.imageRefs,m.imageIds])if(Array.isArray(group))for(const id of group)ids.add(id)
+  }
+  let saved=0
+  for(const f of files){
+   const id=f.name.split('.')[0]
+   if(!ids.has(id)||!/^[a-f0-9-]{36}$/i.test(id)||f.size>10000000||!/^image\/(png|jpeg|webp|gif)$/.test(f.type))continue
+   try{
+    if(await imageGet32(id))continue
+    const bitmap=await createImageBitmap(f),pixels=bitmap.width*bitmap.height
+    bitmap.close()
+    if(!pixels||pixels>40000000)continue
+    const db=await imageDb32()
+    try{await new Promise((ok,fail)=>{const tx=db.transaction('images','readwrite');tx.oncomplete=ok;tx.onabort=fail;tx.objectStore('images').add(f,id)});saved++}finally{db.close()}
+   }catch{}
+  }
+  note.textContent=saved+' restored · '+(files.length-saved)+' skipped or unreadable. Reopen the chat to see restored images.'
+ }
  button($('pad'),'Save as named revision',()=>{
   if(temporary)throw Error('Named files need a saved chat.')
   const content=$('editor').value
@@ -2214,7 +2245,7 @@ async function archive40(files){
    add('pre',str.slice(0,12000),output).style.whiteSpace='pre-wrap'
   }else add('p','README unavailable',output)
  })
- const help=add('small','Commands · /research · /github · /canvas · /python · /site · /memory · /csv',$('options'))
+ const help=add('small','Commands · /research · /github · /canvas · /python · /site · /memory · /csv · /vision · /ocr',$('options'))
  help.style.display='block'
 })()
 

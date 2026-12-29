@@ -25,7 +25,7 @@ async function attachImages35(files){
 function imageIntent35(query){
  const q=query.trim(),attached=imageRefs35.length>0;
  const latest=active.slice().reverse().find(m=>m.role==='assistant');
- const recent=!!(latest?.imageId||latest?.imageIds?.length);
+ const recent=!!(latest?.imageId||latest?.imageIds?.length||latest?.source==='Cloud vision'&&active.at(-2)?.imageRefs?.length);
  const has=attached||recent;
  const visual=/\b(?:images?|photos?|pics?|pictures?|illustrations?|artwork|wallpapers?|posters?|logos?|thumbnails?|banners?|avatars?|portraits?|sketch|drawing|dp|tasveer|chitra)\b|तस्वीर|फोटो|इमेज/i.test(q);
  const direct=/^\/image(?:\s|$)/i.test(q);
@@ -170,9 +170,16 @@ async function localImage35(op,refs,q,signal){
  if(op==='collage'){if(refs.length<2)throw Error('Attach at least two photos for a collage.');const cols=2,rows=Math.ceil(refs.length/cols),out=canvas35(1024,rows*512),ctx=out.getContext('2d');ctx.fillStyle='#151515';ctx.fillRect(0,0,out.width,out.height);for(let i=0;i<refs.length;i++){const im=await bitmap35(refs[i].blob,512),x=i%2*512,y=Math.floor(i/2)*512,ratio=Math.min(496/im.width,496/im.height);ctx.drawImage(im,x+(512-im.width*ratio)/2,y+(512-im.height*ratio)/2,im.width*ratio,im.height*ratio)}return {blob:await blob35(out),label:'Combined photos · collage'}}
  throw Error('Unsupported local image operation.')
 }
+function recentPhotos40(){
+ for(const m of [...active].reverse()){
+  if(m.role==='assistant'&&m.imageIds?.length)return m.imageIds
+  if(m.role==='assistant'&&m.imageId)return [m.imageId]
+  if(m.role==='user'&&m.imageRefs?.length)return m.imageRefs
+ }
+ return []
+}
 async function latestRefs35(){
- if(imageRefs35.length)return imageRefs35.slice();const m=[...active].reverse().find(x=>x.role==='assistant'&&(x.imageId||x.imageIds?.length));if(!m)return [];
- const ids=m.imageIds||[m.imageId];const list=[];for(const id of ids.slice(0,4)){const blob=await imageGet32(id);if(blob instanceof Blob)list.push({blob,id,name:'Previous image'})}return list
+ if(imageRefs35.length)return imageRefs35.slice();const ids=recentPhotos40();const list=[];for(const id of ids.slice(0,4)){const blob=await imageGet32(id);if(blob instanceof Blob)list.push({blob,id,name:'Previous image'})}return list
 }
 function imageLoader35(label){
  const box=add('div','');box.className='img32';box.setAttribute('role','status');add('div',label,box).className='img32-title';const frame=add('div','',box);frame.className='img32-frame';for(const cls of ['img32-field','img32-glow','img32-glow'])add('div','',frame).className=cls;
@@ -455,10 +462,9 @@ async function runImage35(query,request){
  }
  if(!request.prompt||request.prompt.length>2048)return notice('Enter a description up to 2048 characters.');
  if(vision){
-  const previous=[...active].reverse().find(m=>m.role==='assistant'&&(m.imageId||m.imageIds?.length))
-  const count=imageRefs35.length||previous?.imageIds?.length||(previous?.imageId?1:0)
+  const count=imageRefs35.length||recentPhotos40().length
   if(!count)return notice('Attach a photo or generate one in this chat first.')
-  if(!confirm('Send your question and '+count+(imageRefs35.length?' attached':' most recent generated')+' image(s) to Gemini or OpenRouter free vision providers? They may store inputs. Avoid sensitive photos.'))return
+  if(!confirm('Send your question and '+count+(imageRefs35.length?' attached':' most recent chat')+' image(s) to Gemini or OpenRouter free vision providers? They may store inputs. Avoid sensitive photos.'))return
  }
  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),request.count>1?155000:55000),results=[],refIds=[];let loader;
  busy=true;cancelled=false;inflight=()=>ctrl.abort();$('stop').hidden=false;$('send').hidden=true;
