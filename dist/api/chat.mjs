@@ -46,15 +46,25 @@ async function generateImage(req,body){
  if(imageActive>=1||imageRequests>=4)return reply({error:'Image service busy or free request limit reached.'},429);
  imageActive++;imageRequests++;
  try{
-  const response=await fetch('https://api.cloudflare.com/client/v4/accounts/'+process.env.CLOUDFLARE_ACCOUNT_ID+'/ai/run/@cf/black-forest-labs/flux-2-klein-4b',{method:'POST',headers:{authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN},body:form,signal:AbortSignal.any([req.signal,AbortSignal.timeout(45000)])});
+  const response=await fetch('https://api.cloudflare.com/client/v4/accounts/'+process.env.CLOUDFLARE_ACCOUNT_ID+'/ai/run/@cf/black-forest-labs/flux-2-klein-4b',{method:'POST',headers:{authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN.trim()},body:form,signal:AbortSignal.any([req.signal,AbortSignal.timeout(45000)])});
   if(!response.ok){await response.body?.cancel();return reply({error:response.status===429?'Free image quota reached. Try again later.':response.status===403?'Image model access denied. Check the free account permissions; do not enable paid billing.':'Image provider could not complete the request.'},response.status===429?429:502)}
-  const data=await response.json();const encoded=data?.result?.image;
-  if(data.success!==true||typeof encoded!=='string'||encoded.length>4000000||!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded))return reply({error:'Image provider did not return a usable image.'},502);
-  const bytes=Buffer.from(encoded,'base64');
-  const mime=bytes[0]===255&&bytes[1]===216&&bytes[2]===255?'image/jpeg':bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))?'image/png':'';
+  // Workers AI may reply with image bytes or a JSON envelope.
+  const raw=Buffer.from(await response.arrayBuffer());
+  if(!raw.length||raw.length>4100000)return reply({error:'Unexpected image response size.'},502);
+  let bytes=raw;
+  if(raw.toString('ascii',0,32).trimStart().startsWith('{')){
+   const data=JSON.parse(raw.toString('utf8'));
+   const encoded=data?.result?.image??data?.image;
+   if(data.success===false||typeof encoded!=='string'||encoded.length>4000000||!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded))return reply({error:'Image provider did not return a usable image.'},502);
+   bytes=Buffer.from(encoded,'base64');
+  }
+  const mime=bytes[0]===255&&bytes[1]===216&&bytes[2]===255?'image/jpeg':bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))?'image/png':bytes.toString('ascii',0,4)==='RIFF'&&bytes.toString('ascii',8,12)==='WEBP'?'image/webp':'';
   if(!mime||bytes.length>3000000)return reply({error:'Invalid image output format or size.'},502);
   return new Response(bytes,{headers:{...headers,'content-type':mime}});
- }catch{return reply({error:'Image request timed out or was interrupted.'},502)}
+ }catch(e){
+  if(e.name==='TimeoutError'||e.name==='AbortError')return reply({error:'Image request timed out or was interrupted.'},504);
+  return reply({error:e.name==='SyntaxError'?'Invalid image provider response.':'Could not connect to the image provider.'},502)
+ }
  finally{imageActive--}
 }
 function validate(body){

@@ -103,7 +103,7 @@ function imageLoader35(label){
  const badge=add('span','0 s',frame);badge.className='img32-progress';const start=performance.now(),timer=setInterval(()=>badge.textContent=Math.floor((performance.now()-start)/1000)+' s',1000);
   document.querySelector('article').scrollTop=document.querySelector('article').scrollHeight;return {step(i,n){box.firstChild.textContent=label+' · '+i+' of '+n},stop(){clearInterval(timer);box.remove()}}
 }
-function downloadImage35(blob,id){const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download='nox-image-'+id+'.'+({ 'image/jpeg':'jpg','image/gif':'gif','image/png':'png'}[blob.type]||'png');a.click();setTimeout(()=>URL.revokeObjectURL(url),1500)}
+function downloadImage35(blob,id){const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download='nox-image-'+id+'.'+({ 'image/jpeg':'jpg','image/gif':'gif','image/webp':'webp','image/png':'png'}[blob.type]||'png');a.click();setTimeout(()=>URL.revokeObjectURL(url),1500)}
 async function useImage35(ids,op,prompt=''){
  if(busy||reading)return;clearFile();for(const id of ids.slice(0,4)){try{const blob=await imageGet32(id);if(blob instanceof Blob)imageRefs35.push({id,blob,name:'Previous image'})}catch{}}
  imageMode35=true;imageExplicit35=op;updateRefs35();draft(prompt);updateRefs35();$('q').focus()
@@ -150,7 +150,7 @@ async function runImage35(query,request){
     const res=await fetch('/api/chat',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json','x-nox-session-action':'image'},body:JSON.stringify({prompt:prompt.slice(0,2048),references,aspect:request.aspect}),signal:ctrl.signal});
     if(res.status===401){cloudAccess=false;cloudConsent=false;updateCloudMode();throw Error('Session expired. Retry to sign in again.')}
     if(!res.ok){const v=await res.json().catch(()=>({}));throw Error(v.error||'Image request failed.')}
-    const blob=await res.blob();if(!['image/jpeg','image/png'].includes(blob.type)||!blob.size||blob.size>3000000)throw Error('Invalid image response.');
+    const blob=await res.blob();if(!['image/jpeg','image/png','image/webp'].includes(blob.type)||!blob.size||blob.size>3000000)throw Error('Invalid image response.');
     const decoded=await createImageBitmap(blob);decoded.close();
     results.push({blob,label:'AI-generated image · FLUX.2 Klein'})
    }
