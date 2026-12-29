@@ -11,11 +11,13 @@ function imageNoticeText35(text,allow=false){
 function updateRefs35(){
  const box=$('imageRefs35');if(!box)return;for(const u of refUrls35)URL.revokeObjectURL(u);refUrls35=[];box.replaceChildren();box.hidden=!imageRefs35.length;
  imageRefs35.forEach((r,i)=>{const item=add('div','',box);item.className='ref35';const pic=add('img','',item);pic.alt=r.name||'Reference photo';const u=URL.createObjectURL(r.blob);refUrls35.push(u);pic.src=u;const x=add('button','×',item);x.type='button';x.setAttribute('aria-label','Remove image '+(i+1));x.onclick=()=>{if(!busy&&!reading){imageRefs35.splice(i,1);updateRefs35()}}});
+ if($('adjust36'))$('adjust36').hidden=imageRefs35.length!==1;
  $('imageMode35').hidden=!imageMode35;$('imageModeLabel35').textContent=imageExplicit35?imageExplicit35.replace(/-/g,' '):imageRefs35.length?'Edit image':'Create image';if(imageMode35)$('q').placeholder=imageRefs35.length?'Describe the change you want…':'Describe the image you want…';
 }
-function resetImageRefs35(){imageRefs35=[];imageMode35=false;imageExplicit35='';if($('imageRefs35')){updateRefs35();imageNoticeText35('')}}
+function resetImageRefs35(){if($('aspect36'))$('aspect36').value=$('count36').value='';imageRefs35=[];imageMode35=false;imageExplicit35='';if($('imageRefs35')){updateRefs35();imageNoticeText35('')}}
 function openImage34(){if(busy||reading)return;imageMode35=true;imageExplicit35='';updateRefs35();$('q').focus()}
 function initImages35(){
+ setupOutput36();
  $('images34').onclick=openImage34;$('img32Button').hidden=false;$('img32Button').innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 3h18v18H3zM3 17l5-5 4 4 4-6 5 7M9 7h.01"/></svg>';$('img32Button').onclick=openImage34;
  $('imageModeClear35').onclick=()=>{if(busy||reading)return;resetImageRefs35();syncHome34();$('q').focus()};
  if(new URLSearchParams(location.search).get('images')==='1')window.addEventListener('load',openImage34,{once:true});
@@ -43,7 +45,7 @@ function imageIntent35(query){
  if(!op)return null;
  if(/^(?:describe|analyze|analyse|what (?:is|are|do you see)|read|extract text|ocr)\b|(?:kya hai|ky hai|kya dikh)/i.test(q)&&imageRefs35.length&&!imageExplicit35)return {op:'unsupported-analysis',prompt:q};
  const n=op==='variations'?Math.min(3,Math.max(1,Number(q.match(/\b([1-3])\s*(?:variations?|versions?|variants?)/i)?.[1]||2))):1;
- return {op,prompt:q.replace(/^\/image\s*/i,''),count:n,aspect:/\b(?:landscape|16:9|wide)\b/i.test(q)?'landscape':/\b(?:portrait|9:16|vertical|phone wallpaper)\b/i.test(q)?'portrait':'square'};
+ return {op,prompt:q.replace(/^\/image\s*/i,''),count:imageMode35&&['create','edit','variations','expand','merge'].includes(op)?Number($('count36').value)||n:n,aspect:(imageMode35&&$('aspect36').value)||(/\b(?:landscape|16:9|wide)\b/i.test(q)?'landscape':/\b(?:portrait|9:16|vertical|phone wallpaper)\b/i.test(q)?'portrait':'square')};
 }
 function canvas35(w,h){const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c}
 function blob35(c,type='image/png',quality=.9){return new Promise((resolve,reject)=>c.toBlob(b=>b?resolve(b):reject(Error('Image encoding failed.')),type,quality))}
@@ -98,8 +100,8 @@ async function latestRefs35(){
 }
 function imageLoader35(label){
  const box=add('div','');box.className='img32';box.setAttribute('role','status');add('div',label,box).className='img32-title';const frame=add('div','',box);frame.className='img32-frame';for(const cls of ['img32-field','img32-glow','img32-glow'])add('div','',frame).className=cls;
- const badge=add('span','≈ 0%',frame);badge.className='img32-progress';badge.title='Estimated progress, not provider-reported';const start=performance.now(),timer=setInterval(()=>badge.textContent='≈ '+Math.min(90,Math.floor(90*(1-Math.exp(-(performance.now()-start)/8000))))+'%',350);
- document.querySelector('article').scrollTop=document.querySelector('article').scrollHeight;return {stop(){clearInterval(timer);box.remove()}}
+ const badge=add('span','0 s',frame);badge.className='img32-progress';const start=performance.now(),timer=setInterval(()=>badge.textContent=Math.floor((performance.now()-start)/1000)+' s',1000);
+  document.querySelector('article').scrollTop=document.querySelector('article').scrollHeight;return {step(i,n){box.firstChild.textContent=label+' · '+i+' of '+n},stop(){clearInterval(timer);box.remove()}}
 }
 function downloadImage35(blob,id){const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download='nox-image-'+id+'.'+({ 'image/jpeg':'jpg','image/gif':'gif','image/png':'png'}[blob.type]||'png');a.click();setTimeout(()=>URL.revokeObjectURL(url),1500)}
 async function useImage35(ids,op,prompt=''){
@@ -112,7 +114,7 @@ async function renderImage35(row,m){
  for(const id of ids){let blob;try{blob=await imageGet32(id)}catch{}if(!row.isConnected)return;if(!(blob instanceof Blob)){add('p','Image unavailable in this browser.',box);continue}
   const img=add('img','',box);img.className='img32-result';img.alt='Image result';const url=URL.createObjectURL(blob);img.onload=img.onerror=()=>URL.revokeObjectURL(url);img.src=url;
   const controls=add('div','',box);controls.className='img32-actions';
-  action(controls,'Download',()=>downloadImage35(blob,id));action(controls,'Edit',()=>useImage35([id],'edit'));action(controls,'Variations',()=>useImage35([id],'variations','Create 2 variations'));action(controls,'Remove background',()=>useImage35([id],'remove-background','Remove background'));action(controls,'Expand',()=>useImage35([id],'expand','Extend the image'));action(controls,'Upscale',()=>useImage35([id],'upscale','Upscale 2x'));action(controls,'Animate',()=>useImage35([id],'animate','Animate as GIF'));action(controls,'Use as reference',()=>useImage35([id],''));
+  action(controls,'Download',()=>downloadImage35(blob,id));action(controls,'Adjust',()=>edit36(blob));action(controls,'Edit',()=>useImage35([id],'edit'));action(controls,'Variations',()=>useImage35([id],'variations','Create 2 variations'));action(controls,'Remove background',()=>useImage35([id],'remove-background','Remove background'));action(controls,'Expand',()=>useImage35([id],'expand','Extend the image'));action(controls,'Upscale',()=>useImage35([id],'upscale','Upscale 2x'));action(controls,'Animate',()=>useImage35([id],'animate','Animate as GIF'));action(controls,'Use as reference',()=>useImage35([id],''));
  }
  if(m.imageLabel)add('small',m.imageLabel,box).className='img35-label';if(m.imagePrompt)action(box,'Reuse prompt',()=>draft(m.imagePrompt))
 }
@@ -144,10 +146,12 @@ async function runImage35(query,request){
    const references=await Promise.all(refs.slice(0,4).map(r=>reference35(r.blob)));
    const prompt=(request.op==='expand'?'Extend the original scene into the added borders; preserve the center subject. ':request.op==='variations'?'Create a distinct variation of the reference, maintaining its subject. ':request.op==='merge'?'Blend the reference images into a single coherent composition. ':'')+request.prompt;
    for(let k=0;k<request.count;k++){
+    loader.step(k+1,request.count);
     const res=await fetch('/api/chat',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json','x-nox-session-action':'image'},body:JSON.stringify({prompt:prompt.slice(0,2048),references,aspect:request.aspect}),signal:ctrl.signal});
     if(res.status===401){cloudAccess=false;cloudConsent=false;updateCloudMode();throw Error('Session expired. Retry to sign in again.')}
     if(!res.ok){const v=await res.json().catch(()=>({}));throw Error(v.error||'Image request failed.')}
     const blob=await res.blob();if(!['image/jpeg','image/png'].includes(blob.type)||!blob.size||blob.size>3000000)throw Error('Invalid image response.');
+    const decoded=await createImageBitmap(blob);decoded.close();
     results.push({blob,label:'AI-generated image · FLUX.2 Klein'})
    }
   }
@@ -158,4 +162,94 @@ async function runImage35(query,request){
   catch(e){notice('Could not save the result locally. Your draft is retained.')}
   finally{loader?.stop();clearTimeout(timer);busy=false;inflight=null;$('stop').hidden=true;$('send').hidden=false;for(const id of ['q','attach','remove','model','tools','plus','learn','code','write','temp','img32Button'])$(id).disabled=false;$('send').disabled=false}
  }
+}
+
+// v36: keep output settings in the draft, never in global user preferences.
+function setupOutput36(){
+ const bar=$('imageMode35');
+ add('style',`
+ #imageMode35{flex-wrap:wrap;max-width:100%;border-radius:14px;padding:5px 7px;margin:3px 0;gap:6px}
+ #imageMode35 select,#imageMode35 .adjust36,#editor36 select,#editor36 button{font:inherit;color:inherit;background:#ffffff10;border:1px solid #ffffff25;padding:6px 8px;border-radius:9px;width:auto;cursor:pointer}
+ #imageMode35 option,#editor36 option{color:white;background:#20242b}
+ #editor36{width:min(510px,94vw);box-sizing:border-box;background:#191b20;color:#f2f4fa;border:1px solid #ffffff25;border-radius:22px;padding:20px;font:14px system-ui}
+ #editor36::backdrop{background:#000a}
+ #editor36 header,#editor36 section,#editor36 label{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:12px 0;position:static;width:auto;height:auto;background:none;padding:0}
+ #editor36 canvas{display:block;max-width:100%;max-height:40vh;margin:auto;border-radius:6px}
+ #editor36 input{width:55%;accent-color:#93bfff}
+ #editor36 button.primary36{background:#c3dcff;color:#102849;font-weight:600}
+ `,document.head);
+ function select(id,title,options){
+  const el=add('select','',bar);el.id=id;el.setAttribute('aria-label',title);
+  for(const [v,t] of options)el.add(new Option(t,v));
+ }
+ select('aspect36','Output shape',[['','Auto'],['square','1:1'],['portrait','3:4'],['landscape','4:3']]);
+ select('count36','AI image count',[['','Auto count'],['1','1 image'],['2','2 images'],['3','3 images']]);
+ const btn=action(bar,'Adjust',()=>edit36(imageRefs35[0].blob));btn.type='button';btn.id='adjust36';btn.className='adjust36';btn.hidden=true;
+ bar.append($('imageModeClear35'));
+}
+
+function paint36(source,state){
+ const {turn,flip,ratio,brightness,contrast}=state;
+ const w=turn%2?source.height:source.width,h=turn%2?source.width:source.height;
+ const out=canvas35(ratio?Math.min(w,h*ratio):w,ratio?Math.min(h,w/ratio):h);
+ const ctx=out.getContext('2d');
+ ctx.translate(out.width/2,out.height/2);
+ ctx.scale(flip?-1:1,1);
+ ctx.rotate(turn*Math.PI/2);
+ ctx.filter='brightness('+brightness+'%) contrast('+contrast+'%)';
+ ctx.drawImage(source,-source.width/2,-source.height/2);
+ return out;
+}
+
+async function edit36(blob){
+ if(!blob||busy||reading||$('editor36'))return;
+ const dialog=add('dialog','',document.body);dialog.id='editor36';dialog.setAttribute('aria-label','Adjust photo');
+ dialog.onclose=()=>dialog.remove();
+ dialog.showModal();
+ try{
+  const original=await bitmap35(blob,4096);
+  if(!dialog.open)return;
+  const preview=await bitmap35(blob,800);
+  const head=add('header','',dialog);add('strong','Adjust photo',head);
+  const size=add('small','',head),frame=add('div','',dialog),tools=add('section','',dialog);
+  const crop=add('select','',tools);crop.setAttribute('aria-label','Center crop');
+  for(const [v,t] of [[0,'Original'],[1,'Square'],[.75,'Portrait 3:4'],[4/3,'Landscape 4:3'],[9/16,'Story 9:16']])crop.add(new Option(t,v));
+  const initial={turn:0,flip:false,ratio:0,brightness:100,contrast:100};
+  let state={...initial};
+  function update(){
+   frame.replaceChildren(paint36(preview,state));
+   const w=state.turn%2?original.height:original.width,h=state.turn%2?original.width:original.height;
+   size.textContent=Math.max(1,Math.round(state.ratio?Math.min(w,h*state.ratio):w))+' × '+Math.max(1,Math.round(state.ratio?Math.min(h,w/state.ratio):h));
+  }
+  crop.onchange=()=>{state.ratio=Number(crop.value);update()};
+  action(tools,'Rotate 90°',()=>{state.turn=(state.turn+1)%4;update()});
+  action(tools,'Flip',()=>{state.flip=!state.flip;update()});
+  const reset=[];
+  for(const key of ['brightness','contrast']){
+   const label=add('label',key==='brightness'?'Brightness':'Contrast',dialog);
+   const slider=add('input','',label),value=add('output','100%',label);
+   Object.assign(slider,{type:'range',min:30,max:180,value:100});
+   slider.oninput=()=>{value.textContent=slider.value+'%';state[key]=Number(slider.value);update()};
+   reset.push(()=>{slider.value=100;value.textContent='100%'});
+  }
+  add('small','Center crop · Local PNG up to 4096 px · Original unchanged',dialog);
+  const footer=add('section','',dialog);
+  action(footer,'Reset',()=>{state={...initial};crop.selectedIndex=0;reset.forEach(f=>f());update()});
+  action(footer,'Cancel',()=>dialog.close());
+  const save=action(footer,'Save copy',async()=>{
+   save.disabled=true;
+   try{
+    const output=await blob35(paint36(original,state));
+    if(dialog.open)downloadImage35(output,'edited-'+Date.now());
+   }catch{notice('PNG export failed.')}finally{save.disabled=false}
+  });
+  action(footer,'Use for AI edit',async()=>{
+   try{
+    const output=await blob35(paint36(original,state));
+    if(!dialog.open)return;
+    clearFile();imageRefs35=[{blob:output,name:'Adjusted photo'}];imageMode35=true;updateRefs35();dialog.close();$('q').focus()
+   }catch{notice('Could not prepare the edited photo.')}
+  }).className='primary36';
+  update()
+ }catch{dialog.close();notice('Could not open this photo. Try a smaller PNG or JPEG.')}
 }
