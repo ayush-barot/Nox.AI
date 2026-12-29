@@ -59,6 +59,10 @@ Blue user-message bubbles, language-labeled scrollable code cards, local syntax 
 
 V33.1 fixes inline-script HTML tokenization that could prevent the composer and chat from initializing. Blue bubbles and code cards are retained.
 
+## V34 — Work-style home and Image Studio
+
+New chat opens in the Work-style layout by default. Chat/Work switches are remembered locally; the Work home offers real shortcuts to projects, file upload, plugins, and drafting prompts. It is a workspace UI, not a separate autonomous computer-use agent. The Images sidebar item and composer icon open a dedicated Image Studio with prompt examples and a live provider readiness check. `https://nox.devs.surf/?images=1` opens it directly. Generation remains disabled until the Cloudflare credentials are configured. Existing code cards, blue message bubbles, and cloud sign-in are retained.
+
 ## Roadmap
 
 - Real-device and model evaluation, mobile layout and accessibility.

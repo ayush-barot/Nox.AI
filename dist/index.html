@@ -9,13 +9,13 @@ dialog{width:min(440px,94vw);border:1px solid var(--line);background:var(--card)
 @media(max-height:530px){main.empty article{display:none}main.empty form{margin-top:auto}main.empty #quick{display:none}main.empty #status{position:static}}
 #switcher{border:1px solid var(--line);margin-bottom:8px}#switcher small{margin:0 0 0 auto;color:#54b995}#work{padding:6px 0;border-bottom:1px solid var(--line)}#work small{display:block;margin:4px 10px}#quote label{display:block;padding:0;font-size:14px}#quote output{display:block;padding:12px 0;font-weight:600}#businessHome{margin:auto auto 0;text-align:center;color:var(--muted);font-size:13px}#businessHome button{border:1px solid var(--line);margin:4px}main.empty:has(#businessHome:not([hidden])) article{margin-top:12px}main:not(.empty) #businessHome{display:none}#model{max-width:47vw}#businessHome b{display:block;color:#51ae93;font-weight:550}#businessHome p{margin:2px 0}#businessHome+article h1{overflow-wrap:anywhere}@media(max-height:620px){#businessHome{display:none}}@media(max-width:700px){#model{font-size:15px}#businessHome{max-width:95%}}</style>
 <aside id=side><div class=line><button id=brand>Nox</button><button id=searchToggle title="Search chats" data-i=search></button><button id=collapse title="Close sidebar" data-i=panel></button></div>
-<button id=fresh data-i=write>New chat</button><button id=dot20>Nox assistant</button><label hidden id=searchRow data-i=search><input id=find type=search placeholder="Search chats" aria-label="Search chats"></label>
+<button id=fresh data-i=write>New chat</button><button id=dot20>Nox assistant</button><button id="images34" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h18v18H3zM3 17l5-5 4 4 4-6 5 7M9 7h.01"/></svg>Images</button><label hidden id=searchRow data-i=search><input id=find type=search placeholder="Search chats" aria-label="Search chats"></label>
 <button id=spaceBtn21>Space</button><button id=pluginsBtn21>Plugins</button><div id=short21></div><button id=more21 aria-controls=fly21 aria-expanded=false>More</button><button id=studioOpen hidden>All tools</button><div id=sideScroll><div id=work hidden><small>Business workspace</small><button id=company data-i=grid>Company profile</button><button id=estimate data-i=chart>Quote builder</button><button id=profit data-i=chart>Project calculator</button></div><div id=mybots></div><small id=pinLabel21>Pinned</small><div id=pinned20></div>
 <button id=projects title="Manage projects">Projects <span>＋</span></button><div id=projectlist></div>
 <small id=heading>Chats</small><div id=recent></div>
 </div><div id=profile><button id=settings aria-expanded=false aria-controls=account22><b></b><div><strong></strong><em></em></div><span></span></button></div></aside><div id=scrim></div>
 <main class=empty><header><button id=menu title="Open sidebar" data-i=panel></button><div id=dotHead25><button id=face25 title="Dot details"><img src="./thor.webp" alt="" width="47" height="47" draggable="false"><b>Dot ›</b></button><button id=dotMore25 aria-label="Dot options">•••</button><button id=phone25 aria-label="Voice chat with Dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round"><path d="M5 3h4l2 5-3 2q2 4 6 6l2-3 5 2v4q0 3-4 2Q6 18 3 7Q2 3 5 3Z"/></svg></button><button id=dotPrefs25 data-i=sliders20 title="Dot preferences"></button></div>
-<button id=chatTitle>New chat</button><span id=mode></span><button id=temp title="Temporary chat" data-i=temp><span>Temporary chat</span></button><button id=shareChat title="Share chat"></button><button id=more title="Chat options"></button></header>
+<button id=chatTitle>New chat</button><div id="modeSwitch34" role="group" aria-label="Chat or Work"><button id="chat34" type="button" aria-pressed="false">Chat</button><button id="work34" type="button" aria-pressed="true">Work</button></div><span id=mode></span><button id=temp title="Temporary chat" data-i=temp><span>Temporary chat</span></button><button id=shareChat title="Share chat"></button><button id=more title="Chat options"></button></header>
 <div id=businessHome hidden><b>Nox Business · Free</b><p>Stored on this browser · Single user</p><button id=profileBtn>Company profile</button><button id=quoteBtn>Build a quote</button><button id=example>Run profit example</button></div><article><section id=thread></section></article>
 <dialog id="cloudSetup29" aria-labelledby="cloudHeading29" style="width:min(430px,92vw);max-height:85vh;overflow:auto;padding:24px;border:1px solid var(--line);border-radius:20px;background:var(--card);color:inherit">
 <h2 id="cloudHeading29" style="font-size:22px;margin:0 0 12px">Sign in to Nox</h2>
@@ -34,11 +34,31 @@ dialog{width:min(440px,94vw);border:1px solid var(--line);background:var(--card)
 #codePreview33{width:min(920px,96vw);max-height:90dvh;padding:16px}#codePreview33 iframe{display:block;height:min(62vh,620px);border-radius:10px;margin-top:12px;background:white}#codePreview33 small{display:block;line-height:1.5;margin-top:6px}
 @media(max-width:550px){#thread .code33{border-radius:14px}.code33 pre{font-size:11.5px;max-height:340px;padding:8px 12px 14px}.code33-head{padding:7px 9px}.code33-controls button{padding:5px}}
 </style>
+<dialog id="imageStudio34" aria-labelledby="imageHeading34">
+<div class="image34-header"><h2 id="imageHeading34">Create an image</h2><button type="button" id="closeImage34" aria-label="Close image studio">×</button></div>
+<p class="image34-desc">Describe what you want to create.</p>
+<textarea id="imagePrompt34" rows="4" maxlength="2048" placeholder="A cinematic mountain landscape at sunrise…"></textarea>
+<div class="image34-examples"><button type="button" data-prompt="A futuristic city at night, cinematic lighting and vivid blue tones">Futuristic city</button><button type="button" data-prompt="A minimal modern product photograph of white sneakers on a studio background">Product photo</button><button type="button" data-prompt="A peaceful mountain landscape, misty morning, realistic photography">Landscape</button></div>
+<small id="imageStatus34" role="status">Checking image service…</small>
+<a id="imageSetup34" href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener noreferrer" hidden>Set up free Cloudflare Workers AI</a>
+<div class="image34-bottom"><button id="imageRefresh34" type="button">Check connection</button><button id="imageCreate34" type="button" class="primary" disabled>Create image</button></div>
+</dialog>
 <dialog id="codePreview33"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Website preview</h2><button type="button" id="closePreview33">Close</button></div><small>Isolated preview. External assets and requests are restricted. Run only code you trust.</small><div id="previewHost33"></div></dialog>
 <form><div id=ragOptions hidden><label style="font-size:13px;width:fit-content"><input type=checkbox id=semantic>Meaning search · extra model download</label></div><small id=label></small><button type=button hidden id=remove>×</button><textarea id=q rows=1 placeholder="Work with Nox" maxlength=6000 required></textarea><footer>
 <button type=button id=plus title="Add files and more" data-i=plus></button><input id=file multiple type=file hidden accept=".md,.txt,.csv,.pdf,.json,.py,.js,.html,.png,.jpg,.jpeg,.docx,.xlsx">
 <button type=button id=tools data-i=tools>Tools</button><button type=button id=wiki data-i=globe title="Search Wikipedia">Search<span class=wide>Wikipedia</span></button>
 <button type=button id=stats hidden>Analyze CSV</button><select id=model hidden aria-label="Model"></select><button type=button id=img32Button class=img32-trigger hidden title="Create an image">Image</button><button id=pick24 type=button aria-expanded=false aria-controls=speed24><span>Default</span></button><button type=button id=refresh title="Model manager" data-i=info></button><button type=button id=mic title="Dictate" data-i=mic></button><button type=button id=voiceOpen data-i=mic title="Voice chat">Voice</button><button type=button id=stop title="Stop generating" hidden data-i=stop></button><button id=send title="Send message" data-i=send></button></footer></form>
+<div id="workbar34" aria-label="Workspace tools" hidden>
+<button type="button" id="chooseProject34"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5h6l2 2h10v12H3z"/></svg><span>Choose project</span></button>
+<button type="button" id="files34"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h10l4 4v14H5zM15 3v5h4M8 13h8M8 16h8"/></svg><span>Files</span></button>
+<button type="button" id="plugins34"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3v5m6-5v5M7 8h10v4a5 5 0 0 1-5 5v4m0-4a5 5 0 0 1-5-5z"/></svg><span>Plugins</span></button>
+<a href="https://github.com/ayush-barot/Nox.AI#local-setup" target="_blank" rel="noopener noreferrer" id="desktop34"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v13H3zM8 21h8M12 17v4"/></svg><span>Desktop setup</span></a>
+</div>
+<div id="workCards34" hidden><div class="work34-heading"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 17h8m-7 4h6M9 14a6 6 0 1 1 6 0v3H9z"/></svg><span>See what Work can do</span></div><div class="work34-grid">
+<button type="button" id="workBuild34"><div class="work34-top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6l-6 6 6 6m8-12 6 6-6 6m-3-14-2 16"/></svg><span>Try</span></div><strong>Build a website</strong><small>Create a working HTML website and preview the code.</small></button>
+<button type="button" id="workFile34"><div class="work34-top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h10l4 4v14H5zM15 3v5h4M8 13h8M8 16h8"/></svg><span>Try</span></div><strong>Analyze your files</strong><small>Compare documents and find useful insights.</small></button>
+<button type="button" id="workWrite34"><div class="work34-top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1L20 7l-4-4L4 15zM14 5l4 4"/></svg><span>Try</span></div><strong>Draft in your style</strong><small>Prepare professional emails, posts and documents.</small></button>
+</div><small class="work34-note">Work uses the available chat, files and coding tools. External actions require connected tools.</small></div>
 <div id=quick><button id=write data-i=pen>Help me write</button><button id=code data-i=code>Code</button><button id=learn data-i=book>Study and learn</button><button id=analyze data-i=chart>Analyze data</button></div>
 <small id=status role=status></small><div id=footnote>Nox can make mistakes. Saved chats stay on this device.</div></main>
 <style>body:not(.light){background:#000;--panel:#000;--card:#1b1b1b;--hover:#1c1c1c;--line:#ffffff18;--muted:#aaa}
@@ -327,6 +347,40 @@ print("Profit:", revenue - cost)</textarea><button id=execute class=primary>Run 
 <dialog id=chatMenu><h2>Chat options</h2><button id=rename>Rename</button><button id=pin>Pin</button><button id=move>Move to project</button><button id=hideChat>Archive</button><button id=export>Export</button><button id=del>Delete</button><button onclick="this.parentNode.close()">Close</button></dialog>
 <dialog id=pad><button style="float:right" onclick="this.parentNode.close()">Close</button><h2>Canvas</h2><p>One local scratchpad. Save to keep it in this browser.</p><textarea id=editor spellcheck=false placeholder="Write notes, paste code, or edit an answer…"></textarea><button id=keep>Save</button><button id=preview>Preview HTML</button><button id=download>Download</button><button id=insert>Insert in chat</button><iframe title="Static preview" hidden sandbox=""></iframe></dialog>
 <dialog id=organize><h2>Projects</h2><div id=groups></div><input id=projectName placeholder="New project" maxlength=50><button id=createGroup>Create</button><button onclick="this.parentNode.close()">Close</button></dialog>
+<style>
+#modeSwitch34{position:absolute;top:8px;left:50%;transform:translateX(-50%);display:flex;gap:2px;background:#171717;border-radius:24px;padding:3px;z-index:2}
+#modeSwitch34 button{width:94px;height:27px;border-radius:20px;padding:3px 14px;font-size:12px;font-weight:600;color:var(--muted)}
+#modeSwitch34 button[aria-pressed=true]{background:#272727;color:#f4f4f4}.light #modeSwitch34{background:#ececec}.light #modeSwitch34 button[aria-pressed=true]{background:#fff;color:#111}
+main.dot25 #modeSwitch34,main.business34 #modeSwitch34{display:none}
+main.empty:not(.dot25):not(.business34) #chatTitle{visibility:hidden}
+main.empty:not(.dot25):not(.business34){overflow-y:auto}
+main.empty.work34:not(.dot25):not(.business34) article{display:block;flex:none;margin-top:clamp(45px,25.5vh,220px);overflow:visible}
+main.empty.work34:not(.dot25):not(.business34) article section{padding:0 0 26px}
+main.empty.work34 h1{font-size:23px;font-weight:500;letter-spacing:-.2px}
+main.empty.work34 form{width:min(674px,94%);min-height:108px;padding:9px 8px 7px;flex:none;border-radius:22px}
+main.empty.work34 #q{min-height:56px;padding:5px 8px;line-height:23px}
+main.empty.work34 #quick{display:none}
+main:not(.empty) #workbar34,main:not(.empty) #workCards34{display:none!important}#workbar34{width:min(652px,91%);display:flex;align-items:center;gap:6px;margin:-1px auto 0;background:#303030;color:#dedede;border-radius:0 0 14px 14px;padding:7px 11px;min-height:42px;flex:none}
+#workbar34 button,#desktop34{font-size:12px;padding:5px 7px;gap:6px;text-decoration:none;display:inline-flex;align-items:center;white-space:nowrap;border-radius:7px}
+#workbar34 svg{width:16px;height:16px}#desktop34{margin-left:auto}#workbar34 a:hover{background:#ffffff15}
+#workCards34{width:min(652px,91%);margin:22px auto auto;flex:none}
+.work34-heading{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:600;padding:0 8px 10px}.work34-heading svg{width:17px;height:17px;color:#f9cf76}
+.work34-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.work34-grid>button{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;text-align:left;background:#202020;padding:12px;gap:5px;min-height:114px;border-radius:21px;min-width:0;white-space:normal}
+.work34-grid>button:hover{background:#292929}.work34-top{display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:5px}
+.work34-top svg{width:18px;height:18px;color:#8bbdff}.work34-top span{font-size:11px;border:1px solid var(--line);border-radius:8px;padding:2px 7px}
+.work34-grid strong{font-size:12px;font-weight:600;line-height:1.4}.work34-grid small{font-size:12px;line-height:1.45;color:var(--muted)}.work34-note{display:block;text-align:center;margin:12px 4px 0;font-size:11px}
+main.empty.work34 #status{position:static;min-height:0;margin:6px auto}main.empty.work34 #footnote{margin:6px 12px 12px}
+.light #workbar34{background:#e8e8e8;color:#333}.light .work34-grid>button{background:#f0f0f0}.light .work34-grid>button:hover{background:#e3e3e3}
+#img32Button{width:32px!important;min-width:32px;border:0;padding:6px}.img32-trigger svg{width:19px;height:19px}
+#imageStudio34{width:min(560px,94vw);padding:22px;border-radius:22px}.image34-header{display:flex;align-items:center;justify-content:space-between}.image34-header h2{margin:0}.image34-header button{font-size:23px;padding:3px 8px}.image34-desc{font-size:13px;color:var(--muted);margin:12px 0 8px}
+#imagePrompt34{min-height:110px;border:1px solid var(--line);resize:vertical;font:inherit;line-height:1.55}
+.image34-examples{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 14px}.image34-examples button{border:1px solid var(--line);font-size:11px;padding:6px 9px}
+#imageStatus34{display:block;line-height:1.5;margin:6px 0}#imageSetup34{font-size:12px;color:inherit;text-underline-offset:3px}.image34-bottom{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
+@media(max-width:700px){#modeSwitch34{top:10px}#modeSwitch34 button{width:65px}main:not(.empty) #modeSwitch34{display:none}main.empty.work34:not(.dot25):not(.business34) article{margin-top:clamp(20px,15vh,95px)}main.empty.work34 h1{font-size:21px}#workbar34{gap:1px;padding:5px}#workbar34 button,#desktop34{font-size:11px;gap:3px;padding:5px}#desktop34 span{display:none}#workCards34{margin-top:16px}.work34-grid{gap:6px}.work34-grid>button{padding:9px;border-radius:15px;min-height:125px}.work34-grid small{font-size:11px}}
+@media(max-width:370px){.work34-grid{grid-template-columns:1fr}.work34-grid>button{min-height:unset}#workCards34{margin-bottom:12px}}
+@media(max-height:570px){main.empty.work34:not(.dot25):not(.business34) article{margin-top:18px}main.empty.work34 #workCards34{margin:14px auto}main.empty.work34 form{margin-top:0}main.empty.work34 #footnote{display:none}}
+</style>
 <script src="./office.js"></script><script src="./advanced.js"></script><script src="./context.js"></script><script src="./math.js"></script><script src="./data.js"></script><script src="./session.js"></script><script src="./backup.js"></script><script src="./transfer.js"></script><script src="./rag.js"></script><script>
 const $=id=>document.getElementById(id), mobile=()=>innerWidth<=700
 const business=['#business','#business-example'].includes(location.hash),ns=business?'biz.':''
@@ -347,6 +401,32 @@ function refreshRows23(){
  row23(c,m)}
  if(!$('pinned20').children.length&&!$('recent').children.length&&$('find').value)add('small','No chats found',$('recent'))
 }
+let workMode34=true;
+try{workMode34=localStorage.getItem('nox.home.mode34')!=='chat'}catch{}
+function syncHome34(){
+ const available=!dot25&&!business&&!temporary;
+ main.classList.toggle('business34',business);
+ main.classList.toggle('work34',available&&workMode34);
+ $('modeSwitch34').hidden=!available;
+ $('chat34').setAttribute('aria-pressed',String(!workMode34));
+ $('work34').setAttribute('aria-pressed',String(workMode34));
+ const show=available&&workMode34&&!active.length&&main.classList.contains('empty');
+ $('workbar34').hidden=!show;$('workCards34').hidden=!show;
+ if(available)$('q').placeholder=workMode34?'Work with Nox':'Ask anything';
+}
+function chooseMode34(work){
+ if(busy||reading)return;
+ workMode34=work;try{localStorage.setItem('nox.home.mode34',work?'work':'chat')}catch{}
+ render();
+}
+$('chat34').onclick=()=>chooseMode34(false);
+$('work34').onclick=()=>chooseMode34(true);
+$('chooseProject34').onclick=()=>{if(!busy&&!reading)$('projects').click()};
+$('files34').onclick=()=>{if(!busy&&!reading)$('library').click()};
+$('plugins34').onclick=()=>{if(!busy&&!reading)$('pluginsBtn21').click()};
+$('workBuild34').onclick=()=>draft('Build a complete responsive website using HTML, CSS and JavaScript for ');
+$('workFile34').onclick=()=>{if(!busy&&!reading)$('file').click()};
+$('workWrite34').onclick=()=>draft('Draft a professional message in my writing style about ');
 function render(){
  remember()
  update20();$('recent').replaceChildren();$('thread').replaceChildren()
@@ -354,11 +434,11 @@ function render(){
  $('heading').textContent=archived?'Archived chats':group||'Recents'
  $('archive').textContent=archived?'Back to chats':'Archived chats'
  refreshRows23()
- main.classList.toggle('empty',!active.length&&!dot25);dotView25()
+ main.classList.toggle('empty',!active.length&&!dot25);dotView25();syncHome34()
  $('temp').classList.toggle('selected',temporary)
  $('mode').textContent=temporary?'Temporary':bot?.name||''
  $('q').oninput()
- if(!active.length&&!dot25)add('h1',temporary?'Temporary Chat':bot?.name||group||(business?'What are we working on?':'What can I help with?'))
+ if(!active.length&&!dot25)add('h1',temporary?'Temporary Chat':bot?.name||group||(business||workMode34?'What should we work on?':'What can I help with?'))
 
  for(let [i,m] of active.entries()){message(m,i);if(m.sources)for(let v of m.sources){let a=add('a',v.name);a.target='_blank';a.rel='noopener';a.href=v.url;add('br','')}references(m)}
  let a=document.querySelector('article');a.scrollTop=a.scrollHeight
@@ -500,7 +580,7 @@ async function initCloud30(){
   cloudAccess=state.authenticated===true;cloudConsent=cloudAccess;
  }catch(e){error=e.message||'Could not connect. Try signing in.'}
  finally{cloudChecking=false;updateCloudMode()}
- if(cloudEligible()&&!cloudAccess&&!busy&&!reading)showCloudSetup(error);
+ if(cloudEligible()&&!cloudAccess&&!busy&&!reading&&!$('imageStudio34').open)showCloudSetup(error);
 }
 $('cloudMode28').onclick=()=>{if(busy||reading||cloudSigning)return;if(cloudMode&&cloudAccess){switchLocal29();return}cloudMode=cloudHost;try{localStorage.setItem(cloudModeKey,'cloud')}catch{}updateCloudMode();initCloud30()};
 $('cloudLocal29').onclick=()=>{if(!busy&&!cloudSigning)switchLocal29()};
@@ -691,7 +771,36 @@ $('ragAll').onclick=()=>{
  if(list.reduce((a,r)=>a+r.text.length,0)>2000000)return alert('Choose a smaller library. Maximum 2 million characters.')
  attachPages(list);$('lib').close();if(mobile())sidebar(true)
 }
-$('img32Button').hidden=!cloudHost;$('img32Button').onclick=()=>{if(!busy&&!reading){const q=$('q').value.trim();draft(q.startsWith('/image')?q:'/image '+q)}};
+async function refreshImage34(){
+ const status=$('imageStatus34'),create=$('imageCreate34'),setup=$('imageSetup34');create.disabled=true;setup.hidden=true;
+ if(!cloudHost){status.textContent='Image generation is available on the hosted Nox website.';return}
+ status.textContent='Checking image service…';
+ try{const response=await fetch('/api/chat',{cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(8000)});if(!response.ok)throw Error();const result=await response.json();
+ if(!result.imageAvailable){status.textContent='Image provider is not connected yet. Activate your free Cloudflare Workers AI credentials to generate images.';setup.hidden=false;return}
+ status.textContent='Image service connected. Your prompt will be sent to Cloudflare Workers AI.';create.disabled=false;
+ }catch{status.textContent='Could not connect to the image service. Check connection and retry.'}
+}
+function openImage34(){
+ if(busy||reading)return;
+ if(!cloudHost){notice('Open nox.devs.surf to use hosted image generation.');return}
+ const d=$('imageStudio34');if(!d.open)d.showModal();
+ const q=$('q').value.trim();if(q.startsWith('/image'))$('imagePrompt34').value=q.replace(/^\/image\s*/i,'');
+ refreshImage34();$('imagePrompt34').focus();
+}
+$('closeImage34').onclick=()=>$('imageStudio34').close();
+$('imageRefresh34').onclick=refreshImage34;
+for(const b of $('imageStudio34').querySelectorAll('[data-prompt]'))b.onclick=()=>{$('imagePrompt34').value=b.dataset.prompt;$('imagePrompt34').focus()};
+$('imageCreate34').onclick=()=>{
+ if(busy||reading)return;
+ const prompt=$('imagePrompt34').value.trim();if(!prompt){$('imageStatus34').textContent='Enter a description first.';return}
+ $('imageStudio34').close();
+ if(temporary||doc||business||dot25)openChat([]);
+ cloudMode=cloudHost;try{localStorage.setItem(cloudModeKey,'cloud')}catch{}updateCloudMode();
+ draft('/image '+prompt);document.querySelector('form').requestSubmit();
+};
+$('images34').onclick=openImage34;
+$('img32Button').hidden=!cloudHost;$('img32Button').innerHTML="<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 3h18v18H3zM3 17l5-5 4 4 4-6 5 7M9 7h.01\"/></svg>";$('img32Button').onclick=openImage34;
+window.addEventListener('load',()=>{if(new URLSearchParams(location.search).get('images')==='1')openImage34()},{once:true});
 function imagePrompt32(query){
  const q=query.trim();
  if(/^\/image(?:\s|$)/i.test(q))return {prompt:q.replace(/^\/image\s*/i,'')};
@@ -1785,7 +1894,7 @@ function item(parent,label,key,action){
 }
 const go=id=>()=>$(id).click()
 const links=[
- ['Images','images',()=>{if(cloudHost){draft('/image ')}else{const target=[...$('options').querySelectorAll('button')].find(b=>b.textContent.trim()==='Image studio & vision');target?.click()}}],['Sites','sites','AI website builder'],
+ ['Images','images',()=>{if(cloudHost){openImage34()}else{const target=[...$('options').querySelectorAll('button')].find(b=>b.textContent.trim()==='Image studio & vision');target?.click()}}],['Sites','sites','AI website builder'],
  ['Scheduled','scheduled','Tasks & prompt queue'],['Maps','maps',()=>$('map21').showModal()],
  ['Deep research','deep','Deep research workspace']
 ]
