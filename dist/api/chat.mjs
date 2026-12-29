@@ -27,6 +27,15 @@ const providers=(deep)=>[
  {name:'OpenRouter',model:'openrouter/free',url:'https://openrouter.ai/api/v1/chat/completions',key:process.env.OPENROUTER_API_KEY}
 ].filter(p=>p.key);
 function enabled(){return (process.env.NOX_ACCESS_CODE||'').length>=16&&providers(false).length>0}
+// Only accept one unambiguous token. Never evaluate pasted shell commands.
+function workersToken(value){
+ const raw=(value||'').trim();
+ const direct=raw.match(/^(?:(?:CLOUDFLARE_API_TOKEN|CF_API_TOKEN|API Token)\s*[:=]\s*)?["']?(?:Bearer\s+)?([A-Za-z0-9._~-]{20,512})["']?$/i);
+ if(direct)return direct[1];
+ if(!/^authorization:/i.test(raw)&&!raw.includes('https://api.cloudflare.com/'))return '';
+ const headers=[...raw.matchAll(/\bauthorization:\s*Bearer\s+([A-Za-z0-9._~-]{20,512})(?=["'\s]|$)/gi)];
+ return headers.length===1?headers[0][1]:'';
+}
 function imageEnabled(){return /^[a-f0-9]{32}$/i.test(process.env.CLOUDFLARE_ACCOUNT_ID||'')&&!!process.env.CLOUDFLARE_API_TOKEN}
 let imageWindow=0,imageRequests=0,imageActive=0;
 async function generateImage(req,body){
@@ -44,8 +53,8 @@ async function generateImage(req,body){
  }
  if(Date.now()-imageWindow>=60000){imageWindow=Date.now();imageRequests=0}
  if(imageActive>=1||imageRequests>=4)return reply({error:'Image service busy or free request limit reached.'},429);
- const token=process.env.CLOUDFLARE_API_TOKEN.trim();
- if(!/^[!-~]+$/.test(token))return reply({error:'Invalid Workers AI token format. Save just the token in Vercel.'},503);
+ const token=workersToken(process.env.CLOUDFLARE_API_TOKEN);
+ if(!token)return reply({error:'Invalid Workers AI token format. Save just the token in Vercel.'},503);
  imageActive++;imageRequests++;
  const controller=new AbortController();
  const stop=()=>controller.abort();
