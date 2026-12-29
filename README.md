@@ -34,6 +34,13 @@ Open http://127.0.0.1:8765/. Optional Office dependencies: `python -m pip instal
 
 Run individual `tests/*.cjs` files with Node.js and `python tests/server_test.py` with the optional Office dependencies installed. Browser tests require Playwright and Chromium; use a local authorized browser. Provider inference and native builds require additional setup.
 
+## Performance update — v27
+
+- Short (160-token) default for new sessions; longer responses remain selectable.
+- Reuses a warm Qwen model in automatic mode rather than reloading a second model for routine prompts.
+- Batches streaming DOM updates and avoids scanning complete chat text when the sidebar search is empty.
+- Browser-local WASM inference still depends on device performance; multi-threaded WASM is used only in a cross-origin-isolated environment. First-use model downloads remain necessary. No measured latency improvement is claimed until browser benchmarks are run.
+
 ## Roadmap
 
 - Real-device and model evaluation, mobile layout and accessibility.

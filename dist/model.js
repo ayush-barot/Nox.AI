@@ -6,7 +6,7 @@ self.onmessage=async({data:{id,model,messages,maxTokens}})=>{
  if(!generator){
  env.allowLocalModels=false
  env.useBrowserCache=true
- env.backends.onnx.wasm.numThreads=1
+ env.backends.onnx.wasm.numThreads=self.crossOriginIsolated?Math.max(1,Math.min(4,self.navigator.hardwareConcurrency||1)):1
  let last
  generator=await pipeline('text-generation',model==='qwen'?'onnx-community/Qwen2.5-0.5B-Instruct':'HuggingFaceTB/SmolLM2-360M-Instruct',{dtype:model==='qwen'?'int8':'q4',device:'wasm',progress_callback:p=>{
  if(p.status!=='progress')return

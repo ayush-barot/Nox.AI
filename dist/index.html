@@ -323,8 +323,9 @@ function persist(){try{localStorage[ns+'nox']=JSON.stringify(chats)}catch{notice
 function add(tag,s,parent=$('thread')){let e=document.createElement(tag);e.textContent=s;parent.append(e);return e}
 function refreshRows23(){
  $('pinned20').replaceChildren();$('recent').replaceChildren()
+ const filter=$('find').value.toLowerCase(),dot=dotThread25()
  for(let c of [...chats].sort((a,b)=>Number(!!meta(b).pin)-Number(!!meta(a).pin))){
- let m=meta(c);if(m.dot25&&c===dotThread25())continue;if(!!m.archived!==archived||(group&&group!==m.project)||![m.title||'',...c.map(x=>x.content)].join(' ').toLowerCase().includes($('find').value.toLowerCase()))continue
+ let m=meta(c);if(m.dot25&&c===dot)continue;if(!!m.archived!==archived||(group&&group!==m.project)||(filter&&![m.title||'',...c.map(x=>x.content)].join(' ').toLowerCase().includes(filter)))continue
  row23(c,m)}
  if(!$('pinned20').children.length&&!$('recent').children.length&&$('find').value)add('small','No chats found',$('recent'))
 }
@@ -411,10 +412,11 @@ function killEngine(){
 function infer(messages,selected,out){
  return new Promise((resolve,reject)=>{
  if(loadedModel!==selected)killEngine()
- let id=gate.begin(),timer,deadline,worker, settled=false
+ let id=gate.begin(),timer,deadline,worker, settled=false,paint=0,lastPaint=0
+ function flush(){if(paint){cancelAnimationFrame(paint);paint=0}if(!out)return;out.textContent=partial;lastPaint=performance.now();let a=document.querySelector('article');if(a.scrollHeight-a.scrollTop-a.clientHeight<180)a.scrollTop=a.scrollHeight}
  let metric=NoxSession.attempt({model:selected,warm:!!engine&&ready,kind:messages?'chat':'preload',online:navigator.onLine,device:mobile()?'narrow viewport':'desktop viewport'},performance.now())
  function finish(status){
- if(settled)return false;settled=true;clearTimeout(timer);clearTimeout(deadline);gate.end(id);inflight=null
+ if(settled)return false;settled=true;clearTimeout(timer);clearTimeout(deadline);flush();gate.end(id);inflight=null
  if(worker){worker.onmessage=null;worker.onerror=null;worker.onmessageerror=null}
  metric.finish(status,performance.now());attempts.push(metric.snapshot());if(attempts.length>30)attempts.shift();showDiagnostics();return true
  }
@@ -435,10 +437,10 @@ function infer(messages,selected,out){
  if(type==='error')return fail(value||'Model could not load. Check connection and storage.')
  if(type==='progress'){metric.progress(value);return}
  if(type==='ready'){ready=true;metric.ready(performance.now());if(!messages){finish('completed');resolve('Ready')}return}
- if(type==='status'){waitLine.textContent=value;notice(value);if(speechOn)$('voiceState').textContent=value}
+ if(type==='status'){const label=messages&&!/^Loading /.test(value)?'Thinking…':value;if(waitLine.textContent!==label){waitLine.textContent=label;notice(label);if(speechOn)$('voiceState').textContent=label}}
  if(type==='chunk'&&typeof value==='string'&&out){
- if(value.trim())metric.first(performance.now());partial+=value;out.textContent=partial
- let a=document.querySelector('article');if(a.scrollHeight-a.scrollTop-a.clientHeight<180)a.scrollTop=a.scrollHeight
+ const first=!partial.trim()&&!!value.trim();if(value.trim())metric.first(performance.now());partial+=value
+ if(first){waitLine.textContent='Writing…';notice('Writing…');flush()}else if(!paint&&performance.now()-lastPaint>=65){paint=requestAnimationFrame(flush)}
  }
  if(type==='done'){
  let answer=typeof value==='string'&&value.trim()?value:partial
@@ -452,7 +454,7 @@ function infer(messages,selected,out){
 }
 async function generate(messages){
  let selected=$('model').value
- waitLine=add('small','Starting model…')
+ waitLine=add('small','Thinking…')
  let out=add('p',''),a=document.querySelector('article');a.scrollTop=a.scrollHeight
  for(let attempt=0;attempt<2;attempt++){
  try{return await infer(messages,selected,out)}
@@ -467,7 +469,7 @@ async function generate(messages){
  }
 }
 async function modelStatus(){
- if(!busy&&mode24[0]==='auto')$('model').value=engine24(mode24,$('q').value)
+ if(!busy&&mode24[0]==='auto')$('model').value=engine24(mode24,$('q').value,ready?loadedModel:'')
  let name=$('model').value
  $('preload').disabled=!name||preparing||(ready&&loadedModel===name)
  $('unload').disabled=!engine||preparing
@@ -571,7 +573,7 @@ document.querySelector('form').onsubmit=async e=>{
  if(!query||busy||reading)return
  if(dot25&&runTask25(query))return
  if(dot25&&!mode24[2]&&!doc)select24('auto',false)
- let model=engine24(mode24,query);$('model').value=model
+ let model=engine24(mode24,query,ready?loadedModel:'');$('model').value=model
  let arithmetic=!doc?NoxMath.calculate(query,active.at(-1)):null
  let calculation=!doc?(arithmetic?(arithmetic.error?'Calculator: '+arithmetic.error:arithmetic.expression+' = '+arithmetic.value):optimize(query)):null
  if(!model&&!doc&&!calculation)return notice('Attach a file, enter an arithmetic expression, or select a chat model.')
@@ -1192,9 +1194,10 @@ const modes24=[
 ]
 const pref24=ns+'nox.mode24',picker24=$('picker24'),trigger24=$('pick24')
 let mode24=modes24[0]
-function engine24(mode,query){
+function engine24(mode,query,warmModel=''){
  if(mode[2]!=='auto')return mode[2]
- return query.trim()&&NoxV18.route(query.trim().slice(0,6000),'auto')==='deep'?'qwen':'mini'
+ const deep=query.trim()&&NoxV18.route(query.trim().slice(0,6000),'auto')==='deep'
+ return deep||warmModel==='qwen'?'qwen':'mini'
 }
 function label24(){
  trigger24.querySelector('span').textContent=mode24[1]
@@ -1264,7 +1267,7 @@ function syncLength24(){
 }
 function restoreLength24(){
  const saved=sessionStorage.getItem(budgetKey24)
- range24.value=/^[0-4]$/.test(saved)?saved:'4'
+ range24.value=/^[0-4]$/.test(saved)?saved:'1'
  syncLength24()
 }
 restoreLength24()
