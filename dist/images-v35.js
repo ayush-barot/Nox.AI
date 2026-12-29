@@ -115,12 +115,70 @@ async function useImage35(ids,prompt=''){
  if(busy||reading)return;clearFile();for(const id of ids.slice(0,4)){try{const blob=await imageGet32(id);if(blob instanceof Blob)imageRefs35.push({id,blob,name:'Previous image'})}catch{}}
  draft(prompt);updateRefs35();$('q').focus()
 }
-async function renderAttached35(row,ids){const box=add('div','',row);box.className='ref35-history';for(const id of ids){try{const b=await imageGet32(id);if(!b||!box.isConnected)continue;const im=add('img','',box),u=URL.createObjectURL(b);im.alt='Attached reference image';im.onload=im.onerror=()=>URL.revokeObjectURL(u);im.src=u}catch{}}}
+function bindViewer38(img,blob,id){
+ img.tabIndex=0;
+ img.setAttribute('aria-haspopup','dialog');
+ img.title='Open full screen';
+ img.style.cursor='zoom-in';
+ img.onclick=()=>openViewer38(blob,id,img.alt);
+ img.onkeydown=e=>{
+  if(e.key==='Enter'||e.key===' '){e.preventDefault();img.click()}
+ };
+}
+
+function openViewer38(blob,id,alt){
+ if($('viewer38'))return;
+ const viewer=add('dialog','',document.body);
+ viewer.id='viewer38';
+ viewer.setAttribute('aria-label','Full screen image');
+ const bar=add('div','',viewer);bar.className='viewerBar';
+ function button(parent,label,path,handler){
+  const b=add('button','',parent);
+  b.type='button';b.setAttribute('aria-label',label);b.title=label;
+  b.innerHTML='<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+path+'"/></svg>';
+  b.onclick=handler;
+  return b
+ }
+ const close=button(bar,'Close image','M6 6l12 12M18 6 6 18',()=>viewer.close());
+ close.autofocus=true;
+ const edit=button(bar,'Edit','M4 16 16 4a2.83 2.83 0 0 1 4 4L8 20l-5 1zM14 6l4 4',()=>{
+  controls.hidden=!controls.hidden;
+  edit.setAttribute('aria-expanded',String(!controls.hidden));
+  if(!controls.hidden)field.focus()
+ });
+ edit.append('Edit');edit.setAttribute('aria-expanded','false');
+ const save=button(bar,'Download','M12 3v12m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4',()=>downloadImage35(blob,id));
+ save.append('Download');
+ const stage=add('div','',viewer);stage.className='viewerStage';
+ const image=add('img','',stage),url=URL.createObjectURL(blob);
+ image.src=url;image.alt=alt;
+ stage.onclick=e=>{if(e.target===stage)viewer.close()};
+ const controls=add('div','',viewer);controls.className='viewerEdit';controls.hidden=true;
+ button(controls,'Adjust photo','M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7zM13 15h4v4h-4z',()=>edit36(blob));
+ const field=add('input','',controls);
+ field.placeholder='Describe your edit…';field.maxLength=2048;field.setAttribute('aria-label','Describe your edit');
+ function submitEdit(){
+  const prompt=field.value.trim();
+  if(!prompt||busy||reading)return;
+  viewer.close();
+  clearFile();
+  imageRefs35=[{id,blob,name:'Previous image'}];
+  draft(prompt);updateRefs35();
+  $('q').form.requestSubmit()
+ }
+ button(controls,'Apply edit','M12 20V4m-7 7 7-7 7 7',submitEdit);
+ field.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();submitEdit()}};
+ edit.disabled=busy||reading;
+ viewer.onclose=()=>{URL.revokeObjectURL(url);viewer.remove()};
+ viewer.showModal()
+}
+
+async function renderAttached35(row,ids){const box=add('div','',row);box.className='ref35-history';for(const id of ids){try{const b=await imageGet32(id);if(!b||!box.isConnected)continue;const im=add('img','',box),u=URL.createObjectURL(b);im.alt='Attached reference image';im.onload=im.onerror=()=>URL.revokeObjectURL(u);im.src=u;bindViewer38(im,b,id)}catch{}}}
 async function renderImage35(row,m){
  const ids=m.imageIds||[m.imageId],box=add('div','',row);box.className='img32 img35-batch';
  for(const id of ids){let blob;try{blob=await imageGet32(id)}catch{}if(!row.isConnected)return;if(!(blob instanceof Blob)){add('p','Image unavailable in this browser.',box);continue}
   const card=add('div','',box);card.className='imageCard37';
-  const img=add('img','',card);img.className='img32-result';img.alt='Image result';const url=URL.createObjectURL(blob);img.onload=img.onerror=()=>URL.revokeObjectURL(url);img.src=url;
+  const img=add('img','',card);img.className='img32-result';img.alt='Image result';const url=URL.createObjectURL(blob);img.onload=img.onerror=()=>URL.revokeObjectURL(url);img.src=url;bindViewer38(img,blob,id);
   const bar=add('div','',card);bar.className='imageBar37';
   function icon(label,path,fn){
    const button=action(bar,'',fn);
@@ -200,6 +258,22 @@ async function runImage35(query,request){
 
 function initImages35(){
  add('style',`
+ #viewer38{inset:0;position:fixed;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:#0d0d0e;color:white;overflow:hidden;box-sizing:border-box}
+ #viewer38[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+ #viewer38::backdrop{background:#0d0d0e}
+ #viewer38 .viewerBar,#viewer38 .viewerEdit{display:flex;align-items:center;gap:8px}
+ #viewer38 .viewerBar{padding:calc(12px + env(safe-area-inset-top)) 16px 12px}
+ #viewer38 button{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:40px;min-width:40px;width:auto;padding:0 14px;background:#ffffff12;color:white;border:0;border-radius:24px;font:500 14px system-ui}
+ #viewer38 button:hover{background:#ffffff27}
+ #viewer38 .viewerBar button:first-child{margin-right:auto;padding:0}
+ #viewer38 .viewerStage{min-height:0;min-width:0;display:grid;place-items:center;padding:0 12px calc(16px + env(safe-area-inset-bottom));cursor:zoom-out;grid-template:100% / 100%}
+ #viewer38 .viewerStage img{max-height:100%;max-width:100%;width:auto;height:auto;object-fit:contain;cursor:auto;border-radius:8px}
+ #viewer38 .viewerEdit{border-radius:32px;background:#292929;padding:7px;width:min(570px,94vw);box-sizing:border-box;margin:0 auto calc(16px + env(safe-area-inset-bottom))}
+ #viewer38 .viewerEdit[hidden]{display:none}
+ #viewer38 .viewerEdit input{margin:0;min-width:0;flex:1;padding:6px 0;background:none;color:white;border:0;font-size:16px}
+ #viewer38 .viewerEdit button{padding:0}
+ #viewer38 .viewerEdit button:last-child{background:white;color:black}
+ @media(max-width:380px){#viewer38 .viewerBar{padding-inline:8px}#viewer38 button{padding:0 9px}}
  .imageCard37{position:relative;min-width:0}
  .imageCard37 .img32-result{margin:0}
  .imageBar37{position:absolute;bottom:10px;right:10px;display:flex;gap:6px}
@@ -283,6 +357,7 @@ async function edit36(blob){
    try{
     const output=await blob35(paint36(original,state));
     if(!dialog.open)return;
+    $('viewer38')?.close();
     clearFile();imageRefs35=[{blob:output,name:'Adjusted photo'}];updateRefs35();dialog.close();$('q').focus()
    }catch{notice('Could not prepare the edited photo.')}
   }).className='primary36';
