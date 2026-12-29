@@ -36,7 +36,7 @@ function workersToken(value){
  const headers=[...raw.matchAll(/\bauthorization:\s*Bearer\s+([A-Za-z0-9._~-]{20,512})(?=["'\s]|$)/gi)];
  return headers.length===1?headers[0][1]:'';
 }
-function imageEnabled(){return /^[a-f0-9]{32}$/i.test(process.env.CLOUDFLARE_ACCOUNT_ID||'')&&!!process.env.CLOUDFLARE_API_TOKEN}
+function imageEnabled(){return /^[a-f0-9]{32}$/i.test(process.env.CLOUDFLARE_ACCOUNT_ID||'')&&!!workersToken(process.env.CLOUDFLARE_API_TOKEN)}
 let imageWindow=0,imageRequests=0,imageActive=0;
 async function generateImage(req,body){
  if(!imageEnabled())return reply({error:'Cloud image service not connected. Configure the Cloudflare Workers AI Free credentials in Vercel.'},503);
@@ -113,7 +113,7 @@ async function* lines(body){
  finally{try{await reader.cancel()}catch{}reader.releaseLock()}
 }
 export default {async fetch(req){
- if(req.method==='GET')return reply({cloud:enabled(),authenticated:authenticated(req),accessRequired:true,imageAvailable:imageEnabled(),imageEditing:imageEnabled(),version:'36',setup:enabled()?'ready':(process.env.NOX_ACCESS_CODE||'').length<16?'access-code-missing-or-too-short':'provider-configuration-missing'});
+ if(req.method==='GET')return reply({cloud:enabled(),authenticated:authenticated(req),accessRequired:true,imageAvailable:imageEnabled(),imageEditing:imageEnabled(),version:'36.1',setup:enabled()?'ready':(process.env.NOX_ACCESS_CODE||'').length<16?'access-code-missing-or-too-short':'provider-configuration-missing'});
  if(req.method!=='POST')return reply({error:'Method not allowed'},405);
  if(req.headers.get('origin')!==new URL(req.url).origin)return reply({error:'Origin denied'},403);
  if(req.headers.get('x-nox-session-action')==='logout')return Response.json({authenticated:false},{headers:{...headers,'set-cookie':cookieName+'=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict'}});
