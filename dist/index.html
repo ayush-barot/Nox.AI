@@ -40,7 +40,7 @@ dialog{width:min(440px,94vw);border:1px solid var(--line);background:var(--card)
 @media(max-width:550px){#thread .code33{border-radius:14px}.code33 pre{font-size:11.5px;max-height:340px;padding:8px 12px 14px}.code33-head{padding:7px 9px}.code33-controls button{padding:5px}}
 </style>
 <dialog id="codePreview33"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Website preview</h2><button type="button" id="closePreview33">Close</button></div><small>Isolated preview. External assets and requests are restricted. Run only code you trust.</small><div id="previewHost33"></div></dialog>
-<form><div id="imageRefs35" hidden aria-label="Attached images"></div><div id="imageNotice35" hidden role="status"></div><div id=ragOptions hidden><label style="font-size:13px;width:fit-content"><input type=checkbox id=semantic>Meaning search · extra model download</label></div><small id=label></small><button type=button hidden id=remove>×</button><textarea id=q rows=1 placeholder="Work with Nox" maxlength=6000 required></textarea><footer>
+<form><div id="imageRefs35" hidden aria-label="Attached images"></div><div id="imageNotice35" hidden role="status"></div><div id=ragOptions hidden><label style="font-size:13px;width:fit-content"><input type=checkbox id=semantic>Meaning search · extra model download</label></div><small id=label></small><button type=button hidden id=remove>×</button><textarea id=q spellcheck="true" autocorrect="on" autocapitalize="sentences" aria-label="Ask anything" rows=1 placeholder="Work with Nox" maxlength=6000 required></textarea><footer>
 <button type=button id=plus title="Add files and more" data-i=plus></button><input id=file multiple type=file hidden accept=".md,.txt,.csv,.pdf,.json,.py,.js,.html,.png,.jpg,.jpeg,.webp,.gif,.docx,.xlsx">
 <button type=button id=tools data-i=tools>Tools</button><button type=button id=wiki data-i=globe title="Search Wikipedia">Search<span class=wide>Wikipedia</span></button>
 <button type=button id=stats hidden>Analyze CSV</button><select id=model hidden aria-label="Model"></select><button id=pick24 type=button aria-expanded=false aria-controls=speed24><span>Default</span></button><button type=button id=refresh title="Model manager" data-i=info></button><button type=button id=mic title="Dictate" data-i=mic></button><button type=button id=voiceOpen data-i=mic title="Voice chat">Voice</button><button type=button id=stop title="Stop generating" hidden data-i=stop></button><button id=send title="Send message" data-i=send></button></footer></form>
@@ -391,6 +391,53 @@ main.empty.work34 #status{position:static;min-height:0;margin:6px auto}main.empt
  }
 }
 </style>
+<style>
+#phoneVoice,#phoneHomeMode,.phoneBars,header #temp .phoneHat{display:none}
+@media(max-width:700px){
+ html{overflow:hidden;overscroll-behavior:none}
+ html body{position:fixed;inset:var(--phoneY,0px) 0 auto;height:var(--phoneH,100dvh);width:100%;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+ padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+ html.phoneTyping body{padding-bottom:0}
+ html.phoneTyping body:has(#q:focus){padding-top:max(0px,calc(env(safe-area-inset-top) - var(--phoneY,0px)))}
+ body.light{background:#fcfcfc;color:#101010;--muted:#646464}
+ body #side{padding-top:calc(7px + env(safe-area-inset-top));padding-bottom:env(safe-area-inset-bottom)}
+ #side #phoneHomeMode{display:flex}
+ body main:not(.dot25):not(.business34){overflow:hidden!important;min-height:0;max-height:100%;display:flex;flex-direction:column}
+ main:not(.dot25):not(.business34) #modeSwitch34:not(.phoneShowModes),main:not(.dot25) :is(#quick,#footnote,#status:empty,#status.phoneHint){display:none!important}
+ main.empty:not(.business34):not(.dot25):not(:has(.phoneShowModes)) :is(#workbar34,#workCards34){display:none!important}
+ main.empty:not(.business34):not(.dot25):has(.phoneShowModes) #workbar34:not([hidden]){display:flex!important;margin:0 auto 6px} main.empty #workCards34{display:none!important}
+ body main.empty:not(.business34):not(.dot25) article{display:flex!important;flex:1 1 0!important;min-height:0!important;overflow:auto!important;margin:0!important;align-items:center;justify-content:center}
+ body main.empty:not(.dot25):not(.business34) article #thread{padding:0 0 10px;margin:auto;width:100%}
+ main #phoneGreeting{font:650 21px/1.4 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;letter-spacing:-.55px;text-align:center}
+ #phoneGreeting span{display:block;color:var(--muted);font-weight:560}
+ main.empty:not(.dot25):not(.business34)>header{display:flex;align-items:center;flex:none;height:58px;min-height:0;padding:6px 15px;gap:0}
+ main.empty:not(.dot25):not(.business34) #chatTitle{display:none}
+ main.empty:not(.dot25):not(.business34) header :is(#menu,#phoneVoice,#temp){display:flex;align-items:center;justify-content:center;width:44px;height:44px;border:1px solid var(--line);background:var(--card);color:inherit;padding:0;border-radius:50%}
+ .light main.empty header :is(#menu,#phoneVoice,#temp){background:white!important;box-shadow:0 3px 12px #00000005}
+ main.empty:not(.dot25):not(.business34) header #phoneVoice{margin-left:auto;border-radius:24px 0 0 24px;border-right:0;width:50px}
+ main.empty:not(.dot25):not(.business34) header #temp{margin-left:0;border-radius:0 24px 24px 0;border-left:0;width:50px}
+ #phoneVoice svg,header #temp svg{width:23px;height:23px}
+ header #menu svg:not(.phoneBars){display:none}
+ header #menu .phoneBars{display:block;width:24px;height:24px}
+ header #temp svg:not(.phoneHat){display:none}
+ header #temp .phoneHat{display:block}
+ body main form footer #plus svg,body main form footer #mic svg{width:23px;height:23px}
+ body main.empty:not(.dot25):not(.business34) form #q{min-height:40px}
+ body main form #q::placeholder{font-weight:500}
+ body main:not(.business34):not(.dot25) form{flex:none!important;display:block;width:calc(100% - 22px);margin:0 auto 10px!important;padding:7px 6px 4px;min-height:0!important;border:1px solid var(--line);border-radius:22px;box-shadow:0 5px 20px #00000009;max-height:65%;overflow:auto}
+ body.light main:not(.business34):not(.dot25) form{background:white;border-color:#dedede}
+ body main:not(.business34):not(.dot25) form #q{display:block;width:100%;font:450 18px/24px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;min-height:40px;max-height:min(144px,calc(var(--phoneH,100dvh)*.29));padding:7px 8px;overflow-y:auto;color:inherit;caret-color:#079df4;-webkit-text-fill-color:currentColor}
+ body main form #q::placeholder{color:#898989;-webkit-text-fill-color:#898989;opacity:1}
+ body main:not(.business34):not(.dot25) form footer{display:flex;flex-flow:row nowrap;align-items:center;gap:3px;min-height:38px}
+ main:not(.dot25):not(.business34) footer #pick24{margin:0 auto 0 0;font:600 15px system-ui;width:auto;max-width:50%}
+ main:not(.dot25):not(.business34) footer :is(#plus,#mic,#voiceOpen,#send){width:38px;height:38px}
+ main:not(.dot25):not(.business34) footer :is(#plus,#mic) svg{height:22px;width:22px}
+ main:not(.dot25):not(.business34) footer #refresh,main.empty:not(.dot25):not(.business34) footer #voiceOpen,main:not(.dot25) form.hasText #mic{display:none}
+ body main:not(.dot25):not(.business34) #status{position:static;order:0;margin:0 auto 5px;max-height:42px;overflow:auto;min-height:0}
+ main:not(.dot25):not(.business34) form{order:5}
+ main:not(.dot25):not(.business34) article{min-height:0;overscroll-behavior:contain}
+}
+</style>
 <script src="./office.js"></script><script src="./advanced.js"></script><script src="./context.js"></script><script src="./math.js"></script><script src="./data.js"></script><script src="./session.js"></script><script src="./backup.js"></script><script src="./transfer.js"></script><script src="./rag.js"></script><script src="./images-v35.js"></script><script>
 const $=id=>document.getElementById(id), mobile=()=>innerWidth<=700
 const business=['#business','#business-example'].includes(location.hash),ns=business?'biz.':''
@@ -413,6 +460,16 @@ function refreshRows23(){
 }
 let workMode34=true;
 try{workMode34=localStorage.getItem('nox.home.mode34')!=='chat'}catch{}
+function phoneGreeting(){
+ const hr=new Date().getHours();
+ const [title,sub]=hr<5||hr>=22?['Hey, night owl 🥱','What’s keeping you up?']:
+  hr<12?['Good morning ☀️','What’s on your mind?']:
+  hr<17?['Good afternoon 👋','How can I help?']:['Good evening 🌙','What’s on your mind?'];
+ let heading=$('phoneGreeting');
+ if(!heading){heading=add('h1','');heading.id='phoneGreeting'}
+ heading.textContent=title;
+ add('span',sub,heading)
+}
 function syncHome34(){
  const available=!dot25&&!business&&!temporary;
  main.classList.toggle('business34',business);
@@ -422,9 +479,10 @@ function syncHome34(){
  $('work34').setAttribute('aria-pressed',String(workMode34));
  const show=available&&workMode34&&!active.length&&main.classList.contains('empty');
  $('workbar34').hidden=!show;$('workCards34').hidden=!show;
- if(available)$('q').placeholder=workMode34?'Work with Nox':'Ask anything';
+ if(available)$('q').placeholder=mobile()?'Ask anything':workMode34?'Work with Nox':'Ask anything';
 }
 function chooseMode34(work){
+ $('modeSwitch34').classList.remove('phoneShowModes');
  if(busy||reading)return;
  workMode34=work;try{localStorage.setItem('nox.home.mode34',work?'work':'chat')}catch{}
  render();
@@ -448,7 +506,8 @@ function render(){
  $('temp').classList.toggle('selected',temporary)
  $('mode').textContent=temporary?'Temporary':bot?.name||''
  $('q').oninput()
- if(!active.length&&!dot25)add('h1',temporary?'Temporary Chat':bot?.name||group||(business||workMode34?'What should we work on?':'What can I help with?'))
+ if(!active.length&&!dot25&&!business&&!temporary&&!bot&&!group&&mobile())phoneGreeting();
+ else if(!active.length&&!dot25)add('h1',temporary?'Temporary Chat':bot?.name||group||(business||workMode34?'What should we work on?':'What can I help with?'))
 
  for(let [i,m] of active.entries()){message(m,i);if(m.sources)for(let v of m.sources){let a=add('a',v.name);a.target='_blank';a.rel='noopener';a.href=v.url;add('br','')}references(m)}
  let a=document.querySelector('article');a.scrollTop=a.scrollHeight
@@ -1055,11 +1114,14 @@ function sidebar(hide){$('side').hidden=hide;$('menu').hidden=!hide}
 sidebar(mobile())
 $('menu').onclick=()=>sidebar(false)
 $('collapse').onclick=$('scrim').onclick=()=>sidebar(true)
-matchMedia('(max-width:700px)').onchange=()=>sidebar(mobile())
+matchMedia('(max-width:700px)').onchange=()=>{
+ sidebar(mobile());document.body.classList.toggle('light',mobile()?localStorage.noxPhoneTheme!=='dark':localStorage.theme==='light');
+ if(!busy&&!reading)render()
+}
 
 $('account').addEventListener('click',e=>{if(e.target.closest('button'))$('account').close()},true)
-document.body.classList.toggle('light',localStorage.theme==='light')
-$('theme').onclick=()=>localStorage.theme=document.body.classList.toggle('light')?'light':'dark'
+document.body.classList.toggle('light',mobile()?localStorage.noxPhoneTheme!=='dark':localStorage.theme==='light')
+$('theme').onclick=()=>localStorage[mobile()?'noxPhoneTheme':'theme']=document.body.classList.toggle('light')?'light':'dark'
 $('plus').onclick=$('tools').onclick=e=>{
  let d=$('options'),r=$('plus').getBoundingClientRect()
  d.showModal();d.style.left=Math.min(r.left,innerWidth-d.offsetWidth-5)+'px'
@@ -1072,7 +1134,7 @@ function draft(t){if(busy||reading)return;$('q').value=t;$('q').focus();$('q').o
 $('write').onclick=()=>draft('Help me write ')
 $('code').onclick=()=>draft('Write code for ')
 $('learn').onclick=()=>draft('Teach me step by step. Ask one question at a time about ')
-$('q').oninput=()=>{let q=$('q');q.form.classList.toggle('hasText',!!q.value.trim());q.style.height='auto';q.style.height=q.scrollHeight+'px'}
+$('q').oninput=()=>{let q=$('q');q.form.classList.toggle('hasText',!!q.value.trim());q.style.height='auto';q.style.height=(mobile()&&!q.value?40:q.scrollHeight)+'px'}
 let agents=JSON.parse(localStorage[ns+'noxBots']||'[]'),bot=null
 function chooseBot(b){if(busy||reading)return;$('agents').close();openChat([]);bot=b;render()}
 function buttons(){
@@ -1944,23 +2006,51 @@ $('confirm22').onclick=async()=>{
 <script>
 (()=>{
  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
- if(!ios)return;
  const installed=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
- const vv=window.visualViewport;
- if(installed&&vv){
-  let pending=false;
-  function fit(){
-   if(pending)return;
-   pending=true;
-   requestAnimationFrame(()=>{
-    pending=false;
-    if(vv.scale===1)document.body.style.setProperty('--nox-visible-height',Math.round(vv.height)+'px');
-   })
-  }
-  vv.addEventListener('resize',fit);
-  window.addEventListener('pageshow',fit);
-  fit()
+ const vv=window.visualViewport,root=document.documentElement,input=$('q');
+ const header=document.querySelector('main>header');
+ const voice=document.createElement('button');
+ voice.id='phoneVoice';voice.type='button';voice.setAttribute('aria-label','Voice chat');
+ voice.innerHTML=$('voiceOpen').innerHTML;voice.onclick=()=>$('voiceOpen').click();
+ header.insertBefore(voice,$('temp'));
+ $('temp').insertAdjacentHTML('beforeend','<svg class="phoneHat" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M5 10 7 4h10l2 6M2 11h20M10 17q2-2 4 0"/><circle cx="6.5" cy="17.5" r="3.5"/><circle cx="17.5" cy="17.5" r="3.5"/></svg>');
+ const menu=$('menu');
+ menu.insertAdjacentHTML('beforeend','<svg class="phoneBars" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h15M4 16h9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="18" cy="8" r="4" fill="#0ca8f3"/></svg>');
+ const tools=$('more21');
+ const homeMode=document.createElement('button');homeMode.id='phoneHomeMode';homeMode.type='button';
+ homeMode.textContent='Chat / Work';homeMode.onclick=()=>{
+  if(busy||reading)return;
+  sidebar(true);$('modeSwitch34').classList.toggle('phoneShowModes');
+ };
+ tools.before(homeMode);
+ const status=$('status');
+ function quiet(){status.classList.toggle('phoneHint',/^(Recommended ·|Restored in this tab|Nox can make mistakes)/.test(status.textContent))}
+ new MutationObserver(quiet).observe(status,{childList:true,characterData:true,subtree:true});quiet();
+ function greeting(){if($('phoneGreeting')&&mobile())phoneGreeting()}
+ setInterval(greeting,60000);
+ document.addEventListener('visibilitychange',greeting);
+ let pending=0;
+ function fit(){
+  pending=0;
+  if(!mobile()){root.classList.remove('phoneTyping');return}
+  if(vv&&Math.abs(vv.scale-1)>.02)return;
+  const height=vv?vv.height:innerHeight,top=vv?vv.offsetTop:0;
+  root.style.setProperty('--phoneH',height+'px');
+  root.style.setProperty('--phoneY',top+'px');
+  root.classList.toggle('phoneTyping',document.activeElement===input&&innerHeight-height>95);
+  if(document.activeElement===input&&input.scrollHeight>input.clientHeight&&input.selectionEnd===input.value.length)input.scrollTop=input.scrollHeight
  }
+ function schedule(){if(!pending)pending=requestAnimationFrame(fit)}
+ function settle(){schedule();setTimeout(schedule,120);setTimeout(schedule,400)}
+ vv?.addEventListener('resize',schedule);
+ vv?.addEventListener('scroll',schedule);
+ window.addEventListener('resize',schedule);
+ window.addEventListener('pageshow',settle);
+ window.addEventListener('orientationchange',settle);
+ input.addEventListener('focus',settle);input.addEventListener('blur',settle);
+ input.addEventListener('input',schedule);
+ fit();
+ if(!ios)return;
  const info=document.getElementById('v14InstallOut');
  if(info){
   document.getElementById('v14InstallGo').hidden=true;
@@ -1968,3 +2058,4 @@ $('confirm22').onclick=async()=>{
  }
 })();
 </script>
+
