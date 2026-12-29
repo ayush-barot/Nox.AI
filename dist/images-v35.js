@@ -61,11 +61,12 @@ function canvas35(w,h){const c=document.createElement('canvas');c.width=Math.max
 function blob35(c,type='image/png',quality=.9){return new Promise((resolve,reject)=>c.toBlob(b=>b?resolve(b):reject(Error('Image encoding failed.')),type,quality))}
 async function bitmap35(b,max=2048){const im=await createImageBitmap(b);const scale=Math.min(1,max/Math.max(im.width,im.height));const c=canvas35(im.width*scale,im.height*scale);c.getContext('2d').drawImage(im,0,0,c.width,c.height);im.close();return c}
 async function reference35(b){const c=await bitmap35(b,512);const dst=canvas35(c.width,c.height),ctx=dst.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,dst.width,dst.height);ctx.drawImage(c,0,0);const jpeg=await blob35(dst,'image/jpeg',.87);const a=new Uint8Array(await jpeg.arrayBuffer());let s='';for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode(...a.subarray(i,i+8192));return btoa(s)}
-function removeBg35(c){
+function removeBg35(c,q=''){
+ const tolerance=/strict|low tolerance/i.test(q)?30:/strong|high tolerance/i.test(q)?85:55;
  // Border-connected color key, not neural subject segmentation.
  const ctx=c.getContext('2d',{willReadFrequently:true}),w=c.width,h=c.height,d=ctx.getImageData(0,0,w,h),a=d.data,seen=new Uint8Array(w*h),queue=new Int32Array(w*h);
  const corners=[0,w-1,(h-1)*w,h*w-1].map(i=>[a[i*4],a[i*4+1],a[i*4+2]]);
- const close=i=>{let p=i*4;return a[p+3]<8||corners.some(rgb=>(a[p]-rgb[0])**2+(a[p+1]-rgb[1])**2+(a[p+2]-rgb[2])**2<=55**2)};
+ const close=i=>{let p=i*4;return a[p+3]<8||corners.some(rgb=>(a[p]-rgb[0])**2+(a[p+1]-rgb[1])**2+(a[p+2]-rgb[2])**2<=tolerance**2)};
  let start=0,end=0;function push(i){if(i<0||i>=w*h||seen[i])return;seen[i]=1;if(close(i))queue[end++]=i}
  for(let x=0;x<w;x++){push(x);push((h-1)*w+x)}for(let y=0;y<h;y++){push(y*w);push(y*w+w-1)}
  while(start<end){const i=queue[start++];a[i*4+3]=0;const x=i%w;if(x>0)push(i-1);if(x<w-1)push(i+1);push(i-w);push(i+w)}
@@ -89,7 +90,19 @@ function gifBytes35(frames,w,h,delay=8){
   for(let i=0;i<packed.length;i+=255){const n=Math.min(255,packed.length-i);byte(n);for(let j=0;j<n;j++)byte(packed[i+j])}byte(0)
  }byte(59);return new Uint8Array(out)
 }
-async function animate35(c,signal){
+async function animate35(c,signal,refs,q){
+ if(refs.length>1){
+  const w=384,h=384,frame=canvas35(w,h),ctx=frame.getContext('2d',{willReadFrequently:true}),frames=[]
+  for(const ref of refs){
+   if(signal.aborted)throw Error('Stopped')
+   const photo=await bitmap35(ref.blob,w)
+   ctx.fillStyle='#111';ctx.fillRect(0,0,w,h);ctx.drawImage(photo,(w-photo.width)/2,(h-photo.height)/2)
+   const pixels=ctx.getImageData(0,0,w,h).data,packed=new Uint8Array(w*h)
+   for(let j=0;j<packed.length;j++)packed[j]=(pixels[j*4]&224)|((pixels[j*4+1]&224)>>3)|(pixels[j*4+2]>>6)
+   frames.push(packed)
+  }
+  return new Blob([gifBytes35(frames,w,h,/fast|tez/i.test(q)?30:/slow|dheere/i.test(q)?150:80)],{type:'image/gif'})
+ }
  const scale=288/Math.max(c.width,c.height),w=Math.max(1,Math.round(c.width*scale)),h=Math.max(1,Math.round(c.height*scale)),frame=canvas35(w,h),ctx=frame.getContext('2d',{willReadFrequently:true}),frames=[];
  for(let k=0;k<16;k++){if(signal.aborted)throw Error('Stopped');const z=1+.10*(1-Math.cos(2*Math.PI*k/16))/2;ctx.fillStyle='#111';ctx.fillRect(0,0,w,h);ctx.drawImage(c,(w-w*z)/2,(h-h*z)/2,w*z,h*z);const d=ctx.getImageData(0,0,w,h).data,p=new Uint8Array(w*h);for(let i=0;i<p.length;i++)p[i]=(d[4*i]&224)|((d[4*i+1]&224)>>3)|(d[4*i+2]>>6);frames.push(p);await new Promise(r=>setTimeout(r,0))}
  return new Blob([gifBytes35(frames,w,h,9)],{type:'image/gif'})
@@ -135,10 +148,24 @@ async function localImage35(op,refs,q,signal){
  if(!refs.length)throw Error('Attach a photo or select a previous image first.');
  if(op==='transform')return transform39(refs[0].blob,q);
  const c=await bitmap35(refs[0].blob,op==='remove-background'?1400:2048);
- if(op==='remove-background')return {blob:await blob35(removeBg35(c)),label:'Background removed (simple color-key; best on plain backgrounds)'};
- if(op==='upscale'){const factor=/\b4x\b/i.test(q)?4:2,s=Math.min(factor,4096/Math.max(c.width,c.height)),out=canvas35(c.width*s,c.height*s),ctx=out.getContext('2d');ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(c,0,0,out.width,out.height);return {blob:await blob35(out),label:'Resized '+out.width+' × '+out.height+' (interpolation, not AI detail recovery)'}}
+ if(op==='remove-background')return {blob:await blob35(removeBg35(c,q)),label:'Background removed (simple color-key; best on plain backgrounds)'};
+ if(op==='upscale'){const factor=/\b4x\b/i.test(q)?4:2,s=Math.min(factor,4096/Math.max(c.width,c.height)),out=canvas35(c.width*s,c.height*s),ctx=out.getContext('2d');ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(c,0,0,out.width,out.height);
+ if(/sharp|detail|enhance/i.test(q)){
+  const w=out.width,h=out.height
+  for(let y=1;y<h-1;y+=128){
+   if(signal.aborted)throw Error('Stopped')
+   const rows=Math.min(128,h-1-y),im=ctx.getImageData(0,y-1,w,rows+2),p=im.data,copy=p.slice()
+   for(let j=w*4;j<(rows+1)*w*4;j+=4){
+    if(j%(w*4)===0||j%(w*4)===w*4-4)continue
+    for(let a=j;a<j+3;a++)p[a]=copy[a]*2-(copy[a-4]+copy[a+4]+copy[a-w*4]+copy[a+w*4])/4
+   }
+   ctx.putImageData(im,0,y-1,0,1,w,rows)
+   await new Promise(resolve=>setTimeout(resolve,0))
+  }
+ }
+ return {blob:await blob35(out),label:'Resized '+out.width+' × '+out.height+' (interpolation, not AI detail recovery)'}}
  if(op==='expand-canvas')return {blob:await blob35(expandCanvas35(c,q)),label:'Expanded canvas (non-generative)'};
- if(op==='animate')return {blob:await animate35(c,signal),label:'Animated GIF · subtle camera zoom loop (not AI video)'};
+ if(op==='animate')return {blob:await animate35(c,signal,refs,q),label:refs.length>1?'Animated GIF · '+refs.length+' photos':'Animated GIF · subtle camera zoom loop (not AI video)'};
  if(op==='collage'){if(refs.length<2)throw Error('Attach at least two photos for a collage.');const cols=2,rows=Math.ceil(refs.length/cols),out=canvas35(1024,rows*512),ctx=out.getContext('2d');ctx.fillStyle='#151515';ctx.fillRect(0,0,out.width,out.height);for(let i=0;i<refs.length;i++){const im=await bitmap35(refs[i].blob,512),x=i%2*512,y=Math.floor(i/2)*512,ratio=Math.min(496/im.width,496/im.height);ctx.drawImage(im,x+(512-im.width*ratio)/2,y+(512-im.height*ratio)/2,im.width*ratio,im.height*ratio)}return {blob:await blob35(out),label:'Combined photos · collage'}}
  throw Error('Unsupported local image operation.')
 }
@@ -500,6 +527,12 @@ function paint36(source,state){
  ctx.rotate(turn*Math.PI/2);
  ctx.filter='brightness('+brightness+'%) contrast('+contrast+'%)';
  ctx.drawImage(source,-source.width/2,-source.height/2);
+ ctx.filter='none';ctx.globalCompositeOperation='destination-out';ctx.lineCap='round';ctx.lineJoin='round';
+ for(const stroke of state.strokes||[]){
+  ctx.lineWidth=stroke.size*Math.min(source.width,source.height);ctx.beginPath()
+  for(const [x,y] of stroke.points)ctx.lineTo((x-.5)*source.width,(y-.5)*source.height)
+  ctx.stroke()
+ }
  return out;
 }
 
@@ -517,9 +550,33 @@ async function edit36(blob){
   const crop=add('select','',tools);crop.setAttribute('aria-label','Center crop');
   for(const [v,t] of [[0,'Original'],[1,'Square'],[.75,'Portrait 3:4'],[4/3,'Landscape 4:3'],[9/16,'Story 9:16']])crop.add(new Option(t,v));
   const initial={turn:0,flip:false,ratio:0,brightness:100,contrast:100};
-  let state={...initial};
+  let state={...initial,strokes:[]};
+  const eraser=action(tools,'Erase',()=>{eraser.setAttribute('aria-pressed',String(eraser.getAttribute('aria-pressed')!=='true'));update()})
+  const radius=add('input','',tools);Object.assign(radius,{type:'range',min:1,max:20,value:5});radius.setAttribute('aria-label','Eraser size')
+  action(tools,'Undo erase',()=>{state.strokes.pop();update()})
+  let drawing=null
+  function brush(event){
+   const cv=frame.querySelector('canvas'),rect=cv.getBoundingClientRect(),odd=state.turn%2
+   let x=(event.clientX-rect.left-rect.width/2)*cv.width/rect.width*(state.flip?-1:1)
+   let y=(event.clientY-rect.top-rect.height/2)*cv.height/rect.height
+   for(let n=0;n<state.turn;n++)[x,y]=[y,-x]
+   drawing.points.push([x/preview.width+.5,y/preview.height+.5])
+   if(drawing.points.length===1)drawing.points.push([x/preview.width+.50001,y/preview.height+.50001])
+   update()
+  }
+  frame.onpointerdown=e=>{
+   if(eraser.getAttribute('aria-pressed')!=='true'||drawing||e.target.tagName!=='CANVAS')return
+   frame.setPointerCapture(e.pointerId);drawing={size:+radius.value/100,points:[],id:e.pointerId};state.strokes.push(drawing);brush(e)
+  }
+  frame.onpointermove=e=>{if(drawing?.id===e.pointerId)brush(e)}
+  frame.onlostpointercapture=frame.onpointerup=frame.onpointercancel=()=>{drawing=null}
+  
   function update(){
    frame.replaceChildren(paint36(preview,state));
+   const erasing=eraser.getAttribute('aria-pressed')==='true'
+   eraser.textContent=erasing?'Erase on':'Erase'
+   frame.style.touchAction=erasing?'none':'auto'
+   frame.style.cursor=erasing?'crosshair':'auto'
    const w=state.turn%2?original.height:original.width,h=state.turn%2?original.width:original.height;
    size.textContent=Math.max(1,Math.round(state.ratio?Math.min(w,h*state.ratio):w))+' × '+Math.max(1,Math.round(state.ratio?Math.min(h,w/state.ratio):h));
   }
@@ -536,7 +593,7 @@ async function edit36(blob){
   }
   add('small','Center crop · Local PNG up to 4096 px · Original unchanged',dialog);
   const footer=add('section','',dialog);
-  action(footer,'Reset',()=>{state={...initial};crop.selectedIndex=0;reset.forEach(f=>f());update()});
+  action(footer,'Reset',()=>{state={...initial,strokes:[]};crop.selectedIndex=0;reset.forEach(f=>f());update()});
   action(footer,'Cancel',()=>dialog.close());
   const save=action(footer,'Save copy',async()=>{
    save.disabled=true;

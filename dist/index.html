@@ -341,7 +341,7 @@ print("Profit:", revenue - cost)</textarea><button id=execute class=primary>Run 
 <div id=actions23 popover=auto aria-label="Conversation actions"></div>
 <dialog id=renameBox23><h2>Rename chat</h2><input id=newTitle23 aria-label="Chat name" maxlength=100><button id=cancel23>Cancel</button><button class=primary id=save23>Save</button></dialog>
 <dialog id=chatMenu><h2>Chat options</h2><button id=rename>Rename</button><button id=pin>Pin</button><button id=move>Move to project</button><button id=hideChat>Archive</button><button id=export>Export</button><button id=del>Delete</button><button onclick="this.parentNode.close()">Close</button></dialog>
-<dialog id=pad><button style="float:right" onclick="this.parentNode.close()">Close</button><h2>Canvas</h2><p>One local scratchpad. Save to keep it in this browser.</p><textarea id=editor spellcheck=false placeholder="Write notes, paste code, or edit an answer…"></textarea><button id=keep>Save</button><button id=preview>Preview HTML</button><button id=download>Download</button><button id=insert>Insert in chat</button><iframe title="Static preview" hidden sandbox=""></iframe></dialog>
+<dialog id=pad><button style="float:right" onclick="this.parentNode.close()">Close</button><h2>Canvas</h2><p>Save a scratchpad or create a named file with revision history in this browser.</p><textarea id=editor spellcheck=false placeholder="Write notes, paste code, or edit an answer…"></textarea><button id=keep>Save</button><button id=preview>Preview HTML</button><button id=download>Download</button><button id=insert>Insert in chat</button><iframe title="Static preview" hidden sandbox=""></iframe></dialog>
 <dialog id=organize><h2>Projects</h2><div id=groups></div><input id=projectName placeholder="New project" maxlength=50><button id=createGroup>Create</button><button onclick="this.parentNode.close()">Close</button></dialog>
 <style>
 #modeSwitch34{position:absolute;top:8px;left:50%;transform:translateX(-50%);display:flex;gap:2px;background:#171717;border-radius:24px;padding:3px;z-index:2}
@@ -521,7 +521,8 @@ $('del').onclick=()=>{if(meta(active).protected23)return notice('Unlock this cha
 function getMemories(){try{let a=JSON.parse(localStorage[ns+'memories']||'[]');return Array.isArray(a)?a.filter(x=>x&&typeof x.text==='string'&&typeof x.id==='string'):[]}catch{return []}}
 function writeMemories(list){try{localStorage[ns+'memories']=JSON.stringify(list);return true}catch{notice('Browser storage full. Memory not saved.');return false}}
 function addMemory(text,source){let list=getMemories();text=String(text).trim();if(!text||text.length>400||list.length>=50)return alert('Enter up to 400 characters. Maximum 50 saved memories.');if(list.some(x=>x.text===text))return notice('Already saved as memory.');if(writeMemories([...list,{id:crypto.randomUUID(),text,source,created:new Date().toISOString(),enabled:true}]))notice('Memory saved locally.')}
-function renderMemories(){let list=getMemories(),parent=$('memoryList');parent.replaceChildren();if(!list.length)add('p','No saved memories yet.',parent);for(let m of list){let row=add('div','',parent);add('p',m.text,row);add('small',(m.enabled===false?'Paused · ':'')+(m.source||'Manual')+' · '+String(m.created||'').slice(0,10),row);action(row,'Edit',()=>{let t=prompt('Edit memory',m.text);if(t?.trim()&&t.trim().length<=400&&writeMemories(list.map(v=>v.id===m.id?{...v,text:t.trim()}:v)))renderMemories()});action(row,m.enabled===false?'Enable':'Pause',()=>{if(writeMemories(list.map(v=>v.id===m.id?{...v,enabled:v.enabled===false}:v)))renderMemories()});action(row,'Delete',()=>{if(confirm('Delete this memory?')&&writeMemories(list.filter(v=>v.id!==m.id)))renderMemories()})}}
+function renderMemories(){let list=getMemories(),parent=$('memoryList');parent.replaceChildren();if(!list.length)add('p','No saved memories yet.',parent);for(let m of list){let row=add('div','',parent);add('p',m.text,row);
+ if(m.enabled!==false)action(row,'Insert in draft',()=>{if(temporary)return;const value=m.text+'\n'+$('q').value;if(value.length>6000)return alert('Shorten the draft first.');$('box').close();draft(value);notice('Review the draft before sending. Cloud chat will receive the inserted text.')});add('small',(m.enabled===false?'Paused · ':'')+(m.source||'Manual')+' · '+String(m.created||'').slice(0,10),row);action(row,'Edit',()=>{let t=prompt('Edit memory',m.text);if(t?.trim()&&t.trim().length<=400&&writeMemories(list.map(v=>v.id===m.id?{...v,text:t.trim()}:v)))renderMemories()});action(row,m.enabled===false?'Enable':'Pause',()=>{if(writeMemories(list.map(v=>v.id===m.id?{...v,enabled:v.enabled===false}:v)))renderMemories()});action(row,'Delete',()=>{if(confirm('Delete this memory?')&&writeMemories(list.filter(v=>v.id!==m.id)))renderMemories()})}}
 $('memoryAdd').onclick=()=>{if(temporary)return notice('Leave temporary chat before saving memories.');addMemory($('memoryNew').value,'Manual entry');$('memoryNew').value='';renderMemories()}
 $('prefs').onclick=()=>{if(temporary)return notice('Leave temporary chat to manage saved memories.');$('memory').value=localStorage[ns+'profile']||'';renderMemories();$('box').showModal()}
 $('save').onclick=()=>{if(temporary)return notice('Leave temporary chat before saving preferences.');try{localStorage[ns+'profile']=$('memory').value;$('box').close()}catch{notice('Storage full. Preferences not saved.')}}
@@ -699,6 +700,7 @@ async function cloudGenerate(messages,out){
  try{
   if(!cloudConsent||!cloudAccess)throw Error('Sign in to Cloud AI before sending your message.');
   const base=[{role:'system',content:(dot25?'You are Dot, the user’s personal assistant. ':'You are Nox, a helpful assistant. ')+'Be accurate, never claim external actions you did not take. '+mode24[4]+(bot?.rules?' '+bot.rules.slice(0,1000):'')+' '+languageRule31()+' Put all code in fenced Markdown code blocks with the correct language identifier. For a complete webpage, put its HTML, CSS and JavaScript in one html block when practical.'},...messages.slice(1,-1).filter(m=>typeof m.content==='string').slice(-8),messages.at(-1)];
+  if(mode24[0]==='auto'&&deep40(messages.at(-1).content))base[0].content+=' Check assumptions and calculations. Give the result, supporting evidence and concrete verification steps. Identify uncertainties.'
   const context=[base[0],base.at(-1)];let used=context.reduce((n,m)=>n+m.content.length,0);
   if(used>16000)throw Error('Cloud message too long. Shorten the prompt.');
   for(let i=base.length-2;i>=2;i-=2){
@@ -706,7 +708,7 @@ async function cloudGenerate(messages,out){
    if(pair[0].role!=='user'||pair[1].role!=='assistant'||used+n>24000||pair.some(m=>m.content.length>16000))continue;
    context.splice(1,0,...pair);used+=n;
   }
-  const resp=await fetch('/api/chat',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({messages:context,deep:['strange','iron','storm'].includes(mode24[0])||NoxV18.route(messages.at(-1).content,'auto')==='deep',maxTokens:[256,1024,1536,2048,3000][Number(range24.value)]||1024}),signal:ctrl.signal});
+  const resp=await fetch('/api/chat',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({messages:context,deep:['strange','iron','storm'].includes(mode24[0])||deep40(messages.at(-1).content),maxTokens:[256,1024,1536,2048,3000][Number(range24.value)]||1024}),signal:ctrl.signal});
   if(resp.status===401){cloudAccess=false;cloudConsent=false;updateCloudMode();showCloudSetup('Session expired. Sign in again.');throw Error('Session expired. Your draft is retained.');}
   if(!resp.ok||!resp.body)throw Error('Cloud AI unavailable ('+resp.status+').');
   const reader=resp.body.getReader(),decoder=new TextDecoder();let buffer='';
@@ -846,6 +848,7 @@ $('q').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventD
 document.querySelector('form').onsubmit=async e=>{
  e.preventDefault();let query=$('q').value.trim()
  if(!query||busy||reading)return
+ if(route40(query))return
  const imageRequest=imageIntent35(query);if(imageRequest)return await runImage35(query,imageRequest);
  if(dot25&&runTask25(query))return
  if(dot25&&!mode24[2]&&!doc)select24('auto',false)
@@ -1536,7 +1539,7 @@ const pref24=ns+'nox.mode24',picker24=$('picker24'),trigger24=$('pick24')
 let mode24=modes24[0]
 function engine24(mode,query,warmModel=''){
  if(mode[2]!=='auto')return mode[2]
- const deep=query.trim()&&NoxV18.route(query.trim().slice(0,6000),'auto')==='deep'
+ const deep=query.trim()&&deep40(query.trim())
  return deep||warmModel==='qwen'?'qwen':'mini'
 }
 function label24(){
@@ -1773,17 +1776,24 @@ if(business&&location.hash==='#business-example'){
  search.placeholder='Find a tool';search.type='search';search.setAttribute('aria-label','Find a tool');menu.prepend(search)
  let count=add('small','',menu)
  const original=buttons.map(b=>b.textContent.trim())
+ const category=add('select','',menu)
+ category.setAttribute('aria-label','Tool category')
+ const sections=['All tools','Research','Files and data','Create','Voice and camera','Productivity','Local companion']
+ for(const [i,name] of sections.entries())category.add(new Option(name,i))
+ search.after(category)
+ const section=original.map(n=>extra.includes(n)?6:/research|wiki|doi/i.test(n)?1:/file|library|data|knowledge|memory|backup|spreadsheet|chart/i.test(n)?2:/voice|dictat|camera|vision/i.test(n)?4:/canvas|code|python|site|artif|document|presentation/i.test(n)?3:5)
+ category.onchange=filter
  buttons.forEach((b,i)=>{
  if(local||!extra.includes(original[i]))return
  b.classList.add('companion')
  b.addEventListener('click',e=>{e.stopImmediatePropagation();$('localName').textContent=original[i];$('localHelp').showModal()},true)
  })
  function filter(){
- let n=0;buttons.forEach((b,i)=>{b.hidden=!original[i].toLowerCase().includes(search.value.toLowerCase().trim());if(!b.hidden)n++})
+ let n=0;buttons.forEach((b,i)=>{b.hidden=(+category.value!==0&&section[i]!==+category.value)||!original[i].toLowerCase().includes(search.value.toLowerCase().trim());if(!b.hidden)n++})
  count.textContent=n?'Showing '+n+(n===1?' tool':' tools'):'No matching tools'
  }
  search.oninput=filter;filter()
- menu.addEventListener('close',()=>{search.value='';filter();menu.scrollTop=0})
+ menu.addEventListener('close',()=>{search.value='';category.value='0';filter();menu.scrollTop=0})
  $('studioOpen').onclick=()=>{if(mobile())sidebar(true);$('tools').click();search.focus()}
  $('memoryShortcut').onclick=()=>$('prefs').click()
  const lang=$('replyMode')
@@ -2059,3 +2069,153 @@ $('confirm22').onclick=async()=>{
 })();
 </script>
 
+
+<script>
+// Browser-only workspace tools. No automatic uploads or persisted cloud consent.
+function deep40(q){
+ return NoxV18.route(q.slice(0,6000),'auto')==='deep'||/step.by.step|trade.?offs?|root cause|multi.?step|refactor|security review|compare|फर्क|विश्लेषण|समझाओ|तुलना|વિશ્લેષણ|સરખામણી|detail (mein|mei)|gehra|samjha[ou]|kaise solve|debugging/i.test(q)
+}
+function route40(q){
+ if(imageRefs35.length||temporary||dot25||business)return false
+ const match=q.match(/^\/(research|github|canvas|memory|site|python|csv|dashboard|tools)(?:\s+([\s\S]+))?$/i)
+ const research=q.match(/^(?:deep research (?:on |about )?|research karo |search wikipedia for )(.+)/i)
+ const repo=q.match(/^(?:look up|check|inspect) (?:public )?github (?:repo(?:sitory)? )?([\w.-]+\/[\w.-]+)$/i)
+ const csv=doc&&!$('stats').hidden&&/^(?:analyze (?:this )?csv|show dashboard)$/i.test(q)
+ if(!match&&!research&&!repo&&!csv)return false
+ const key=match?.[1].toLowerCase()||(research?'research':repo?'github':'csv')
+ const value=(match?.[2]||research?.[1]||repo?.[1]||'').trim()
+ function open(id,field){
+  if(field&&value)$(field).value=value
+  $(id).showModal()
+ }
+ switch(key){
+ case 'research':open('deepResearch','drTopic');break
+ case 'github':open('connectedApps','ghRepo');break
+ case 'canvas':canvasOpen(value||localStorage[ns+'canvas']||'');break
+ case 'memory':if(value){addMemory(value,'Chat command');if(getMemories().some(m=>m.text===value))$('q').value=''}else $('prefs').click();break
+ case 'python':openPy(value);break
+ case 'site':open('v18Builder','wbGoal');break
+ case 'tools':$('tools').click();break
+ default:if(doc)$('analyze').click();else $('csv').click()
+ }
+ return true
+}
+function save40(name,data,type='text/plain'){
+ const url=URL.createObjectURL(new Blob([data],{type})),a=document.createElement('a')
+ a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000)
+}
+// ZIP with stored entries for offline export. Use only application-generated paths.
+async function archive40(files){
+ const chunks=[],index=[],utf=new TextEncoder()
+ let offset=0
+ const u16=n=>[n&255,n>>>8&255],u32=n=>[...u16(n),...u16(n>>>16)]
+ const table=Array.from({length:256},(_,v)=>{for(let i=0;i<8;i++)v=(v>>>1)^((v&1)?0xedb88320:0);return v})
+ for(const [name,file] of files){
+  const path=utf.encode(name),bytes=typeof file==='string'?utf.encode(file):new Uint8Array(await file.arrayBuffer())
+  let crc=-1
+  for(const v of bytes)crc=(crc>>>8)^table[(crc^v)&255]
+  const common=[20,0,0,8,0,0,0,0,33,0,...u32(~crc),...u32(bytes.length),...u32(bytes.length),...u16(path.length),0,0]
+  const header=new Uint8Array([80,75,3,4,...common,...path])
+  chunks.push(header,bytes)
+  index.push(new Uint8Array([80,75,1,2,20,0,...common,...Array(10).fill(0),...u32(offset),...path]))
+  offset+=header.length+bytes.length
+  if(offset>128*1024*1024||index.length>2000)throw Error('Export a smaller project (128 MB or 2,000 files maximum).')
+ }
+ return new Blob([...chunks,...index,new Uint8Array([80,75,5,6,0,0,0,0,...u16(index.length),...u16(index.length),...u32(index.reduce((n,b)=>n+b.length,0)),...u32(offset),0,0])],{type:'application/zip'})
+}
+;(()=>{
+ function button(parent,label,fn){
+  const b=add('button',label,parent);b.type='button'
+  b.onclick=async()=>{b.disabled=true;try{await fn()}catch(e){add('p',e.message,parent).setAttribute('role','alert')}finally{b.disabled=false}}
+  return b
+ }
+ const folders=$('organize'),scope=add('select','',folders)
+ scope.setAttribute('aria-label','Export project')
+ function refresh(){
+  scope.replaceChildren(new Option('All saved chats',''),...projects.map(p=>new Option(p,p)))
+  scope.value=group||''
+ }
+ folders.addEventListener('toggle',refresh);refresh()
+ const exportButton=button(folders,'Export chats and images (.zip)',async()=>{
+  if(temporary||busy)throw Error('Return to an idle saved chat first.')
+  const name=scope.value,selected=chats.filter(c=>!name||meta(c).project===name)
+  if(!selected.length)throw Error('No saved chats in this selection.')
+  if(!confirm('Download '+selected.length+' unencrypted chat(s), including their attached and generated images? This readable archive is separate from JSON restore.'))return
+  const files=[['chats.json',JSON.stringify(selected,null,2)]],ids=new Set(),map={}
+  selected.forEach((c,i)=>{
+   files.push(['chat-'+(i+1)+'.md',c.map(m=>'## '+m.role+'\n\n'+m.content).join('\n\n')])
+   for(const m of c)for(const id of [...(m.imageRefs||[]),...(m.imageIds||[]),m.imageId])if(typeof id==='string'&&id)ids.add(id)
+  })
+  let missing=0
+  for(const id of ids){
+   const blob=await imageGet32(id)
+   if(!blob){missing++;continue}
+   const ext=({'image/jpeg':'jpg','image/png':'png','image/gif':'gif','image/webp':'webp'})[blob.type]||'bin'
+   const path='images/'+files.length+'.'+ext
+   files.push([path,blob]);map[id]=path
+  }
+  files.push(['images.json',JSON.stringify(map,null,2)])
+  if(missing&&!confirm(missing+' missing images. Continue with a partial archive?'))return
+  save40('Nox-chats.zip',await archive40(files),'application/zip')
+ })
+ button($('transfer'),'Export chats with images',()=>{$('transfer').close();$('organize').showModal();refresh();exportButton.focus()})
+ button($('pad'),'Save as named revision',()=>{
+  if(temporary)throw Error('Named files need a saved chat.')
+  const content=$('editor').value
+  $('pad').close()
+  const launcher=[...$('options').querySelectorAll('button')].find(b=>b.textContent.trim()==='Canvas files & revisions')
+  launcher.click();$('cfNew').click();$('cfText').value=content;$('cfName').focus()
+ })
+ button($('pad'),'Run isolated HTML',()=>previewCode33($('editor').value,'html'))
+ button($('v18Builder'),'Download website ZIP',async()=>{
+  const s=NoxV18.site($('wbJson').value),title=s.title.replaceAll('&','&amp;').replaceAll('<','&lt;')
+  const html='<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+'</title><link rel="stylesheet" href="styles.css">'+s.html+'<script src="app.js"><'+'/script>'
+  save40('Nox-site.zip',await archive40([['index.html',html],['styles.css',s.css],['app.js',s.js]]),'application/zip')
+ })
+ const dash=add('div','',$('dataDesk')),filter=add('input','',dash)
+ filter.placeholder='Filter rows by text';filter.setAttribute('aria-label',filter.placeholder)
+ const metrics=add('div','',dash);metrics.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:8px;margin:10px 0'
+ function filtered(){
+  const t=dataReport.table,q=filter.value.trim().toLowerCase()
+  return {headers:t.headers,rows:t.rows.filter(row=>!q||row.some(v=>v.toLowerCase().includes(q)))}
+ }
+ function draw(){
+  if(!dataReport)return
+  const t=filtered()
+  metrics.replaceChildren()
+  add('strong',t.rows.length+' matching rows',metrics)
+  for(const m of NoxData.summarize(t).filter(m=>m.numeric)){
+   const card=add('div','',metrics);card.style.cssText='border:1px solid #8885;border-radius:12px;padding:12px;overflow-wrap:anywhere'
+   add('strong',m.name,card);add('div','Total '+m.sum.toLocaleString(),card);add('small','Average '+m.mean.toLocaleString()+' · '+m.missing+' blank',card)
+  }
+ }
+ filter.oninput=draw
+ $('dataDesk').addEventListener('toggle',()=>{if($('dataDesk').open){filter.value='';draw()}})
+ button(dash,'Download matching rows',()=>{const t=filtered();save40('Nox-filtered.csv',NoxData.csv([t.headers,...t.rows]),'text/csv')})
+ const panel=$('connectedApps'),output=add('div','',panel)
+ button(panel,'Read README and recent commits',async()=>{
+  const repo=$('ghRepo').value.trim()
+  if(!/^[\w-]+\/[\w.-]+$/.test(repo)||/\/\.{1,2}$/.test(repo))throw Error('Enter owner/repository.')
+  if(!confirm('Request public README and recent commits from GitHub for '+repo+'?'))return
+  output.textContent='Loading…'
+  const get=async path=>{
+   const r=await fetch('https://api.github.com/repos/'+repo+'/'+path,{credentials:'omit',signal:AbortSignal.timeout(15000)})
+   if(!r.ok)throw Error('GitHub HTTP '+r.status)
+   return r.json()
+  }
+  const [read,history]=await Promise.allSettled([get('readme'),get('commits?per_page=5')])
+  output.replaceChildren()
+  if(history.status==='fulfilled')for(const c of history.value){
+   const a=add('a',c.sha.slice(0,7)+' · '+c.commit.message.split('\n')[0],output)
+   a.style.display='block';a.href='https://github.com/'+repo+'/commit/'+c.sha;a.target='_blank';a.rel='noopener noreferrer'
+  }else add('p',history.reason.message,output)
+  if(read.status==='fulfilled'&&read.value.content){
+   const str=new TextDecoder().decode(Uint8Array.from(atob(read.value.content),c=>c.charCodeAt(0)))
+   add('pre',str.slice(0,12000),output).style.whiteSpace='pre-wrap'
+  }else add('p','README unavailable',output)
+ })
+ const help=add('small','Commands · /research · /github · /canvas · /python · /site · /memory · /csv',$('options'))
+ help.style.display='block'
+})()
+
+</script>
