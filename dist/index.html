@@ -17,6 +17,14 @@ dialog{width:min(440px,94vw);border:1px solid var(--line);background:var(--card)
 <main class=empty><header><button id=menu title="Open sidebar" data-i=panel></button><div id=dotHead25><button id=face25 title="Dot details"><img src="./thor.webp" alt="" width="47" height="47" draggable="false"><b>Dot ›</b></button><button id=dotMore25 aria-label="Dot options">•••</button><button id=phone25 aria-label="Voice chat with Dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round"><path d="M5 3h4l2 5-3 2q2 4 6 6l2-3 5 2v4q0 3-4 2Q6 18 3 7Q2 3 5 3Z"/></svg></button><button id=dotPrefs25 data-i=sliders20 title="Dot preferences"></button></div>
 <button id=chatTitle>New chat</button><span id=mode></span><button id=temp title="Temporary chat" data-i=temp><span>Temporary chat</span></button><button id=shareChat title="Share chat"></button><button id=more title="Chat options"></button></header>
 <div id=businessHome hidden><b>Nox Business · Free</b><p>Stored on this browser · Single user</p><button id=profileBtn>Company profile</button><button id=quoteBtn>Build a quote</button><button id=example>Run profit example</button></div><article><section id=thread></section></article>
+<div id="cloudSetup29" hidden role="region" aria-labelledby="cloudHeading29" style="width:min(674px,94%);margin:6px auto;padding:12px 15px;border:1px solid var(--line);border-radius:14px;background:var(--card);flex:none">
+<div style="font-weight:600;font-size:14px" id="cloudHeading29">Connect Cloud AI</div>
+<small id="cloudConsent29" style="display:block;line-height:1.5;margin:6px 0">Cloud AI sends your message and recent chat context to Groq, Gemini or OpenRouter. Free providers may retain or use prompts. Avoid sensitive information. By enabling Cloud AI you agree to this processing.</small>
+<label for="cloudCode29" style="padding:0;font-size:12px;margin:8px 0 4px">Private access code</label>
+<input id="cloudCode29" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="256" placeholder="Enter your Nox access code" style="width:100%;box-sizing:border-box;border:1px solid var(--line);padding:9px 10px">
+<small style="display:block;margin:5px 0">Your access code stays in this tab. Cloud consent is remembered on this device.</small>
+<small id="cloudError29" role="status" style="display:block;color:var(--muted);margin:4px 0"></small>
+<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button type="button" id="cloudContinue29" class="primary">Enable Cloud AI</button><button type="button" id="cloudLocal29">Use local AI</button><button type="button" id="cloudDismiss29">Not now</button></div></div>
 <form><div id=ragOptions hidden><label style="font-size:13px;width:fit-content"><input type=checkbox id=semantic>Meaning search · extra model download</label></div><small id=label></small><button type=button hidden id=remove>×</button><textarea id=q rows=1 placeholder="Work with Nox" maxlength=6000 required></textarea><footer>
 <button type=button id=plus title="Add files and more" data-i=plus></button><input id=file multiple type=file hidden accept=".md,.txt,.csv,.pdf,.json,.py,.js,.html,.png,.jpg,.jpeg,.docx,.xlsx">
 <button type=button id=tools data-i=tools>Tools</button><button type=button id=wiki data-i=globe title="Search Wikipedia">Search<span class=wide>Wikipedia</span></button>
@@ -454,10 +462,39 @@ function infer(messages,selected,out){
 }
 let cloudAccess='',cloudConsent=false,generatedSource='';
 const cloudHost=location.protocol==='https:'&&location.hostname==='nox.devs.surf';
+const cloudConsentKey='nox.cloud.consent.v29',cloudModeKey='nox.cloud.mode.v29';
 let cloudMode=cloudHost;
+try{cloudConsent=localStorage.getItem(cloudConsentKey)==='accepted';cloudMode=cloudHost&&localStorage.getItem(cloudModeKey)!=='local'}catch{}
 function cloudEligible(){return cloudMode&&cloudHost&&!temporary&&!doc&&!business}
 function updateCloudMode(){const b=$('cloudMode28');b.hidden=!cloudHost;b.textContent=cloudMode?'Cloud AI · ON':'Local AI · ON';b.title='Switch cloud/local processing';}
-$('cloudMode28').onclick=()=>{if(busy||reading)return;cloudMode=!cloudMode;if(!cloudMode){cloudAccess='';cloudConsent=false}updateCloudMode()};
+function hideCloudSetup(){ $('cloudSetup29').hidden=true;$('cloudCode29').value='';$('cloudError29').textContent='' }
+function showCloudSetup(error=''){
+ if(!cloudHost)return;
+ const pop=$('speed24');if(pop?.matches(':popover-open'))pop.hidePopover();
+ $('cloudConsent29').hidden=cloudConsent;
+ $('cloudContinue29').textContent=cloudConsent?'Unlock Cloud AI':'Enable Cloud AI';
+ $('cloudError29').textContent=error;
+ $('cloudSetup29').hidden=false;$('cloudCode29').focus();
+}
+function switchLocal29(){
+ cloudMode=false;cloudAccess='';cloudConsent=false;
+ try{localStorage.removeItem(cloudConsentKey);localStorage.setItem(cloudModeKey,'local')}catch{}
+ hideCloudSetup();updateCloudMode();notice('Local AI selected. Your draft is unchanged.');
+}
+$('cloudMode28').onclick=()=>{if(busy||reading)return;if(cloudMode){switchLocal29();return}cloudMode=cloudHost;try{localStorage.setItem(cloudModeKey,'cloud')}catch{}updateCloudMode();if(!cloudConsent||!cloudAccess)showCloudSetup()};
+$('cloudLocal29').onclick=()=>{if(!busy) switchLocal29()};
+$('cloudDismiss29').onclick=()=>hideCloudSetup();
+$('cloudContinue29').onclick=()=>{
+ if(busy||reading)return;
+ if(!cloudEligible()){hideCloudSetup();notice('Cloud AI is unavailable for private, attached-file or temporary chats.');return}
+ const code=$('cloudCode29').value;
+ if(code.length<16){$('cloudError29').textContent='Enter your private access code (at least 16 characters).';return}
+ cloudAccess=code;cloudConsent=true;cloudMode=true;
+ try{localStorage.setItem(cloudConsentKey,'accepted');localStorage.setItem(cloudModeKey,'cloud')}catch{}
+ hideCloudSetup();updateCloudMode();
+ if($('q').value.trim())document.querySelector('form').requestSubmit();else $('q').focus();
+};
+$('cloudCode29').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('cloudContinue29').click()}});
 updateCloudMode();
 async function cloudGenerate(messages,out){
  if(!cloudEligible())return null;
@@ -467,11 +504,7 @@ async function cloudGenerate(messages,out){
  try{
   const status=await fetch('/api/chat',{cache:'no-store',signal:ctrl.signal});
   if(!status.ok||!(await status.json()).cloud)throw Error('Cloud access not configured. Use local mode or configure NOX_ACCESS_CODE.');
-  if(!cloudConsent){
-   if(!confirm('Cloud AI sends your message and recent chat context to Groq, Gemini or OpenRouter. Free providers may retain or use prompts. Do not send sensitive information. Continue?')){cloudMode=false;updateCloudMode();return null}
-   cloudConsent=true;
-  }
-  if(!cloudAccess){cloudAccess=prompt('Enter your private Nox cloud access code. It stays in this tab.')||'';if(!cloudAccess){cloudMode=false;updateCloudMode();return null}}
+  if(!cloudConsent||!cloudAccess)throw Error('Unlock Cloud AI before sending your message.');
   const base=[{role:'system',content:(dot25?'You are Dot, the user’s personal assistant. ':'You are Nox, a helpful assistant. ')+'Answer in the user’s language, be accurate, never claim external actions you did not take. '+mode24[4]+(bot?.rules?' '+bot.rules.slice(0,1000):'')},...messages.slice(1,-1).filter(m=>typeof m.content==='string').slice(-8),messages.at(-1)];
   const context=[base[0],base.at(-1)];let used=context.reduce((n,m)=>n+m.content.length,0);
   if(used>16000)throw Error('Cloud message too long. Shorten the prompt.');
@@ -481,7 +514,7 @@ async function cloudGenerate(messages,out){
    context.splice(1,0,...pair);used+=n;
   }
   const resp=await fetch('/api/chat',{method:'POST',headers:{'content-type':'application/json','x-nox-access':cloudAccess},body:JSON.stringify({messages:context,deep:['strange','iron','storm'].includes(mode24[0])||NoxV18.route(messages.at(-1).content,'auto')==='deep',maxTokens:[256,1024,1536,2048,3000][Number(range24.value)]||1024}),signal:ctrl.signal});
-  if(resp.status===401){cloudAccess='';throw Error('Incorrect cloud access code. Retry to enter it again.')}
+  if(resp.status===401){cloudAccess='';showCloudSetup('Incorrect access code. Try again.');throw Error('Incorrect cloud access code. Your draft is retained.');}
   if(!resp.ok||!resp.body)throw Error('Cloud AI unavailable ('+resp.status+').');
   const reader=resp.body.getReader(),decoder=new TextDecoder();let buffer='';
   function handle(line){if(!line.trim())return;const event=JSON.parse(line);
@@ -502,8 +535,7 @@ async function generate(messages){
  waitLine=add('small','Thinking…')
  let out=add('p',''),a=document.querySelector('article');a.scrollTop=a.scrollHeight
  generatedSource='';const cloudWasEligible=cloudEligible();
- if(cloudWasEligible){try{const answer=await cloudGenerate(messages,out);if(answer)return answer}catch(e){if(cancelled||partial.trim())throw e;if(!confirm(e.message+' Use slower local AI instead?'))throw e}
- if(cancelled)throw Error('Stopped');generatedSource='';if((loadedModel!==selected||!ready)&&!confirm('Local fallback may download '+(selected==='qwen'?'512':'388')+' MB. Continue?'))throw Error('Local download declined');waitLine.textContent='Thinking…';}
+ if(cloudWasEligible){try{const answer=await cloudGenerate(messages,out);if(answer)return answer;throw Error('Cloud AI unavailable.')}catch(e){if(cancelled||partial.trim()||!cloudAccess)throw e;throw Error(e.message+' Retry, or switch to Local AI in the model menu.')}}
  for(let attempt=0;attempt<2;attempt++){
  try{return await infer(messages,selected,out)}
  catch(e){
@@ -625,6 +657,8 @@ document.querySelector('form').onsubmit=async e=>{
  let arithmetic=!doc?NoxMath.calculate(query,active.at(-1)):null
  let calculation=!doc?(arithmetic?(arithmetic.error?'Calculator: '+arithmetic.error:arithmetic.expression+' = '+arithmetic.value):optimize(query)):null
  if(!model&&!doc&&!calculation)return notice('Attach a file, enter an arithmetic expression, or select a chat model.')
+ if(!calculation&&model&&cloudEligible()&&(!cloudConsent||!cloudAccess)){showCloudSetup();return}
+ hideCloudSetup();
  if(!calculation&&model&&loadedModel!==model&&!doc&&!cloudEligible()&&!confirm('Load '+source24()+' ('+(model==='qwen'?'Qwen 2.5':'SmolLM2 360M')+')'+' locally? First use may download '+(model==='qwen'?'512':'388')+' MB. Cancel to keep your draft.'))return
 
  remember();partial='';generatedSource='';let refs=null;main.classList.remove('empty');cancelled=false;busy=true;$('stop').hidden=false;$('send').hidden=true
