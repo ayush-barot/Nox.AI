@@ -708,7 +708,7 @@ async function cloudGenerate(messages,out){
    if(pair[0].role!=='user'||pair[1].role!=='assistant'||used+n>24000||pair.some(m=>m.content.length>16000))continue;
    context.splice(1,0,...pair);used+=n;
   }
-  const resp=await fetch('/api/chat',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({messages:context,deep:['strange','iron','storm'].includes(mode24[0])||deep40(messages.at(-1).content),maxTokens:[256,1024,1536,2048,3000][Number(range24.value)]||1024}),signal:ctrl.signal});
+  const resp=await fetch('/api/chat',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({messages:context,deep:['strange','iron','storm'].includes(mode24[0])||deep40(messages.at(-1).content),maxTokens:messages.at(-1).content.startsWith('Write a concise research brief about ')?3000:[256,1024,1536,2048,3000][Number(range24.value)]||1024}),signal:ctrl.signal});
   if(resp.status===401){cloudAccess=false;cloudConsent=false;updateCloudMode();showCloudSetup('Session expired. Sign in again.');throw Error('Session expired. Your draft is retained.');}
   if(!resp.ok||!resp.body)throw Error('Cloud AI unavailable ('+resp.status+').');
   const reader=resp.body.getReader(),decoder=new TextDecoder();let buffer='';
@@ -886,8 +886,13 @@ document.querySelector('form').onsubmit=async e=>{
  let unsupported=nums(answer.replace(/\[\d+\]/g,'')).filter(n=>!known.has(n))
  if(unsupported.length)answer+='\n\nCheck the figures: some numbers do not appear in the selected excerpts.'
  }
+ const links40=!doc&&query.startsWith('Write a concise research brief about ')?[...query.matchAll(/^\[(\d+)\] (https:\/\/(?:en\.wikipedia\.org|doi\.org)\/\S+) (Wikipedia|OpenAlex|Crossref) ([^\n]*)/gm)].map(([,id,url,provider,title])=>({url,name:'['+id+'] '+provider+' · '+title.trim().slice(0,120)})):[]
+ if(links40.length){
+  if([...answer.matchAll(/\[(\d+)\]/g)].some(m=>!links40.some(l=>l.name.startsWith(m[0]))))answer+='\n\nCheck citations: an index is outside the supplied sources.'
+  answer+='\n\nSources supplied for this brief\n'+links40.map(l=>l.name+' '+l.url).join('\n')
+ }
  if(refs)delete refs.text
- active.push({role:'user',content:query},{role:'assistant',content:answer,sources:citations.filter(v=>!refs||refs.rows.some(r=>r.name===v.name||r.text.includes(v.url))).map(({name,url})=>({name,url})),source:calculation?(arithmetic?'Arithmetic calculator':'Project calculator'):greeting?'Nox · Quick greeting':!model||doc&&!text?'File search':generatedSource||source24(),refs})
+ active.push({role:'user',content:query},{role:'assistant',content:answer,sources:links40.length?links40:citations.filter(v=>!refs||refs.rows.some(r=>r.name===v.name||r.text.includes(v.url))).map(({name,url})=>({name,url})),source:calculation?(arithmetic?'Arithmetic calculator':'Project calculator'):greeting?'Nox · Quick greeting':!model||doc&&!text?'File search':generatedSource||source24(),refs})
  if(dot25)meta(active).dot25=true;if(bot)active[0].bot=bot;if(!temporary){if(!meta(active).project&&active.length===2)meta(active).project=dot25?'':group;chats=[active,...chats.filter(c=>c!==active)];notice(dot25?'':'Nox can make mistakes. Check important info.');persist()}else notice('Temporary chat · Not saved')
  $('q').value='';render()
  speakTurn(answer)
