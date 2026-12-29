@@ -112,11 +112,38 @@ async function renderAttached35(row,ids){const box=add('div','',row);box.classNa
 async function renderImage35(row,m){
  const ids=m.imageIds||[m.imageId],box=add('div','',row);box.className='img32 img35-batch';
  for(const id of ids){let blob;try{blob=await imageGet32(id)}catch{}if(!row.isConnected)return;if(!(blob instanceof Blob)){add('p','Image unavailable in this browser.',box);continue}
-  const img=add('img','',box);img.className='img32-result';img.alt='Image result';const url=URL.createObjectURL(blob);img.onload=img.onerror=()=>URL.revokeObjectURL(url);img.src=url;
-  const controls=add('div','',box);controls.className='img32-actions';
-  action(controls,'Download',()=>downloadImage35(blob,id));action(controls,'Adjust',()=>edit36(blob));action(controls,'Edit',()=>useImage35([id],'edit'));action(controls,'Variations',()=>useImage35([id],'variations','Create 2 variations'));action(controls,'Remove background',()=>useImage35([id],'remove-background','Remove background'));action(controls,'Expand',()=>useImage35([id],'expand','Extend the image'));action(controls,'Upscale',()=>useImage35([id],'upscale','Upscale 2x'));action(controls,'Animate',()=>useImage35([id],'animate','Animate as GIF'));action(controls,'Use as reference',()=>useImage35([id],''));
+  const card=add('div','',box);card.className='imageCard37';
+  const img=add('img','',card);img.className='img32-result';img.alt='Image result';const url=URL.createObjectURL(blob);img.onload=img.onerror=()=>URL.revokeObjectURL(url);img.src=url;
+  const bar=add('div','',card);bar.className='imageBar37';
+  function icon(label,path,fn){
+   const button=action(bar,'',fn);
+   button.type='button';button.title=label;button.setAttribute('aria-label',label);
+   button.innerHTML='<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>';
+   return button
+  }
+  icon('Edit','M4 16 16 4a2.83 2.83 0 0 1 4 4L8 20l-5 1zM14 6l4 4',()=>useImage35([id],'edit'));
+  icon('Download','M12 3v12m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4',()=>downloadImage35(blob,id));
+  const menu=add('div','',card);menu.className='imageMenu37';menu.popover='auto';
+  const more=icon('More image options','M5 12h.1M12 12h.1M19 12h.1',()=>{
+   if(menu.matches(':popover-open'))return menu.hidePopover();
+   menu.showPopover({source:more});
+   const r=more.getBoundingClientRect();
+   menu.style.left=Math.max(8,Math.min(innerWidth-8,r.right)-menu.offsetWidth)+'px';
+   menu.style.top=Math.max(8,Math.min(innerHeight-8-menu.offsetHeight,r.bottom-menu.offsetHeight))+'px';
+   menu.querySelector('button').focus()
+  });
+  more.setAttribute('aria-expanded','false');
+  menu.ontoggle=()=>more.setAttribute('aria-expanded',String(menu.matches(':popover-open')));
+  function item(label,fn){action(menu,label,()=>{menu.hidePopover();fn()}).type='button'}
+  item('Adjust',()=>edit36(blob));
+  item('Variations',()=>useImage35([id],'variations','Create 2 variations'));
+  item('Remove background',()=>useImage35([id],'remove-background','Remove background'));
+  item('Expand',()=>useImage35([id],'expand','Extend the image'));
+  item('Upscale',()=>useImage35([id],'upscale','Upscale 2x'));
+  item('Animate',()=>useImage35([id],'animate','Animate as GIF'));
+  item('Use as reference',()=>useImage35([id],''));
+  if(m.imagePrompt)item('Reuse prompt',()=>draft(m.imagePrompt))
  }
- if(m.imageLabel)add('small',m.imageLabel,box).className='img35-label';if(m.imagePrompt)action(box,'Reuse prompt',()=>draft(m.imagePrompt))
 }
 async function runImage35(query,request){
  if(request.op==='unsupported-analysis'){imageNoticeText35('Image editing is available here. Image description/OCR is not implemented in this workflow.');return}
@@ -168,6 +195,19 @@ async function runImage35(query,request){
 function setupOutput36(){
  const bar=$('imageMode35');
  add('style',`
+ .imageCard37{position:relative;min-width:0}
+ .imageCard37 .img32-result{margin:0}
+ .imageBar37{position:absolute;bottom:10px;right:10px;display:flex;gap:6px}
+ .imageBar37 button{display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:#1119;color:white;backdrop-filter:blur(12px)}
+ .imageBar37 button:last-child path{stroke-width:3.6}
+ .imageBar37 button:hover,.imageBar37 button:focus-visible{background:#111d;color:white}
+ @media(hover:hover) and (pointer:fine){
+  .imageBar37{opacity:0;pointer-events:none;transition:opacity .15s}
+  .imageCard37:hover .imageBar37,.imageCard37:focus-within .imageBar37{opacity:1;pointer-events:auto}
+ }
+ .imageMenu37{position:fixed;inset:auto;margin:0;padding:6px;border:1px solid var(--line);border-radius:16px;background:var(--card);color:inherit;box-shadow:0 6px 30px #0004;width:min(196px,90vw);max-height:75dvh;overflow:auto}
+ .imageMenu37 button{display:block;text-align:left;width:100%;color:inherit;background:transparent;border:0;border-radius:10px;padding:10px 12px;font-size:14px}
+ .imageMenu37 button:hover,.imageMenu37 button:focus-visible{background:#8883}
  #imageMode35{flex-wrap:wrap;max-width:100%;border-radius:14px;padding:5px 7px;margin:3px 0;gap:6px}
  #imageMode35 select,#imageMode35 .adjust36,#editor36 select,#editor36 button{font:inherit;color:inherit;background:#ffffff10;border:1px solid #ffffff25;padding:6px 8px;border-radius:9px;width:auto;cursor:pointer}
  #imageMode35 option,#editor36 option{color:white;background:#20242b}
