@@ -1,5 +1,5 @@
 /* In-chat image pipeline. No separate generator screen. */
-let imageRefs35=[],imageMode35=false,imageExplicit35='',imageReady35=null,refUrls35=[],imageConsent35=false;
+let imageRefs35=[],refUrls35=[],imageConsent35=false;
 try{imageConsent35=localStorage.getItem('nox.image.consent35')==='yes'}catch{}
 function imageDb32(){return new Promise((resolve,reject)=>{const r=indexedDB.open('nox-generated-images-v32',1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('images'))r.result.createObjectStore('images')};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
 async function imagePut32(id,blob){const db=await imageDb32();try{await new Promise((resolve,reject)=>{const tx=db.transaction('images','readwrite');tx.objectStore('images').put(blob,id);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error)})}finally{db.close()}}
@@ -10,57 +10,49 @@ function imageNoticeText35(text,allow=false){
 }
 function updateRefs35(){
  const box=$('imageRefs35');if(!box)return;for(const u of refUrls35)URL.revokeObjectURL(u);refUrls35=[];box.replaceChildren();box.hidden=!imageRefs35.length;
- imageRefs35.forEach((r,i)=>{const item=add('div','',box);item.className='ref35';const pic=add('img','',item);pic.alt=r.name||'Reference photo';const u=URL.createObjectURL(r.blob);refUrls35.push(u);pic.src=u;const x=add('button','×',item);x.type='button';x.setAttribute('aria-label','Remove image '+(i+1));x.onclick=()=>{if(!busy&&!reading){imageRefs35.splice(i,1);if(imageRefs35.length)updateRefs35();else $('imageModeClear35').click()}}});
- if($('adjust36'))$('adjust36').hidden=imageRefs35.length!==1;
- const icon=$('img32Button');
- icon.setAttribute('aria-pressed',String(imageMode35));
- icon.title=imageMode35?'Image settings':'Create an image';
- icon.setAttribute('aria-label',icon.title);
- if(!imageMode35&&$('imageMode35').matches(':popover-open'))$('imageMode35').hidePopover();
- $('imageModeLabel35').textContent=imageExplicit35?imageExplicit35.replace(/-/g,' '):'Image settings';
+ imageRefs35.forEach((r,i)=>{const item=add('div','',box);item.className='ref35';const pic=add('img','',item);pic.alt=r.name||'Reference photo';const u=URL.createObjectURL(r.blob);refUrls35.push(u);pic.src=u;pic.title='Adjust photo';pic.tabIndex=0;pic.setAttribute('role','button');pic.onclick=()=>edit36(r.blob);pic.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pic.click()}};const x=add('button','×',item);x.type='button';x.setAttribute('aria-label','Remove image '+(i+1));x.onclick=()=>{if(!busy&&!reading){imageRefs35.splice(i,1);if(imageRefs35.length)updateRefs35();else resetImageRefs35()}}});
 }
-function resetImageRefs35(){if($('aspect36'))$('aspect36').value=$('count36').value='';imageRefs35=[];imageMode35=false;imageExplicit35='';if($('imageRefs35')){updateRefs35();imageNoticeText35('')}}
-function openImage34(){if(busy||reading)return;imageMode35=true;imageExplicit35='';updateRefs35();$('q').focus()}
-function initImages35(){
- setupOutput36();
- $('images34').onclick=openImage34;$('img32Button').hidden=false;$('img32Button').innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 3h18v18H3zM3 17l5-5 4 4 4-6 5 7M9 7h.01"/></svg>';$('img32Button').onclick=()=>{
-  if(busy||reading)return;
-  if(!imageMode35)return openImage34();
-  const panel=$('imageMode35'),icon=$('img32Button'),r=icon.getBoundingClientRect();
-  panel.showPopover({source:icon});
-  panel.style.left=Math.max(8,Math.min(r.left,innerWidth-panel.offsetWidth-8))+'px';
-  panel.style.top=Math.max(8,r.top-panel.offsetHeight-8)+'px';
- };
- $('q').addEventListener('keydown',e=>{
-  if(e.key==='Escape'&&imageMode35&&!busy&&!reading&&!imageRefs35.length)$('imageModeClear35').click()
- });
- $('imageModeClear35').onclick=()=>{if(busy||reading)return;resetImageRefs35();syncHome34();$('q').focus()};
- if(new URLSearchParams(location.search).get('images')==='1')window.addEventListener('load',openImage34,{once:true});
+function resetImageRefs35(){
+ imageRefs35=[];
+ if($('imageRefs35')){updateRefs35();imageNoticeText35('')}
 }
 async function attachImages35(files){
  if(files.length>4||files.some(f=>f.size>10000000))return notice('Up to four images, 10 MB each.');
  clearFile();reading=true;
- try{for(const f of files){const bitmap=await createImageBitmap(f);if(bitmap.width*bitmap.height>40000000){bitmap.close();throw Error('Image exceeds 40 megapixels.')}bitmap.close();imageRefs35.push({blob:f,name:f.name})}imageMode35=true;updateRefs35();imageNoticeText35('Photos stay on this device unless you request a cloud AI edit.');$('q').focus()}catch(e){resetImageRefs35();notice(e.message||'Could not read image.')}finally{reading=false;$('file').value=''}
+ try{for(const f of files){const bitmap=await createImageBitmap(f);if(bitmap.width*bitmap.height>40000000){bitmap.close();throw Error('Image exceeds 40 megapixels.')}bitmap.close();imageRefs35.push({blob:f,name:f.name})}updateRefs35();imageNoticeText35('Photos stay on this device unless you request a cloud AI edit.');$('q').focus()}catch(e){resetImageRefs35();notice(e.message||'Could not read image.')}finally{reading=false;$('file').value=''}
 }
+// Route each message independently. History supplies a reference only for visual edits.
 function imageIntent35(query){
- const q=query.trim(),lower=q.toLowerCase(),has=!!imageRefs35.length||active.some(m=>m.imageId||m.imageIds?.length);
- if(/^(?:how (?:do|can|to)|explain|what is|write (?:code|a prompt|an article)|give me (?:code|a prompt))\b/i.test(q)&&!imageMode35&&!imageRefs35.length)return null;
- let op=imageExplicit35;
- if(!op){
-  if(/(?:remove|erase|delete|hata|hatado|nikaal)\s*(?:the\s*)?(?:background|bg)|background\s*(?:remove|hata|hatado|nikal)|transparent\s*(?:background|png)/i.test(q))op='remove-background';
-  else if(/\b(?:animate|gif|animation|animated)\b|hila[o]?|animation bana/i.test(q))op='animate';
+ const q=query.trim(),attached=imageRefs35.length>0;
+ const latest=active.slice().reverse().find(m=>m.role==='assistant');
+ const recent=!!(latest?.imageId||latest?.imageIds?.length);
+ const has=attached||recent;
+ const visual=/\b(?:images?|photos?|pics?|pictures?|illustrations?|artwork|wallpapers?|posters?|logos?|thumbnails?|banners?|avatars?|portraits?|sketch|drawing|dp|tasveer|chitra)\b|तस्वीर|फोटो|इमेज/i.test(q);
+ const direct=/^\/image(?:\s|$)/i.test(q);
+ if(!direct&&!attached&&(/\b(?:prompt|tutorial|how to|kaise|kaisa|code|explain|website|component|css|javascript|python|lyrics|essay|article|email|poem)\b/i.test(q)||/^(?:how (?:can|do)|what is|why|write|describe|tell me about)\b/i.test(q)))return null;
+ if(attached&&/^(?:describe|analyze|analyse|what (?:is|are|do you see)|read|extract text|ocr)\b|(?:kya hai|ky hai|kya dikh)/i.test(q))return {op:'unsupported-analysis',prompt:q};
+ const create=direct||visual&&/\b(?:create|generate|draw|render|make|design|paint|bana(?:o|do|na|ke|de)?|bna(?:o|do|de)?|chahiye|chaiye)\b|बना/i.test(q)
+  ||/^(?:(?:please|can you|could you) )?(?:draw|paint|sketch|render)\s+(?!a?\s*(?:conclusion|comparison|attention|table|graph|chart|diagram)\b)/i.test(q)
+  ||/^(?:generate|create|make) (?:a |an )?(?:cat|dog|car|city|landscape|mountain|character|house|robot)\b/i.test(q);
+ const refers=/\b(?:this|it|same|previous|last|uska|iska|iski|isko|ise|isme|ismein|usme|yeh|background|colou?r|rang)\b/i.test(q);
+ const edit=/\b(?:edit|change|replace|recolou?r|restyle|remove|add|turn|make|kar\s*do|kr\s*do|karo|kro|badal|hata\w*|rakho|bana\s*do|banao)\b/i.test(q);
+ let op;
+ if(direct||(!attached&&create&&!(recent&&/\b(?:this|it|same|previous|last|uska|iska|iski|isko|ise|isme|ismein|usme|yeh)\b/i.test(q)&&edit&&!/\b(?:new|another|nayi|naya)\b/i.test(q))))op=attached?'edit':'create';
+ else if(has){
+  if(/(?:remove|erase|delete|hata|hatado|nikaal)\s*(?:the\s*)?(?:background|bg)|(?:background|bg)\s*(?:remove|hata|nikal)|transparent\s*(?:background|png)/i.test(q))op='remove-background';
+  else if(/\b(?:animate|gif|animation)\b/i.test(q))op='animate';
   else if(/\b(?:upscale|upscaling|increase resolution|enlarge|2x|4x)\b|resolution badha/i.test(q))op='upscale';
   else if(/\b(?:collage|side.by.side|contact sheet)\b/i.test(q))op='collage';
-  else if(/\b(?:extend|expand|outpaint|uncrop)\b|photo.{0,30}(?:extend|badha)/i.test(q)&&has)op=/\b(?:canvas|border|padding|plain|non.generative)\b/i.test(q)?'expand-canvas':'expand';
-  else if(/\b(?:variations?|variants?|versions?)\b|aur (?:version|variations|versions)|same image but/i.test(q)&&has)op='variations';
-  else if(/\b(?:merge|combine|blend)\b|photos?.{0,25}(?:merge|jod)/i.test(q)&&has)op='merge';
-  else if(imageRefs35.length||has&&/\b(?:edit|change|replace|recolor|restyle|remove|add|make it|make this|turn it|turn this)\b|(?:isme|iss? (?:photo|image)|isko|is photo|yeh photo|usme|background|colour|color).{0,100}(?:karo|krdo|kar do|bana|change|add|hata|rakho)/i.test(q))op='edit';
-  else if(imageMode35||/^\/image(?:\s|$)/i.test(q)||/^(?:(?:please|can you|could you)\s+)?(?:create|generate|draw|render|make|design)\s+(?:me\s+|for me\s+)?(?:a\s+|an\s+|the\s+)?(?:.{0,100}\b(?:image|picture|photo|illustration|artwork|wallpaper|poster|logo|thumbnail|banner|avatar|portrait)\b|(?:a |an )?(?:cat|dog|car|city|landscape|mountain|character|house|robot)\b)/i.test(q)||/\b(?:image|photo|picture|wallpaper|poster|logo|thumbnail|banner|avatar|dp)\b.{0,100}\b(?:banao|bana do|banado|bana|create|generate|banake)\b|\b(?:banao|bana do|banado|create|generate)\b.{0,100}\b(?:image|photo|picture|wallpaper|poster|logo|thumbnail|banner|avatar|dp)\b/i.test(q))op='create';
+  else if(/\b(?:extend|expand|outpaint|uncrop)\b/i.test(q)&&(attached||visual||refers||/canvas/i.test(q)))op=/\b(?:canvas|border|padding|plain|non.generative)\b/i.test(q)?'expand-canvas':'expand';
+  else if(/\b(?:variations?|variants?|versions?)\b/i.test(q))op='variations';
+  else if(attached&&/\b(?:merge|combine|blend|jod)\b/i.test(q))op='merge';
+  else if(attached||edit&&(visual||refers||/^(?:edit|recolor|restyle|replace|remove|add|change)\b/i.test(q)&&!/\b(?:numbers?|list|text file|account|password|settings|details|paragraph|project|task|reminder|two|plus|\d+)\b/i.test(q)))op='edit';
  }
  if(!op)return null;
- if(/^(?:describe|analyze|analyse|what (?:is|are|do you see)|read|extract text|ocr)\b|(?:kya hai|ky hai|kya dikh)/i.test(q)&&imageRefs35.length&&!imageExplicit35)return {op:'unsupported-analysis',prompt:q};
- const n=op==='variations'?Math.min(3,Math.max(1,Number(q.match(/\b([1-3])\s*(?:variations?|versions?|variants?)/i)?.[1]||2))):1;
- return {op,prompt:q.replace(/^\/image\s*/i,''),count:imageMode35&&['create','edit','variations','expand','merge'].includes(op)?Number($('count36').value)||n:n,aspect:(imageMode35&&$('aspect36').value)||(/\b(?:landscape|16:9|wide)\b/i.test(q)?'landscape':/\b(?:portrait|9:16|vertical|phone wallpaper)\b/i.test(q)?'portrait':'square')};
+ const n=q.match(/\b([1-3])\s*(?:(?:portrait|landscape|square|wide|vertical)\s+)?(?:images?|photos?|pictures?|variations?|versions?|variants?|wallpapers?|posters?|logos?)\b/i);
+ const count=['create','edit','variations','expand','merge'].includes(op)?Number(n?.[1]||(op==='variations'?2:1)):1;
+ const aspect=/\b(?:landscape|16:9|4:3|wide)\b/i.test(q)?'landscape':/\b(?:portrait|9:16|3:4|vertical|phone wallpaper)\b/i.test(q)?'portrait':'square';
+ return {op,prompt:q.replace(/^\/image\s*/i,''),count,aspect};
 }
 function canvas35(w,h){const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c}
 function blob35(c,type='image/png',quality=.9){return new Promise((resolve,reject)=>c.toBlob(b=>b?resolve(b):reject(Error('Image encoding failed.')),type,quality))}
@@ -119,9 +111,9 @@ function imageLoader35(label){
   document.querySelector('article').scrollTop=document.querySelector('article').scrollHeight;return {step(i,n){box.firstChild.textContent=label+' · '+i+' of '+n},stop(){clearInterval(timer);box.remove()}}
 }
 function downloadImage35(blob,id){const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download='nox-image-'+id+'.'+({ 'image/jpeg':'jpg','image/gif':'gif','image/webp':'webp','image/png':'png'}[blob.type]||'png');a.click();setTimeout(()=>URL.revokeObjectURL(url),1500)}
-async function useImage35(ids,op,prompt=''){
+async function useImage35(ids,prompt=''){
  if(busy||reading)return;clearFile();for(const id of ids.slice(0,4)){try{const blob=await imageGet32(id);if(blob instanceof Blob)imageRefs35.push({id,blob,name:'Previous image'})}catch{}}
- imageMode35=true;imageExplicit35=op;updateRefs35();draft(prompt);updateRefs35();$('q').focus()
+ draft(prompt);updateRefs35();$('q').focus()
 }
 async function renderAttached35(row,ids){const box=add('div','',row);box.className='ref35-history';for(const id of ids){try{const b=await imageGet32(id);if(!b||!box.isConnected)continue;const im=add('img','',box),u=URL.createObjectURL(b);im.alt='Attached reference image';im.onload=im.onerror=()=>URL.revokeObjectURL(u);im.src=u}catch{}}}
 async function renderImage35(row,m){
@@ -136,7 +128,7 @@ async function renderImage35(row,m){
    button.innerHTML='<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>';
    return button
   }
-  icon('Edit','M4 16 16 4a2.83 2.83 0 0 1 4 4L8 20l-5 1zM14 6l4 4',()=>useImage35([id],'edit'));
+  icon('Edit','M4 16 16 4a2.83 2.83 0 0 1 4 4L8 20l-5 1zM14 6l4 4',()=>useImage35([id]));
   icon('Download','M12 3v12m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4',()=>downloadImage35(blob,id));
   const menu=add('div','',card);menu.className='imageMenu37';menu.popover='auto';
   const more=icon('More image options','M5 12h.1M12 12h.1M19 12h.1',()=>{
@@ -151,12 +143,12 @@ async function renderImage35(row,m){
   menu.ontoggle=()=>more.setAttribute('aria-expanded',String(menu.matches(':popover-open')));
   function item(label,fn){action(menu,label,()=>{menu.hidePopover();fn()}).type='button'}
   item('Adjust',()=>edit36(blob));
-  item('Variations',()=>useImage35([id],'variations','Create 2 variations'));
-  item('Remove background',()=>useImage35([id],'remove-background','Remove background'));
-  item('Expand',()=>useImage35([id],'expand','Extend the image'));
-  item('Upscale',()=>useImage35([id],'upscale','Upscale 2x'));
-  item('Animate',()=>useImage35([id],'animate','Animate as GIF'));
-  item('Use as reference',()=>useImage35([id],''));
+  item('Variations',()=>useImage35([id],'Create 2 variations'));
+  item('Remove background',()=>useImage35([id],'Remove background'));
+  item('Expand',()=>useImage35([id],'Extend the image'));
+  item('Upscale',()=>useImage35([id],'Upscale 2x'));
+  item('Animate',()=>useImage35([id],'Animate as GIF'));
+  item('Use as reference',()=>useImage35([id]));
   if(m.imagePrompt)item('Reuse prompt',()=>draft(m.imagePrompt))
  }
 }
@@ -173,7 +165,7 @@ async function runImage35(query,request){
  if(!request.prompt||request.prompt.length>2048)return notice('Enter a description up to 2048 characters.');
  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),request.count>1?155000:55000),results=[],refIds=[];let loader;
  busy=true;cancelled=false;inflight=()=>ctrl.abort();$('stop').hidden=false;$('send').hidden=true;
- for(const id of ['q','attach','remove','model','tools','plus','learn','code','write','temp','img32Button'])$(id).disabled=true;
+ for(const id of ['q','attach','remove','model','tools','plus','learn','code','write','temp'])$(id).disabled=true;
  main.classList.remove('empty');$('thread').replaceChildren();for(const [i,m] of active.entries())message(m,i);add('p',query).className='user';
  loader=imageLoader35(local?'Processing image':request.op==='create'?'Creating image':'Editing image');notice('');
  try{
@@ -202,17 +194,11 @@ async function runImage35(query,request){
  finally{
   try{if(results.length&&!cancelled){const ids=[];for(const r of results){const id=crypto.randomUUID();await imagePut32(id,r.blob);ids.push(id)}active.push({role:'user',content:query,imageRefs:refIds},{role:'assistant',content:results.map(r=>r.label).join('; '),imageId:ids[0],imageIds:ids,imagePrompt:request.prompt,imageLabel:results[0].label});if(dot25)meta(active).dot25=true;if(bot)active[0].bot=bot;if(!meta(active).project&&active.length===2)meta(active).project=dot25?'':group;chats=[active,...chats.filter(c=>c!==active)];persist();resetImageRefs35();$('q').value='';render();if(results.length===request.count)notice('')}}
   catch(e){notice('Could not save the result locally. Your draft is retained.')}
-  finally{loader?.stop();clearTimeout(timer);busy=false;inflight=null;$('stop').hidden=true;$('send').hidden=false;for(const id of ['q','attach','remove','model','tools','plus','learn','code','write','temp','img32Button'])$(id).disabled=false;$('send').disabled=false}
+  finally{loader?.stop();clearTimeout(timer);busy=false;inflight=null;$('stop').hidden=true;$('send').hidden=false;for(const id of ['q','attach','remove','model','tools','plus','learn','code','write','temp'])$(id).disabled=false;$('send').disabled=false}
  }
 }
 
-// v36: keep output settings in the draft, never in global user preferences.
-function setupOutput36(){
- const bar=$('imageMode35');
- document.body.append(bar);
- bar.popover='auto';
- bar.hidden=false;
- $('imageModeClear35').textContent='Exit image mode';
+function initImages35(){
  add('style',`
  .imageCard37{position:relative;min-width:0}
  .imageCard37 .img32-result{margin:0}
@@ -227,12 +213,8 @@ function setupOutput36(){
  .imageMenu37{position:fixed;inset:auto;margin:0;padding:6px;border:1px solid var(--line);border-radius:16px;background:var(--card);color:inherit;box-shadow:0 6px 30px #0004;width:min(196px,90vw);max-height:75dvh;overflow:auto}
  .imageMenu37 button{display:block;text-align:left;width:100%;color:inherit;background:transparent;border:0;border-radius:10px;padding:10px 12px;font-size:14px}
  .imageMenu37 button:hover,.imageMenu37 button:focus-visible{background:#8883}
- body > #imageMode35{display:none!important;position:fixed;inset:auto;margin:0;width:min(210px,90vw);max-height:70dvh;overflow:auto;box-sizing:border-box;border-radius:16px;background:#222;color:#fafafa;padding:12px;gap:8px;border:1px solid #ffffff20;box-shadow:0 8px 30px #0003;font-size:14px}
- body > #imageMode35:popover-open{display:grid!important}
- #imageMode35 #imageModeClear35{color:inherit;padding:8px;background:#ffffff0d;border-radius:9px}
- #img32Button[aria-pressed=true]{color:#539cf8}
- #imageMode35 select,#imageMode35 .adjust36,#editor36 select,#editor36 button{font:inherit;color:inherit;background:#ffffff10;border:1px solid #ffffff25;padding:6px 8px;border-radius:9px;width:auto;cursor:pointer}
- #imageMode35 option,#editor36 option{color:white;background:#20242b}
+ #editor36 select,#editor36 button{font:inherit;color:inherit;background:#ffffff10;border:1px solid #ffffff25;padding:6px 8px;border-radius:9px;width:auto;cursor:pointer}
+ #editor36 option{color:white;background:#20242b}
  #editor36{width:min(510px,94vw);box-sizing:border-box;background:#191b20;color:#f2f4fa;border:1px solid #ffffff25;border-radius:22px;padding:20px;font:14px system-ui}
  #editor36::backdrop{background:#000a}
  #editor36 header,#editor36 section,#editor36 label{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:12px 0;position:static;width:auto;height:auto;background:none;padding:0}
@@ -240,14 +222,6 @@ function setupOutput36(){
  #editor36 input{width:55%;accent-color:#93bfff}
  #editor36 button.primary36{background:#c3dcff;color:#102849;font-weight:600}
  `,document.head);
- function select(id,title,options){
-  const el=add('select','',bar);el.id=id;el.setAttribute('aria-label',title);
-  for(const [v,t] of options)el.add(new Option(t,v));
- }
- select('aspect36','Output shape',[['','Auto'],['square','1:1'],['portrait','3:4'],['landscape','4:3']]);
- select('count36','AI image count',[['','Auto count'],['1','1 image'],['2','2 images'],['3','3 images']]);
- const btn=action(bar,'Adjust',()=>{bar.hidePopover();edit36(imageRefs35[0].blob)});btn.type='button';btn.id='adjust36';btn.className='adjust36';btn.hidden=true;
- bar.append($('imageModeClear35'));
 }
 
 function paint36(source,state){
@@ -309,7 +283,7 @@ async function edit36(blob){
    try{
     const output=await blob35(paint36(original,state));
     if(!dialog.open)return;
-    clearFile();imageRefs35=[{blob:output,name:'Adjusted photo'}];imageMode35=true;updateRefs35();dialog.close();$('q').focus()
+    clearFile();imageRefs35=[{blob:output,name:'Adjusted photo'}];updateRefs35();dialog.close();$('q').focus()
    }catch{notice('Could not prepare the edited photo.')}
   }).className='primary36';
   update()
