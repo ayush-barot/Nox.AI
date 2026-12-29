@@ -36,8 +36,11 @@ function imageIntent35(query){
   ||/^(?:generate|create|make) (?:a |an )?(?:cat|dog|car|city|landscape|mountain|character|house|robot)\b/i.test(q);
  const refers=/\b(?:this|it|same|previous|last|uska|iska|iski|isko|ise|isme|ismein|usme|yeh|background|colou?r|rang)\b/i.test(q);
  const edit=/\b(?:edit|change|replace|recolou?r|restyle|remove|add|turn|make|kar\s*do|kr\s*do|karo|kro|badal|hata\w*|rakho|bana\s*do|banao)\b/i.test(q);
+ const command=q.replace(/^\/image\s*/i,'');
+ const transform=transformIntent39(command);
+ if(has&&transform)return {op:'transform',prompt:command,count:1};
  let op;
- if(direct||(!attached&&create&&!(recent&&/\b(?:this|it|same|previous|last|uska|iska|iski|isko|ise|isme|ismein|usme|yeh)\b/i.test(q)&&edit&&!/\b(?:new|another|nayi|naya)\b/i.test(q))))op=attached?'edit':'create';
+ if((direct&&!attached)||(!attached&&create&&!(recent&&/\b(?:this|it|same|previous|last|uska|iska|iski|isko|ise|isme|ismein|usme|yeh)\b/i.test(q)&&edit&&!/\b(?:new|another|nayi|naya)\b/i.test(q))))op=attached?'edit':'create';
  else if(has){
   if(/(?:remove|erase|delete|hata|hatado|nikaal)\s*(?:the\s*)?(?:background|bg)|(?:background|bg)\s*(?:remove|hata|nikal)|transparent\s*(?:background|png)/i.test(q))op='remove-background';
   else if(/\b(?:animate|gif|animation)\b/i.test(q))op='animate';
@@ -91,8 +94,46 @@ async function animate35(c,signal){
  for(let k=0;k<16;k++){if(signal.aborted)throw Error('Stopped');const z=1+.10*(1-Math.cos(2*Math.PI*k/16))/2;ctx.fillStyle='#111';ctx.fillRect(0,0,w,h);ctx.drawImage(c,(w-w*z)/2,(h-h*z)/2,w*z,h*z);const d=ctx.getImageData(0,0,w,h).data,p=new Uint8Array(w*h);for(let i=0;i<p.length;i++)p[i]=(d[4*i]&224)|((d[4*i+1]&224)>>3)|(d[4*i+2]>>6);frames.push(p);await new Promise(r=>setTimeout(r,0))}
  return new Blob([gifBytes35(frames,w,h,9)],{type:'image/gif'})
 }
+// Match simple commands only. Leave multi-step creative requests to the editor.
+function transformIntent39(text){
+ const cmd=text.toLowerCase().replace(/^\/image\s*/,'').replace(/[.!?]+$/,'')
+  .replace(/\b(?:please|the|this|photo|image|picture|it|isko|yeh|ko|kar\s*do|kr\s*do|karo|kro|mein|me|to|by|degrees?|se)\b|°/g,' ')
+  .replace(/\s+/g,' ').trim();
+ const crop=cmd.match(/^(?:center )?crop(?: (square|portrait|landscape|1:1|4:5|5:4|9:16|16:9|3:4|4:3))?$/);
+ if(crop){
+  const ratio=({portrait:'4:5',landscape:'16:9',square:'1:1'})[crop[1]]||crop[1]||'1:1';
+  const [w,h]=ratio.split(':').map(Number);
+  return {ratio:w/h,label:'Center crop '+ratio};
+ }
+ if(/^(flip|mirror)( horizontal(ly)?| vertical(ly)?)?$/.test(cmd))
+  return cmd.includes('vertical')?{y:-1,label:'Vertical flip'}:{x:-1,label:'Horizontal flip'};
+ const rotation=cmd.match(/^rotate(?: (90|180|270))?(?: (left|right|clockwise|counterclockwise|anticlockwise))?$/);
+ if(rotation){
+  const angle=Number(rotation[1]||90)*(/left|counter|anti/.test(cmd)?-1:1);
+  return {angle,label:'Rotated '+Math.abs(angle)+'° '+(angle<0?'left':'right')};
+ }
+}
+async function transform39(blob,q){
+ const t=transformIntent39(q);
+ if(!t)throw Error('Specify a crop ratio, rotation or flip direction.');
+ const src=await createImageBitmap(blob);
+ try{
+  let w=src.width,h=src.height;
+  if(t.ratio){w=Math.min(w,h*t.ratio);h=w/t.ratio}
+  const swap=t.angle%180!==0&&!!t.angle;
+  const scale=Math.min(1,4096/Math.max(w,h));
+  const out=canvas35((swap?h:w)*scale,(swap?w:h)*scale),ctx=out.getContext('2d');
+  ctx.translate(out.width/2,out.height/2);
+  ctx.rotate((t.angle||0)*Math.PI/180);
+  ctx.scale(t.x||1,t.y||1);
+  const dw=swap?out.height:out.width,dh=swap?out.width:out.height;
+  ctx.drawImage(src,(src.width-w)/2,(src.height-h)/2,w,h,-dw/2,-dh/2,dw,dh);
+  return {blob:await blob35(out),label:t.label+' · '+out.width+' × '+out.height};
+ }finally{src.close()}
+}
 async function localImage35(op,refs,q,signal){
  if(!refs.length)throw Error('Attach a photo or select a previous image first.');
+ if(op==='transform')return transform39(refs[0].blob,q);
  const c=await bitmap35(refs[0].blob,op==='remove-background'?1400:2048);
  if(op==='remove-background')return {blob:await blob35(removeBg35(c)),label:'Background removed (simple color-key; best on plain backgrounds)'};
  if(op==='upscale'){const factor=/\b4x\b/i.test(q)?4:2,s=Math.min(factor,4096/Math.max(c.width,c.height)),out=canvas35(c.width*s,c.height*s),ctx=out.getContext('2d');ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(c,0,0,out.width,out.height);return {blob:await blob35(out),label:'Resized '+out.width+' × '+out.height+' (interpolation, not AI detail recovery)'}}
@@ -354,7 +395,7 @@ async function renderImage35(row,m){
 }
 async function runImage35(query,request){
  if(request.op==='unsupported-analysis'){imageNoticeText35('Image editing is available here. Image description/OCR is not implemented in this workflow.');return}
- const local=['remove-background','upscale','expand-canvas','collage','animate'].includes(request.op);
+ const local=['transform','remove-background','upscale','expand-canvas','collage','animate'].includes(request.op);
  if(temporary){return notice('Leave temporary chat before using image tools; results are stored in this browser.')}
  if(!local){
   if(!cloudHost||business||doc)return notice('Use a regular hosted cloud chat for generative image tools.');
