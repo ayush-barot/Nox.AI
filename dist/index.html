@@ -821,13 +821,13 @@ function codeLanguage33(lang,code){
 function codeHighlight33(code,lang,target){
  if(code.length>80000){target.textContent=code;return}
  // Tokenize original text; never inject model HTML into the chat.
- const pattern=/<!--[\s\S]*?(?:-->|$)|\/\*[\s\S]*?(?:\*\/|$)|\/\/[^\n]*|(?:^|\n)[ \t]*#[^\n]*|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|`(?:\\[\s\S]|[^`\\])*`|<\/?[A-Za-z][\w:-]*|\b(?:0x[\da-fA-F]+|\d+(?:\.\d+)?)(?:%|px|rem|em|vh|vw)?\b|#[\da-fA-F]{3,8}\b|\b(?:const|let|var|function|return|if|else|for|while|class|new|import|export|from|async|await|try|catch|throw|true|false|null|undefined|def|print|elif|except|with|lambda|pass|in|not|and|or|SELECT|FROM|WHERE|INSERT|UPDATE|DELETE|CREATE|TABLE|public|private|static|void|int|string|bool|namespace|using)\b|[A-Za-z_$][\w$-]*(?=\s*:(?!:))|[A-Za-z_:][\w:.-]*(?=\s*=)|[{}()[\];<>/=:+*-]/gm;
+ const pattern=/\x3c!--[\s\S]*?(?:-->|$)|\/\*[\s\S]*?(?:\*\/|$)|\/\/[^\n]*|(?:^|\n)[ \t]*#[^\n]*|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|`(?:\\[\s\S]|[^`\\])*`|<\/?[A-Za-z][\w:-]*|\b(?:0x[\da-fA-F]+|\d+(?:\.\d+)?)(?:%|px|rem|em|vh|vw)?\b|#[\da-fA-F]{3,8}\b|\b(?:const|let|var|function|return|if|else|for|while|class|new|import|export|from|async|await|try|catch|throw|true|false|null|undefined|def|print|elif|except|with|lambda|pass|in|not|and|or|SELECT|FROM|WHERE|INSERT|UPDATE|DELETE|CREATE|TABLE|public|private|static|void|int|string|bool|namespace|using)\b|[A-Za-z_$][\w$-]*(?=\s*:(?!:))|[A-Za-z_:][\w:.-]*(?=\s*=)|[{}()[\];<>/=:+*-]/gm;
  let last=0,count=0;const frag=document.createDocumentFragment();
  for(const m of code.matchAll(pattern)){
   if(++count>8000){target.textContent=code;return}
   if(m.index>last)frag.append(document.createTextNode(code.slice(last,m.index)));
   const t=m[0],trim=t.trim();let kind='key';
-  if(trim.startsWith('<!--')||trim.startsWith('/*')||trim.startsWith('//')||(/^(python|bash|ruby|yaml)$/.test(lang)&&trim.startsWith('#')))kind='comment';
+  if(trim.startsWith('\x3c!--')||trim.startsWith('/*')||trim.startsWith('//')||(/^(python|bash|ruby|yaml)$/.test(lang)&&trim.startsWith('#')))kind='comment';
   else if(/^["'`]/.test(trim))kind='str';
   else if(/^<\/?[A-Za-z]/.test(trim))kind='tag';
   else if(/^(?:\d|#[\da-fA-F]{3,8}$)/.test(trim))kind='num';
@@ -843,7 +843,7 @@ function previewCode33(code,lang){
  const host=$('previewHost33');host.replaceChildren();
  const f=document.createElement('iframe');f.title='Isolated code preview';f.setAttribute('sandbox','allow-scripts');f.referrerPolicy='no-referrer';
  const csp='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; font-src data:; connect-src \'none\'; frame-src \'none\'; object-src \'none\'; base-uri \'none\'; form-action \'none\';">';
- let body=code;if(lang==='javascript')body='<script>'+code.replace(/<\/script/gi,'<\\/script')+'</scr'+'ipt>';if(lang==='css')body='<style>'+code.replace(/<\/style/gi,'<\\/style')+'</style><main><h1>CSS preview</h1><p>Example paragraph</p><button>Example button</button></main>';
+ let body=code;if(lang==='javascript')body='\x3cscript>'+code.replace(/<\/script/gi,'<\\/script')+'</scr'+'ipt>';if(lang==='css')body='<style>'+code.replace(/<\/style/gi,'<\\/style')+'</style><main><h1>CSS preview</h1><p>Example paragraph</p><button>Example button</button></main>';
  f.srcdoc=csp+body;host.append(f);$('codePreview33').showModal();
 }
 $('closePreview33').onclick=()=>$('codePreview33').close();

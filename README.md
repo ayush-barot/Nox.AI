@@ -57,6 +57,8 @@ Generate new images in regular cloud-enabled chats with `/image your description
 
 Blue user-message bubbles, language-labeled scrollable code cards, local syntax coloring, Copy and Edit controls, and on-demand isolated HTML/CSS/JavaScript preview or the existing Python runner. Model text is rendered through text nodes, not inserted as executable HTML; only the explicit preview action runs code in a sandboxed frame. External assets are restricted. Syntax coloring is heuristic. Browser interaction and mobile layout still require live testing.
 
+V33.1 fixes inline-script HTML tokenization that could prevent the composer and chat from initializing. Blue bubbles and code cards are retained.
+
 ## Roadmap
 
 - Real-device and model evaluation, mobile layout and accessibility.

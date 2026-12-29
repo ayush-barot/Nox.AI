@@ -1,5 +1,5 @@
 /* Cache only shipped public app assets. Never cache API requests, documents, or remote models. */
-const CACHE='nox-shell-v33-code-ui';
+const CACHE='nox-shell-v33.1-composer-fix';
 const SHELL=['index.html','signedout.html','thor.webp','advanced-ui.js','v14.js','v15-core.js','v15.js','v16-core.js','v16.js','v17-core.js','v17.js','v18-core.js','v18.js','advanced.js','backup.js','context.js','data.js','math.js','model.js','office.js','rag.js','session.js','transfer.js','vector.js','manifest.webmanifest','icon-192.png','icon-512.png'];
 const base=self.registration.scope;
 const urls=SHELL.map(x=>new URL(x,base).href);
