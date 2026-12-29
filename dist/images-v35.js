@@ -28,6 +28,8 @@ function imageIntent35(query){
  const recent=!!(latest?.imageId||latest?.imageIds?.length||latest?.source==='Cloud vision'&&active.at(-2)?.imageRefs?.length);
  const has=attached||recent;
  const visual=/\b(?:images?|photos?|pics?|pictures?|illustrations?|artwork|wallpapers?|posters?|logos?|thumbnails?|banners?|avatars?|portraits?|sketch|drawing|dp|tasveer|chitra)\b|तस्वीर|फोटो|इमेज/i.test(q);
+ if(/^\/cutout\b|(?:ai|neural|portrait) (?:background removal|remove background|cutout)|remove background (?:with )?ai/i.test(q))return {op:'matte',count:1,prompt:q}
+ if(/^\/superres\b|(?:ai upscale|neural upscale|super[- ]?resolution|upscale (?:with )?ai)/i.test(q))return {op:'superres',count:1,prompt:q}
  const direct=/^\/image(?:\s|$)/i.test(q);
  if(!direct&&!attached&&!/^\/(?:ocr|vision)\b/i.test(q)&&(/\b(?:prompt|tutorial|how to|kaise|kaisa|code|explain|website|component|css|javascript|python|lyrics|essay|article|email|poem)\b/i.test(q)||/^(?:how (?:can|do)|what is|why|write|describe|tell me about)\b/i.test(q)))return null;
  if(/^\/(?:vision|ocr)\b/i.test(q)||(has&&/^(?:describe (?:this|the) (?:image|photo|picture)|what (?:is|can you see) in (?:this|the) (?:image|photo)|read (?:the )?text|extract text|ocr\b)|^(?:is|iss|yeh) (?:photo|image).*(?:likha|dikh)/i.test(q)))return {op:'vision',count:1,prompt:q.replace(/^\/vision\s*/i,'').replace(/^\/ocr\b/i,'Transcribe all visible text exactly. ')||'Describe this image.'}
@@ -147,6 +149,7 @@ async function transform39(blob,q){
 }
 async function localImage35(op,refs,q,signal){
  if(!refs.length)throw Error('Attach a photo or select a previous image first.');
+ if(op==='matte'||op==='superres')return Nox41.neural(op,refs[0].blob,signal);
  if(op==='transform')return transform39(refs[0].blob,q);
  const c=await bitmap35(refs[0].blob,op==='remove-background'?1400:2048);
  if(op==='remove-background')return {blob:await blob35(removeBg35(c,q)),label:'Background removed (simple color-key; best on plain backgrounds)'};
@@ -452,7 +455,7 @@ async function understand40(refs,prompt,signal){
 }
 async function runImage35(query,request){
  const vision=request.op==='vision';let answer40=''
- const local=['transform','remove-background','upscale','expand-canvas','collage','animate'].includes(request.op);
+ const local=['matte','superres','transform','remove-background','upscale','expand-canvas','collage','animate'].includes(request.op);
  if(temporary){return notice('Leave temporary chat before using image tools; results are stored in this browser.')}
  if(!local){
   if(!cloudHost||business||doc)return notice('Use a regular hosted cloud chat for generative image tools.');
@@ -466,7 +469,7 @@ async function runImage35(query,request){
   if(!count)return notice('Attach a photo or generate one in this chat first.')
   if(!confirm('Send your question and '+count+(imageRefs35.length?' attached':' most recent chat')+' image(s) to Gemini or OpenRouter free vision providers? They may store inputs. Avoid sensitive photos.'))return
  }
- const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),request.count>1?155000:55000),results=[],refIds=[];let loader;
+ const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),['matte','superres'].includes(request.op)?300000:request.count>1?155000:55000),results=[],refIds=[];let loader;
  busy=true;cancelled=false;inflight=()=>ctrl.abort();$('stop').hidden=false;$('send').hidden=true;
  for(const id of ['q','attach','remove','model','tools','plus','learn','code','write','temp'])$(id).disabled=true;
  main.classList.remove('empty');$('thread').replaceChildren();for(const [i,m] of active.entries())message(m,i);add('p',query).className='user';
