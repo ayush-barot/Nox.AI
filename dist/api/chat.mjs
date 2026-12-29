@@ -44,10 +44,22 @@ async function generateImage(req,body){
  }
  if(Date.now()-imageWindow>=60000){imageWindow=Date.now();imageRequests=0}
  if(imageActive>=1||imageRequests>=4)return reply({error:'Image service busy or free request limit reached.'},429);
+ const token=process.env.CLOUDFLARE_API_TOKEN.trim();
+ if(!/^[!-~]+$/.test(token))return reply({error:'Invalid Workers AI token format. Save just the token in Vercel.'},503);
  imageActive++;imageRequests++;
+ const controller=new AbortController();
+ const stop=()=>controller.abort();
+ const timeout=setTimeout(stop,45000);
+ let stage='prepare';
  try{
-  const response=await fetch('https://api.cloudflare.com/client/v4/accounts/'+process.env.CLOUDFLARE_ACCOUNT_ID+'/ai/run/@cf/black-forest-labs/flux-2-klein-4b',{method:'POST',headers:{authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN.trim()},body:form,signal:AbortSignal.any([req.signal,AbortSignal.timeout(45000)])});
-  if(!response.ok){await response.body?.cancel();return reply({error:response.status===429?'Free image quota reached. Try again later.':response.status===403?'Image model access denied. Check the free account permissions; do not enable paid billing.':'Image provider could not complete the request.'},response.status===429?429:502)}
+  req.signal?.addEventListener('abort',stop,{once:true});
+  if(req.signal?.aborted)stop();
+  const payload=new Response(form);
+  const body=await payload.arrayBuffer();
+  stage='request';
+  const response=await fetch('https://api.cloudflare.com/client/v4/accounts/'+process.env.CLOUDFLARE_ACCOUNT_ID+'/ai/run/@cf/black-forest-labs/flux-2-klein-4b',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':payload.headers.get('content-type')},body,signal:controller.signal});
+  stage='read';
+  if(!response.ok){await response.body?.cancel().catch(()=>{});return reply({error:response.status===401?'Workers AI authentication failed.':response.status===429?'Free image quota reached. Try again later.':response.status===403?'Image model access denied. Check the free account permissions; do not enable paid billing.':'Image provider returned HTTP '+response.status+'.'},response.status===429?429:502)}
   // Workers AI may reply with image bytes or a JSON envelope.
   const raw=Buffer.from(await response.arrayBuffer());
   if(!raw.length||raw.length>4100000)return reply({error:'Unexpected image response size.'},502);
@@ -63,9 +75,12 @@ async function generateImage(req,body){
   return new Response(bytes,{headers:{...headers,'content-type':mime}});
  }catch(e){
   if(e.name==='TimeoutError'||e.name==='AbortError')return reply({error:'Image request timed out or was interrupted.'},504);
-  return reply({error:e.name==='SyntaxError'?'Invalid image provider response.':'Could not connect to the image provider.'},502)
+  const kind=['TypeError','RangeError','ReferenceError','SyntaxError'].includes(e.name)?e.name:'Error';
+  const code=String(e.cause?.code||e.code||'');
+  const reason=/^(UND_ERR_[A-Z_]+|ERR_[A-Z_]+|ECONNRESET|ENOTFOUND)$/.test(code)?' '+code:'';
+  return reply({error:'Workers AI '+stage+' failed ('+kind+reason+').'},502)
  }
- finally{imageActive--}
+ finally{clearTimeout(timeout);req.signal?.removeEventListener('abort',stop);imageActive--}
 }
 function validate(body){
  if(!body||!Array.isArray(body.messages)||body.messages.length<2||body.messages.length>18)return null;
