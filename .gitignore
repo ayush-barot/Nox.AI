@@ -1,0 +1,25 @@
+# Local credentials and data
+.env
+.env.*
+!.env.example
+*.sqlite
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+*.pem
+*.key
+*credentials*.json
+*backup*.json
+# Generated files
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+node_modules/
+.gradle/
+android/local.properties
+android/**/build/
+*.apk
+*.exe
+.openai/

@@ -1,2 +1,47 @@
 # Nox.AI
-Nox — An advanced AI assistant platform featuring intelligent conversations, autonomous agents, deep research, persistent memory, multimodal tools and productivity workflows.
+
+**An AI assistant platform in active development by Aayush Barot.**
+
+Nox brings browser-local AI conversations, document retrieval, research and productivity tools into a unified workspace. It is an experimental application, not a production-ready replacement for hosted AI platforms.
+
+[Live preview (access may be restricted)](https://nox.aayush150706.chatgpt.site)
+
+## Development status — v26 (29 December 2026)
+
+- Browser-based chat with local model downloads, model presets and response-length controls.
+- Dot assistant with workspace-scoped conversations and local task management.
+- File retrieval, persistent knowledge, memory, Canvas and research tools.
+- Optional Python companion for local accounts, snapshots, scheduled prompts, connector workflows and model providers.
+- Document, spreadsheet and presentation export tools; Android and Windows build scaffolding.
+
+Several integrations require separate provider configuration. Continuous cloud synchronization, autonomous external actions, native binaries, live model quality and production security are not fully verified.
+
+## Technology
+
+HTML, CSS, JavaScript, browser storage, Python 3.11+, SQLite, optional Ollama and Office libraries.
+
+## Local setup
+
+Once the source is present in this repository, from the project root run:
+
+```bash
+python server.py
+```
+
+Open http://127.0.0.1:8765/. The optional Office dependencies can be installed using `python -m pip install -r requirements-office.txt`. Keep the local companion on loopback; do not expose it directly to the internet. The static browser frontend is in `dist/`.
+
+## Roadmap
+
+- Real-device and model evaluation, mobile layout and accessibility.
+- Account isolation, provider permissions and security review.
+- Reliable deployment, custom domain and native application builds.
+
+## Repository status
+
+This is the initial documentation checkpoint. The complete v26 source snapshot is prepared separately and has not yet been uploaded. The live preview may have a different revision.
+
+## Author and copyright
+
+Developed by [Aayush Barot](https://github.com/ayush-barot).
+
+Copyright © 2026 Aayush Barot. All rights reserved for original project material. Public visibility does not grant permission for commercial use, redistribution or derivative works, except as permitted by applicable law or GitHub's terms. Third-party components and assets retain their respective rights and licenses. See [COPYRIGHT.md](COPYRIGHT.md).
