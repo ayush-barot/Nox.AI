@@ -56,7 +56,7 @@ dialog{width:min(440px,94vw);border:1px solid var(--line);background:var(--card)
 <button type="button" id="workWrite34"><div class="work34-top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1L20 7l-4-4L4 15zM14 5l4 4"/></svg><span>Try</span></div><strong>Draft in your style</strong><small>Prepare professional emails, posts and documents.</small></button>
 </div><small class="work34-note">Work uses the available chat, files and coding tools. External actions require connected tools.</small></div>
 <div id=quick><button id=write data-i=pen>Help me write</button><button id=code data-i=code>Code</button><button id=learn data-i=book>Study and learn</button><button id=analyze data-i=chart>Analyze data</button></div>
-<small id=status role=status></small><div id=footnote>Nox can make mistakes. Saved chats stay on this device.</div></main>
+<small id=status role=status></small><div id=footnote>Aayush can make mistakes.</div></main>
 <style>body:not(.light){background:#000;--panel:#000;--card:#1b1b1b;--hover:#1c1c1c;--line:#ffffff18;--muted:#aaa}
 body{font:14px/1.55 "Segoe UI",Arial,sans-serif}
 .light{--card:#f5f5f5!important}
@@ -898,7 +898,7 @@ document.querySelector('form').onsubmit=async e=>{
  }
  if(refs)delete refs.text
  active.push({role:'user',content:query},{role:'assistant',content:answer,sources:links40.length?links40:citations.filter(v=>!refs||refs.rows.some(r=>r.name===v.name||r.text.includes(v.url))).map(({name,url})=>({name,url})),source:calculation?(arithmetic?'Arithmetic calculator':'Project calculator'):greeting?'Nox · Quick greeting':!model||doc&&!text?'File search':generatedSource||source24(),refs})
- if(dot25)meta(active).dot25=true;if(bot)active[0].bot=bot;if(!temporary){if(!meta(active).project&&active.length===2)meta(active).project=dot25?'':group;chats=[active,...chats.filter(c=>c!==active)];notice(dot25?'':'Nox can make mistakes. Check important info.');persist()}else notice('Temporary chat · Not saved')
+ if(dot25)meta(active).dot25=true;if(bot)active[0].bot=bot;if(!temporary){if(!meta(active).project&&active.length===2)meta(active).project=dot25?'':group;chats=[active,...chats.filter(c=>c!==active)];notice(dot25?'':'Aayush can make mistakes.');persist()}else notice('Temporary chat · Not saved')
  $('q').value='';render()
  speakTurn(answer)
  }catch(e){if(speechOn)quiet('Check chat for details.')
@@ -2046,7 +2046,7 @@ $('confirm22').onclick=async()=>{
  };
  tools.before(homeMode);
  const status=$('status');
- function quiet(){status.classList.toggle('phoneHint',/^(Recommended ·|Restored in this tab|Nox can make mistakes)/.test(status.textContent))}
+ function quiet(){status.classList.toggle('phoneHint',/^(Recommended ·|Restored in this tab|Aayush can make mistakes)/.test(status.textContent))}
  new MutationObserver(quiet).observe(status,{childList:true,characterData:true,subtree:true});quiet();
  function greeting(){if($('phoneGreeting')&&mobile())phoneGreeting()}
  setInterval(greeting,60000);
@@ -2738,4 +2738,85 @@ window.Nox41=(()=>{
  return {agent,shortcuts,neural,memory,guide,attach}
 })()
 
+</script>
+<style>
+main.empty.wall43:not(.dot25):not(.business34){background-image:linear-gradient(var(--veil43),var(--veil43)),var(--wall43)!important;background-position:center!important;background-size:cover!important;background-repeat:no-repeat!important}
+main.empty.wall43:not(.dot25) :is(article,#thread,header){background:transparent!important}
+main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){background:var(--panel,#191919)}
+main.empty.wall43:not(.dot25) #footnote{color:inherit}
+body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){background:#fff}
+#wallDialog43{width:min(440px,94vw);padding:22px;border-radius:22px}
+#wallPreview43{height:145px;border:1px solid #8885;border-radius:16px;display:grid;place-items:center;margin:14px 0;background-size:cover;background-position:center}
+#wallChoices43{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+#wallChoices43 button[aria-pressed=true]{outline:2px solid #448eff}
+#wallDialog43 input{width:100%;box-sizing:border-box}
+#wallDialog43 label{display:block;margin:14px 0}
+#wallApply43{background:#2365d5;color:white;border-radius:12px;padding:10px 18px}
+</style>
+<dialog id="wallDialog43" aria-labelledby="wallTitle43">
+<button id="wallClose43" style="float:right">Cancel</button><h2 id="wallTitle43">Home background</h2>
+<p>Chat and Work home screens · Saved on this device only</p>
+<div id="wallPreview43">What can I help with?</div>
+<div id="wallChoices43"></div>
+<label>Choose photo<input type="file" id="wallFile43" accept="image/jpeg,image/png,image/webp"></label>
+<label>Overlay strength <output id="wallValue43"></output><input type="range" min="0" max="95" id="wallLevel43"></label>
+<p role="status" id="wallStatus43"></p><button id="wallApply43">Apply background</button>
+</dialog>
+<script>
+;(()=>{
+ if(business)return
+ const presets={Default:'none',Dusk:'radial-gradient(ellipse at 20% 90%,#de7467,transparent 60%),linear-gradient(145deg,#181338,#673384)',Ocean:'radial-gradient(ellipse at 80% 15%,#22bab5,transparent 68%),linear-gradient(135deg,#061325,#155296)',Aurora:'radial-gradient(ellipse at 10% 20%,#40ca98,transparent 58%),radial-gradient(ellipse at 90% 85%,#9263e6,#0e2039)'}
+ const d=$('wallDialog43'),level=$('wallLevel43'),file=$('wallFile43'),apply=$('wallApply43'),status=$('wallStatus43'),preview=$('wallPreview43')
+ let current={name:'Default',level:45},draft43=current,liveURL='',draftURL='',serial=0
+ const key='nox.home43'
+ function paint(target,state,url){
+  const light=document.body.classList.contains('light')
+  const veil='rgba('+(light?'255,255,255':'0,0,0')+','+state.level/100+')'
+  const image=state.name==='Photo'?'url("'+url+'")':presets[state.name]
+  if(target===main){
+   main.classList.toggle('wall43',state.name!=='Default')
+   main.style.setProperty('--wall43',image);main.style.setProperty('--veil43',veil)
+  }else{
+   preview.style.backgroundImage=state.name==='Default'?'none':'linear-gradient('+veil+','+veil+'),'+image
+   $('wallValue43').textContent=state.level+'%'
+   for(const b of $('wallChoices43').children)b.setAttribute('aria-pressed',String(state.name===b.textContent))
+  }
+ }
+ function install(state){
+  if(liveURL)URL.revokeObjectURL(liveURL)
+  liveURL=state.photo?URL.createObjectURL(state.photo):''
+  current=state;paint(main,state,liveURL)
+ }
+ const ready=imageGet32(key).then(v=>{if(v&&(Object.hasOwn(presets,v.name)||v.photo instanceof Blob))install(v)}).catch(()=>{})
+ new MutationObserver(()=>paint(main,current,liveURL)).observe(document.body,{attributes:true,attributeFilter:['class']})
+ const refresh=()=>paint(preview,draft43,draftURL||liveURL)
+ for(const name of Object.keys(presets))action($('wallChoices43'),name,()=>{
+  serial++;file.value='';apply.disabled=false;status.textContent='';draft43={name,level:+level.value};refresh()
+ })
+ level.oninput=()=>{draft43.level=+level.value;refresh()}
+ file.onchange=async()=>{
+  const f=file.files[0];if(!f)return
+  const ticket=++serial;apply.disabled=true;status.textContent='Preparing photo…'
+  try{
+   if(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>15728640)throw Error('Choose a JPEG, PNG or WebP up to 15 MB.')
+   const photo=await blob35(await bitmap35(f,2400),'image/webp',.9)
+   if(ticket!==serial)return
+   if(draftURL)URL.revokeObjectURL(draftURL)
+   draftURL=URL.createObjectURL(photo);draft43={name:'Photo',photo,level:+level.value};status.textContent='';refresh()
+  }catch(e){if(ticket===serial)status.textContent=e.message}
+  finally{if(ticket===serial)apply.disabled=false}
+ }
+ d.onclose=()=>{serial++;if(draftURL)URL.revokeObjectURL(draftURL);draftURL='';file.value='';draft43={...current}}
+ $('wallClose43').onclick=()=>d.close()
+ apply.onclick=async()=>{
+  const next={...draft43};apply.disabled=true
+  try{await imagePut32(key,next);install(next);d.close()}
+  catch{status.textContent='Could not save. Check available browser storage.'}
+  finally{apply.disabled=false}
+ }
+ const launch=action($('account'),'Home background',async()=>{
+  await ready;$('account').close();draft43={...current};level.value=current.level;apply.disabled=false;status.textContent='';refresh();d.showModal()
+ })
+ launch.className='item'
+})()
 </script>
