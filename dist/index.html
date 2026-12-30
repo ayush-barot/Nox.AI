@@ -460,7 +460,7 @@ main.empty.work34 #status{position:static;min-height:0;margin:6px auto}main.empt
  main:not(.dot25):not(.business34) article{min-height:0;overscroll-behavior:contain}
 }
 </style>
-<script src="./office.js"></script><script src="./advanced.js?v=66"></script><script src="./context.js?v=66"></script><script src="./math.js"></script><script src="./data.js"></script><script src="./session.js"></script><script src="./backup.js?v=66"></script><script src="./transfer.js"></script><script src="./rag.js"></script><script src="./images-v35.js?v=52.1"></script><script>
+<script src="./office.js"></script><script src="./advanced.js?v=66"></script><script src="./context.js?v=66"></script><script src="./math.js"></script><script src="./data.js"></script><script src="./session.js"></script><script src="./backup.js?v=67"></script><script src="./transfer.js"></script><script src="./rag.js"></script><script src="./images-v35.js?v=52.1"></script><script>
 const $=id=>document.getElementById(id), mobile=()=>innerWidth<=700
 const business=['#business','#business-example'].includes(location.hash),ns=business?'biz.':''
 let company=JSON.parse(localStorage['biz.company']||'{}')
@@ -994,7 +994,7 @@ document.querySelector('form').onsubmit=async e=>{
  if(!tool45&&await window.NoxWork61?.research(query))return
  if(/^\/agent\s/i.test(query)&&await Nox41.agent(query))return
  if(!tool45&&route40(query))return
- const imageRequest=!tool45&&imageIntent35(query);if(imageRequest)return await runImage35(query,imageRequest);
+ const imageRequest=!tool45&&!window.NoxWork61?.classify(query,active.at(-1))&&imageIntent35(query);if(imageRequest)return await runImage35(query,imageRequest);
  if(dot25&&runTask25(query))return
  if(dot25&&!mode24[2]&&!doc)select24('auto',false)
  let model=engine24(mode24,query,ready?loadedModel:'');$('model').value=model
@@ -2495,7 +2495,7 @@ async function archive40(files){
   const files=[['chats.json',JSON.stringify(selected,null,2)]],ids=new Set(),map={}
   selected.forEach((c,i)=>{
    files.push(['chat-'+(i+1)+'.md',c.map(m=>'## '+m.role+'\n\n'+m.content).join('\n\n')])
-   for(const m of c)for(const id of [...(m.imageRefs||[]),...(m.imageIds||[]),m.imageId])if(typeof id==='string'&&id)ids.add(id)
+   for(const m of c)for(const id of [...(m.imageRefs||[]),...(m.imageIds||[]),...NoxSite75.ids(m),m.imageId])if(typeof id==='string'&&id)ids.add(id)
   })
   let missing=0
   for(const id of ids){
@@ -2524,7 +2524,7 @@ async function archive40(files){
   const ids=new Set()
   for(const c of chats)for(const m of c){
    if(m.imageId)ids.add(m.imageId)
-   for(const group of [m.imageRefs,m.imageIds])if(Array.isArray(group))for(const id of group)ids.add(id)
+   for(const group of [m.imageRefs,m.imageIds,NoxSite75.ids(m)])if(Array.isArray(group))for(const id of group)ids.add(id)
   }
   let saved=0
   for(const f of files){
@@ -3636,7 +3636,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='66',account=$('account')
+ const build='67',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
@@ -4440,7 +4440,8 @@ body.workPreview61 main{margin-right:min(51vw,840px)}
  body.workPreview61 main{margin-right:0}
 }
 </style>
-<script src="work-actions61.js?v=63.1"></script>
+<script src="site-assets75.js?v=67"></script>
+<script src="work-actions61.js?v=67"></script>
 
 <style>
 #quick45 .modelActions62{display:flex;flex-direction:column;gap:3px;padding:6px 0 8px;margin:0 0 6px;width:100%;border-bottom:1px solid var(--line)}
@@ -4556,4 +4557,10 @@ body.workPreview61 main{margin-right:min(51vw,840px)}
  #drList>div{border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0;overflow-wrap:anywhere}
  #drList input[type=checkbox]{margin-right:8px}
 }
+</style>
+
+<style>
+.sitePhotoCard75{border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0;display:grid;gap:10px}
+.sitePhotoCard75 textarea{width:100%;min-height:80px;box-sizing:border-box;font-size:16px}
+.sitePhotoCard75 input{width:100%;box-sizing:border-box}.sitePhotoCard75 p{font-size:13px;color:var(--muted)}
 </style>

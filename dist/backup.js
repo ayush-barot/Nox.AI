@@ -11,6 +11,7 @@ const NoxBackup=(()=>{
  const link=x=>obj(x)&&str(x.name)&&str(x.url)&&/^https:\/\//i.test(x.url)
  const msg=(x,i)=>obj(x)&&x.role===(i%2?'assistant':'user')&&str(x.content)&&
  ['project','title','source'].every(k=>x[k]==null||str(x[k]))&&
+ (x.sitePhotos75==null||(obj(x.sitePhotos75)&&Object.keys(x.sitePhotos75).length<=6&&Object.entries(x.sitePhotos75).every(([k,v])=>/^\d{1,4}$/.test(k)&&obj(v)&&str(v.id)&&/^[a-f0-9-]{36}$/i.test(v.id)&&['AI-generated','Upload'].includes(v.source))))&&
  (x.branchFrom70==null||str(x.branchFrom70)&&x.branchFrom70.length>0&&x.branchFrom70.length<=120)&&
  (x.branchAt70==null||Number.isSafeInteger(x.branchAt70)&&x.branchAt70>=1)&&(x.bot==null||bot(x.bot))&&(x.sources==null||list(x.sources,link))&&
  (x.refs==null||(obj(x.refs)&&str(x.refs.name)&&(x.refs.rows?list(x.refs.rows,page):str(x.refs.text))))

@@ -1,0 +1,51 @@
+/* Real, explicitly generated or user-supplied photos for isolated HTML previews.
+   No arbitrary remote-image fetching. Assets remain in the signed-in local image store. */
+;(()=>{
+ const max=6,by=id=>document.getElementById(id)
+ // Template contents are inert, including untrusted external image and frame URLs.
+ const doc=code=>{const t=document.createElement('template');t.innerHTML=code;return t}
+ const usable=s=>/^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(s||'')
+ function candidates(document){
+  return [...document.querySelectorAll('img')].map((node,index)=>({node,index,description:(node.getAttribute('data-nox-photo')||node.getAttribute('alt')||'Website illustration').trim().slice(0,320),aspect:['landscape','portrait','square'].includes(node.dataset.noxAspect)?node.dataset.noxAspect:'landscape'})).filter(({node})=>node.hasAttribute('data-nox-photo')||!usable(node.getAttribute('src')))
+ }
+ function slots(code){return candidates(doc(code).content).slice(0,max).map(({index,description,aspect})=>({index,description,aspect}))}
+ const placeholder=aspect=>{
+  const [w,h]=aspect==='portrait'?[768,1024]:aspect==='square'?[800,800]:[1024,768]
+  return 'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+w+' '+h+'"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#c8b7a0"/><stop offset="1" stop-color="#5c5146"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/><text x="50%" y="50%" text-anchor="middle" fill="#fff" font-family="sans-serif" font-size="24">Photo placeholder</text></svg>')
+ }
+ async function inline(code,assets={}){
+  const d=doc(code),all=candidates(d.content);let ready=0
+  // The preview and exported HTML use the same self-contained asset bytes.
+  for(const {node,index,description,aspect} of all){
+   node.removeAttribute('srcset')
+   node.closest('picture')?.querySelectorAll('source').forEach(n=>n.remove())
+   const item=assets[index];let value=''
+   if(item&&typeof item.id==='string'&&/^[a-f0-9-]{36}$/i.test(item.id))try{
+    const blob=await imageGet32(item.id)
+    if(blob instanceof Blob&&blob.type==='image/jpeg'&&blob.size<=1500000)value=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result));r.onerror=reject;r.readAsDataURL(blob)})
+   }catch{}
+   if(value)ready++;node.setAttribute('src',value||placeholder(aspect))
+   if(!node.hasAttribute('alt'))node.alt=description
+   if(!node.hasAttribute('width')&&!node.style.width)node.style.width='100%'
+   if(!node.style.objectFit)node.style.objectFit='cover'
+   if(!node.hasAttribute('height')&&!node.style.height&&!node.style.aspectRatio)node.style.aspectRatio=aspect==='portrait'?'3 / 4':aspect==='square'?'1 / 1':'4 / 3'
+  }
+  return {html:'<!doctype html><html><head><meta charset="utf-8"></head><body>'+d.innerHTML+'</body></html',ready,total:Math.min(all.length,max)}
+ }
+ async function jpeg(blob){
+  if(!(blob instanceof Blob)||!['image/jpeg','image/png','image/webp'].includes(blob.type)||!blob.size||blob.size>12000000)throw Error('Use a JPG, PNG or WebP photo up to 12 MB.')
+  const c=await bitmap35(blob,1200);const out=await blob35(c,'image/jpeg',.86)
+  if(out.size>1500000)throw Error('Photo is too large; choose a smaller photo.')
+  return out
+ }
+ async function generate(description,aspect,signal){
+  if(!cloudAccess||!cloudConsent||!cloudEligible()||temporary||business)throw Error('Sign in to a regular Cloud AI chat to create photos.')
+  const prompt='Photorealistic editorial commercial photography for a premium website. '+description.slice(0,320)+'. Natural light, authentic textures, intentional composition, realistic proportions, high-quality professional photo. No text, logos, watermark, borders, mockup or UI.'
+  const r=await fetch('/api/chat',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json','x-nox-session-action':'image'},body:JSON.stringify({prompt,aspect,references:[]}),signal})
+  window.NoxUsage65?.record('Website photo','HTTP '+r.status,'Cloudflare')
+  if(!r.ok){const v=await r.json().catch(()=>({}));throw Error(v.error||'Photo generation failed.')}
+  return jpeg(await r.blob())
+ }
+ function ids(message){return Object.values(message?.sitePhotos75||{}).map(x=>x?.id).filter(x=>typeof x==='string'&&/^[a-f0-9-]{36}$/i.test(x))}
+ window.NoxSite75={slots,inline,jpeg,generate,ids,max}
+})()

@@ -32,15 +32,16 @@
   }
   // Revise the immediately preceding generated website when the user
   // explicitly asks to change its UI, not on unrelated chat questions.
-  if(previous?.role==='assistant'&&!previous.interrupted&&/\b(?:change|update|modify|fix|add|remove|replace|improve|make|badlo|hatao|lagao|krdo|kardo)\b/.test(s)&&/\b(?:it|this|design|layout|colour|color|background|header|footer|button|animation|website|site|page|responsive|font|hero|navbar|theme|isme|isko|usme|waha)\b/.test(s)&&html(previous.content))return 'site'
+  if(previous?.role==='assistant'&&!previous.interrupted&&/\b(?:change|update|modify|fix|add|remove|replace|improve|make|badlo|hatao|lagao|krdo|kardo)\b/.test(s)&&/\b(?:it|this|design|layout|colour|color|background|header|footer|button|animation|website|site|page|responsive|font|hero|navbar|theme|photos?|images?|pictures?|visuals?|ui|ux|isme|isko|usme|waha)\b/.test(s)&&html(previous.content))return 'site'
   return ''
  }
  function guide(q){
+  if(/^(?:\/humanize\s+|humanize (?:this )?(?:text|writing)\s*:|humanize\s*:)/i.test(String(q).trim()))return 'Rewrite the supplied text in a natural human voice. Preserve meaning, facts, length and language unless requested otherwise. Remove robotic phrasing, vary rhythm, use clear concrete language, and do not invent experiences or promise bypassing AI detection. Return only the revised text.'
   const kind=classify(q,active.at(-1))
   if(kind==='page')return 'Draft the requested Space document now. Output a concise first-line title followed by complete editable Markdown content. Do not output HTML, file bytes or instructions to create the page. The app saves the result as a local Space page.'
   if(kind==='app')return Nox41.guide('/app '+q)
   if(kind!=='site')return ''
-  return 'Create the requested usable browser website now, not instructions or a plan. Return exactly one complete fenced html document starting with <!doctype html> and ending with </html>, with viewport meta, responsive inline CSS and working inline JavaScript where needed. No external libraries, network, secrets, sign-ins, remote assets or real payments; use safe demo data. Include appropriate interactions. Keep the whole page under 11,000 characters and make it polished but compact. Nox will open this HTML inside a restricted private preview, not deploy it. Do not add prose outside the code block.'
+  return 'Create the requested usable browser website now, not instructions or a plan. Return exactly one complete fenced html document starting with <!doctype html> and ending with </html>, with viewport meta, responsive inline CSS and working inline JavaScript where needed. Premium design: choose a distinct brand concept, intentional typographic hierarchy with contrasting weights, restrained palette, generous spacing and coherent responsive grid. Use editorial hero, clear navigation, authentic product sections, visible focus states, touch-friendly controls, and a meaningful working interaction. Avoid generic gradients, excessive rounded cards, fake reviews, emoji illustrations, stock icons as photos, and invented metrics. For relevant photo-based designs use 1–3 actual image elements, first the primary hero photo with data-nox-photo="specific photographic subject, setting, lighting and composition" and data-nox-aspect="landscape|portrait|square", descriptive alt, fixed aspect ratio and object-fit:cover. Do not provide src URLs or fake illustrations: Nox generates or attaches the photographs separately. No external libraries, network, secrets, sign-ins, remote assets or real payments; use safe demo data. Keep the whole page under 11,000 characters; prioritize polished, complete, usable design. Nox will open this HTML inside a restricted private preview, not deploy it. Do not add prose outside the code block.'
  }
  // Accept only complete documents; incomplete code is kept as text.
  function html(text){
@@ -85,7 +86,7 @@
   if(!reply||reply.role!=='assistant'||reply.interrupted)return null
   const pos=active.indexOf(reply),kind=classify(q,pos>=2?active[pos-2]:undefined)
   if(kind==='app'||Nox41.intent(q)==='app'){const a=app(reply.content);if(a)return a}
-  if(kind==='site'||allowAny){const a=html(reply.content);if(a)return a}
+  if(kind==='site'||allowAny){const a=html(reply.content);if(a)return {...a,reply,query:q}}
   const docKind=Nox41.intent(q)
   if(['pdf','docx','xlsx','pptx'].includes(docKind))return {kind:'document',title:({pdf:'PDF document',docx:'Word document',xlsx:'Spreadsheet',pptx:'Presentation'})[docKind],query:q,reply}
   return null
@@ -104,11 +105,14 @@
  function button(label,handler,parent=controls){
   const b=make('button',label);b.type='button';b.onclick=handler;parent.append(b);return b
  }
- const previewButton=button('Preview',()=>showPreview()),codeButton=button('Code',()=>showCode()),downloadButton=button('Download HTML',()=>{if(current?.code)save40('Nox-website.html',current.code,'text/html;charset=utf-8')})
+ const previewButton=button('Preview',()=>showPreview()),codeButton=button('Code',()=>showCode()),downloadButton=button('Download HTML',()=>downloadSite75(current))
+ const photosButton=button('Photos',()=>showPhotos75());photosButton.hidden=true
+ const stopPhotoButton=button('Stop photo',()=>photoController75?.abort());stopPhotoButton.hidden=true
  const close=button('Close',()=>surface.close());close.setAttribute('aria-label','Close work preview')
  top.append(title,controls);const status=make('p','','workStatus61');status.setAttribute('role','status')
  const host=make('div','','workBody61');surface.append(top,status,host);document.body.append(surface)
- let current=null,owner=null,loadCount=0,frameGeneration=0
+ let current=null,owner=null,loadCount=0,frameGeneration=0,photoController75=null
+ async function downloadSite75(item){if(!item?.code)return;try{save40('Nox-website.html',(await NoxSite75.inline(item.code,item.reply?.sitePhotos75)).html,'text/html;charset=utf-8')}catch{notice('Unable to prepare website download.')}}
  function setStatus(t){status.textContent=t}
  function reset(){frameGeneration++;loadCount=0;host.replaceChildren()}
  function safeHtml(code){
@@ -129,7 +133,52 @@
   t.content.prepend(policy)
   return '<!doctype html>'+t.innerHTML
  }
- function showPreview(){
+ function showPhotos75(){
+  if(!current?.code)return
+  reset();previewButton.setAttribute('aria-pressed','false');codeButton.setAttribute('aria-pressed','false')
+  const item=current,slots=NoxSite75.slots(item.code)
+  setStatus('Website photos · original AI-generated or your uploads')
+  host.append(make('h3','Realistic website imagery'),make('p','Choose a photo slot. Generate an original photograph using the configured Cloudflare image provider, or upload your own. No arbitrary remote image downloads. The HTML download embeds available photos.'))
+  if(!slots.length){host.append(make('p','No editable image slots. Ask Nox to add photographic image slots to the website.'));return}
+  for(const slot of slots){
+   const card=make('section','','sitePhotoCard75'),name=make('strong','Photo '+(slot.index+1)),description=make('textarea');description.value=slot.description;description.maxLength=320;description.rows=3;description.setAttribute('aria-label','Photo '+(slot.index+1)+' description')
+   const msg=make('p',item.reply?.sitePhotos75?.[slot.index]?'Saved photo available':'No photo generated yet');msg.setAttribute('role','status')
+   card.append(name,description,msg)
+   const input=make('input');input.type='file';input.accept='image/jpeg,image/png,image/webp';input.setAttribute('aria-label','Upload photo '+(slot.index+1));card.append(input)
+   const gen=button('Generate realistic photo',async()=>{
+    if(photoController75)return
+    if(temporary||!item.reply)return msg.textContent='Use a saved regular website chat.'
+    const text=description.value.trim();if(!text)return msg.textContent='Describe the photo first.'
+    if(!confirm('Generate an original photo? Only this photo description is sent to Cloudflare Workers AI; free-provider limits apply.'))return
+    await makePhoto75(item,slot,text,msg,gen)
+   },card)
+   input.onchange=async()=>{if(!input.files[0]||photoController75)return;try{if(temporary||!item.reply)throw Error('Use a saved regular chat.');const blob=await NoxSite75.jpeg(input.files[0]);if(current!==item||!surface.open)return;await savePhoto75(item,slot,blob,'Upload');msg.textContent='Uploaded and saved. Open Preview to view.'}catch(e){msg.textContent=e.message}finally{input.value=''}}
+   host.append(card)
+  }
+  button('Back to preview',()=>showPreview(),host)
+ }
+ async function savePhoto75(item,slot,blob,source){
+  if(current!==item||!surface.open)return false
+  const id=crypto.randomUUID();await imagePut32(id,blob)
+  if(current!==item||!surface.open)return false
+  item.reply.sitePhotos75={...(item.reply.sitePhotos75||{}),[slot.index]:{id,source}}
+  persist();return true
+ }
+ async function makePhoto75(item,slot,description,msg,gen){
+  if(photoController75||current!==item)return
+  const c=photoController75=new AbortController(),timer=setTimeout(()=>c.abort(),55000)
+  stopPhotoButton.hidden=false;if(gen)gen.disabled=true;msg.textContent='Creating photorealistic image…'
+  try{
+   const blob=await NoxSite75.generate(description,slot.aspect,c.signal)
+   c.signal.throwIfAborted()
+   if(await savePhoto75(item,slot,blob,'AI-generated')){
+    msg.textContent='AI-generated photo saved.'
+    if(msg===status)showPreview()
+   }
+  }catch(e){if(current===item&&surface.open)msg.textContent=c.signal.aborted?'Photo creation stopped.':'Photo unavailable: '+e.message}
+  finally{clearTimeout(timer);if(photoController75===c){photoController75=null;stopPhotoButton.hidden=true}if(gen)gen.disabled=false}
+ }
+ async function showPreview(){
   if(!current)return
   reset()
   previewButton.setAttribute('aria-pressed','true');codeButton.setAttribute('aria-pressed','false')
@@ -145,10 +194,13 @@
   frame.onload=()=>{
    if(run!==frameGeneration)return
    if(++loadCount>1){reset();setStatus('Navigation was stopped. Reopen Preview to restart.');return}
-   setStatus('Local interactive preview · not published')
+   setStatus('Local interactive preview · not published'+(code.total?' · '+code.ready+' / '+code.total+' photos ready':'')+(photoController75?' · generating…':''))
   }
-  frame.srcdoc=safeHtml(current.code)
-  setStatus('Preparing isolated preview…');host.append(frame)
+  const item=current
+  setStatus('Preparing isolated preview…')
+  const code=await NoxSite75.inline(item.code,item.reply?.sitePhotos75)
+  if(run!==frameGeneration||current!==item||!surface.open)return
+  frame.srcdoc=safeHtml(code.html);host.append(frame)
  }
  function showCode(){
   if(!current?.code)return
@@ -156,9 +208,9 @@
   const pre=make('pre'),code=make('code',current.code);pre.append(code);host.append(pre);setStatus('Source code · download to edit outside Nox')
  }
  function open(item){
-  current=item;owner=active;title.textContent=item.title||'Work preview'
+  if(current!==item)photoController75?.abort();current=item;owner=active;title.textContent=item.title||'Work preview'
   controls.hidden=false;previewButton.hidden=codeButton.hidden=downloadButton.hidden=item.kind!=='html'
-  close.hidden=false
+  photosButton.hidden=item.kind!=='html'||!NoxSite75.slots(item.code).length;close.hidden=false
   if(surface.open)surface.close()
   // close events are asynchronous; show the new content only after cleanup.
   if(mobile())surface.showModal()
@@ -167,11 +219,12 @@
  }
  function hub(){
   current=null;owner=active;reset();title.textContent='Nox work panel'
-  previewButton.hidden=codeButton.hidden=downloadButton.hidden=true
+  previewButton.hidden=codeButton.hidden=downloadButton.hidden=photosButton.hidden=true
   setStatus('Choose a task, or ask Nox to build something in chat.')
   const entries=[
    ['Create a website','Build a responsive website for ',null],
    ['Create a document','Create a PDF report about ',null],
+   ['Humanize writing','Humanize this text: ',null],
    ['Deep research','Deep research about ',null],
    ['Create / edit an image','Create an image of ',null],
    ['Analyze data',null,()=>by('attach').click()],
@@ -185,7 +238,7 @@
   }
   if(!surface.open){if(mobile())surface.showModal();else{surface.show();document.body.classList.add('workPreview61')}}
  }
- surface.addEventListener('close',()=>{if(surface.open)return;reset();document.body.classList.remove('workPreview61');current=null;owner=null})
+ surface.addEventListener('close',()=>{if(surface.open)return;photoController75?.abort();reset();document.body.classList.remove('workPreview61');current=null;owner=null})
  const update=matchMedia('(max-width:700px)')
  update.addEventListener('change',()=>{if(surface.open)surface.close()})
  new MutationObserver(()=>{if(surface.open&&owner!==active)surface.close()}).observe(by('thread'),{childList:true})
@@ -198,7 +251,7 @@
   if(!item||item.kind!=='html')return false
   const card=make('div','','workCard61');card.append(make('strong','Website ready'),make('p',item.title),make('small','Interactive private preview. Not published.'))
   button('Open preview',()=>open(item),card)
-  button('Download HTML',()=>save40('Nox-website.html',item.code,'text/html;charset=utf-8'),card)
+  button('Download HTML',()=>downloadSite75(item),card)
   row.append(card);return true
  }
  function afterReply(q,reply){
@@ -211,11 +264,12 @@
   const item=findArtifact(q,reply)
   if(!item){if(k)notice('A complete preview was not generated. Your answer is kept; use Retry or ask for a complete HTML document.');return}
   const conversation=active
-  requestAnimationFrame(()=>{if(active===conversation&&active.at(-1)===reply&&!busy&&!reading&&!document.querySelector('dialog[open]:not(#workSurface61)'))try{open(item)}catch{notice('Preview is available in the answer.')}})
+  requestAnimationFrame(()=>{if(active===conversation&&active.at(-1)===reply&&!busy&&!reading&&!document.querySelector('dialog[open]:not(#workSurface61)'))try{open(item);if(k==='site'&&item.reply&&!temporary&&imageConsent35&&/\b(?:photos?|photographs?|photography|realistic images?|real images?|images?|tasveer|photo|pics)\b/i.test(q)){const slot=NoxSite75.slots(item.code).find(v=>!item.reply.sitePhotos75?.[v.index]);if(slot)makePhoto75(item,slot,slot.description,status,null)}}catch{notice('Preview is available in the answer.')}})
  }
  function consume(){by('q').value='';by('q').oninput();remember()}
  function command(q){
   const s=normalized(q)
+  if(s==='/humanize'||s==='humanize text'){draft('Humanize this text: ');return true}
   if(temporary&&classify(q)==='page'){notice('Leave temporary chat before saving a Space page. Draft retained.');return true}
   if(/^(?:\/preview|\/panel)$/.test(s)||/\b(?:open|show|kholo|khol do|open karo|open krdo|dikhao|open kr)\b/.test(s)&&/\b(?:side\s*panel|work\s*panel|preview)\b/.test(s)&&!classify(q)&&!/\b(?:deploy|publish|payment|checkout|external|github|vercel)\b/.test(s)){
    const item=latest()
