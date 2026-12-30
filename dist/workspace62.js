@@ -78,7 +78,7 @@
   title.append(el('h1','Space'),el('p','Your files, projects and creative work'))
   heading.append(title,button('About Space',spaceWelcome,'minimal62'))
   const counts=el('div','','spaceStats62')
-  for(const [label,value] of [['Projects',projects.length],['Saved files',shelf.length],['Chats',chats.length],['Pages',window.NoxPages66?.count()||0]]){
+  for(const [label,value] of [['Projects',projects.length],['Saved files',scopedShelf74().length],['Chats',chats.length],['Pages',window.NoxPages66?.count()||0]]){
    const tile=el('div','','spaceStat62');tile.append(el('small',label),el('strong',String(value)));counts.append(tile)
   }
   const grid=el('div','','spaceGrid62')
@@ -95,8 +95,8 @@
   }
   const shared=button('Shared project boards',direct(space,()=>window.openProjects51?.()),'primary')
   const recent=el('section','','spaceRecent62');recent.append(el('h2','Recent saved files'))
-  if(shelf.length){
-   for(const f of shelf.slice(0,8)){const row=button('',()=>action(space,'Library'),'spaceFile62');row.append(el('span','▤'),el('span',String(f.name||'Saved file').slice(0,150)));recent.append(row)}
+  if(scopedShelf74().length){
+   for(const f of scopedShelf74().slice(0,8)){const row=button('',()=>action(space,'Library'),'spaceFile62');row.append(el('span','▤'),el('span',String(f.name||'Saved file').slice(0,150)));recent.append(row)}
   }else recent.append(el('p','No saved files yet. Add files from Library when you need them.'))
   wrap.append(heading,counts,el('h2','Workspace tools'),grid,shared,recent);spaceBody.append(wrap)
  }

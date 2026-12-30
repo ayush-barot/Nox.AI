@@ -4,25 +4,26 @@ const NoxAdvanced=(()=>{
  const request=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})
  async function db(){let r=indexedDB.open('nox-knowledge-v1'+(window.noxIdentity52?.account&&window.noxIdentity52.account!=='legacy'?'.'+window.noxIdentity52.account:''),1);r.onupgradeneeded=()=>r.result.createObjectStore('documents',{keyPath:'id'});return request(r)}
  async function transaction(mode,fn){let d=await db();try{let t=d.transaction('documents',mode),complete=new Promise((ok,no)=>{t.oncomplete=ok;t.onabort=t.onerror=()=>no(t.error||Error('Storage transaction failed'))});let result=await fn(t.objectStore('documents'));await complete;return result}finally{d.close()}}
- function record(space,pages,index){if(!['Personal','Business'].includes(space)||!pages.length||pages.some(p=>typeof p.text!=='string'||typeof p.name!=='string')||pages.reduce((n,p)=>n+p.text.length,0)>2000000)throw Error('Invalid document set');return {version:1,id:uid(),space,name:[...new Set(pages.map(p=>p.name))].join(', '),created:new Date().toISOString(),pages,index}}
- async function save(space,pages,index){let r=record(space,pages,index);await transaction('readwrite',s=>request(s.add(r)));return r}
- async function list(space){return (await transaction('readonly',s=>request(s.getAll()))).filter(r=>r.space===space&&r.version===1)}
- async function remove(space,id){return transaction('readwrite',async s=>{let r=await request(s.get(id));if(r?.space!==space)throw Error('Document not found in this workspace');return request(s.delete(id))})}
- function combineSets(records,ids,space){
-  if(!ids.length)throw Error('Select at least one document set.');let selected=records.filter(r=>r.space===space&&ids.includes(r.id));if(selected.length!==new Set(ids).size)throw Error('A selected set is not available in this workspace.');let pages=[],size=0,source=0;
+ function record(space,pages,index,project=""){if(typeof project!=='string'||!['Personal','Business'].includes(space)||!pages.length||pages.some(p=>typeof p.text!=='string'||typeof p.name!=='string')||pages.reduce((n,p)=>n+p.text.length,0)>2000000)throw Error('Invalid document set');return {version:1,id:uid(),space,project,name:[...new Set(pages.map(p=>p.name))].join(', '),created:new Date().toISOString(),pages,index}}
+ async function save(space,pages,index,project=""){let r=record(space,pages,index,project);await transaction('readwrite',s=>request(s.add(r)));return r}
+ const sameScope=(r,space,project)=>r?.space===space&&(r.project??'')===project
+ async function list(space,project=''){return (await transaction('readonly',s=>request(s.getAll()))).filter(r=>sameScope(r,space,project)&&r.version===1)}
+ async function remove(space,id,project=''){return transaction('readwrite',async s=>{let r=await request(s.get(id));if(!sameScope(r,space,project))throw Error('Document not found in this workspace');return request(s.delete(id))})}
+ function combineSets(records,ids,space,project=""){
+  if(!ids.length)throw Error('Select at least one document set.');let selected=records.filter(r=>sameScope(r,space,project)&&ids.includes(r.id));if(selected.length!==new Set(ids).size)throw Error('A selected set is not available in this workspace.');let pages=[],size=0,source=0;
   for(let r of selected){let mapping=new Map();for(let p of r.pages){size+=p.text.length;if(size>2000000||pages.length>=800)throw Error('Selected sets exceed 2 million characters or 800 sections.');let original=p.source??p.name;if(!mapping.has(original))mapping.set(original,++source);pages.push({...p,source:mapping.get(original),name:p.name+' [set '+r.id.slice(0,8)+']'})}}
   return pages
  }
- function knowledgeExport(space,records){
-  let data={format:'nox-knowledge',version:1,space,sets:records.filter(r=>r.space===space).map(r=>({pages:r.pages}))};validateKnowledge(data,space);return data
+ function knowledgeExport(space,records,project=""){
+  let data={format:'nox-knowledge',version:1,space,project,sets:records.filter(r=>sameScope(r,space,project)).map(r=>({pages:r.pages}))};validateKnowledge(data,space,project);return data
  }
- function validateKnowledge(data,space){
-  if(!['Personal','Business'].includes(space)||data?.format!=='nox-knowledge'||data.version!==1||data.space!==space||!Array.isArray(data.sets)||data.sets.length>30)throw Error('Invalid knowledge backup or wrong workspace.');let total=0;
+ function validateKnowledge(data,space,project=""){
+  if(!['Personal','Business'].includes(space)||data?.format!=='nox-knowledge'||data.version!==1||data.space!==space||(data.project??'')!==project||!Array.isArray(data.sets)||data.sets.length>30)throw Error('Invalid knowledge backup or wrong workspace.');let total=0;
   for(let set of data.sets){if(!Array.isArray(set?.pages)||!set.pages.length||set.pages.length>800)throw Error('Invalid document sections');for(let p of set.pages){if(typeof p?.name!=='string'||!p.name||p.name.length>1000||typeof p.text!=='string'||(p.page!=null&&(!Number.isInteger(p.page)||p.page<1))||(p.source!=null&&(!Number.isInteger(p.source)||p.source<1)))throw Error('Invalid document page');total+=p.text.length;if(total>2000000)throw Error('Knowledge backup exceeds 2 million characters');}}
   return data
  }
- function planKnowledge(data,space,existing){validateKnowledge(data,space);let seen=new Set(existing.filter(r=>r.space===space).map(r=>JSON.stringify(r.pages))),fresh=[];for(let set of data.sets){let tag=JSON.stringify(set.pages);if(!seen.has(tag)){seen.add(tag);fresh.push(set.pages)}}return fresh}
- async function importKnowledge(data,space,build){validateKnowledge(data,space);return transaction('readwrite',async s=>{let existing=await request(s.getAll()),fresh=planKnowledge(data,space,existing);for(let pages of fresh)await request(s.add(record(space,pages,build(pages))));return fresh.length})}
+ function planKnowledge(data,space,existing,project=""){validateKnowledge(data,space,project);let seen=new Set(existing.filter(r=>sameScope(r,space,project)).map(r=>JSON.stringify(r.pages))),fresh=[];for(let set of data.sets){let tag=JSON.stringify(set.pages);if(!seen.has(tag)){seen.add(tag);fresh.push(set.pages)}}return fresh}
+ async function importKnowledge(data,space,build,project=""){validateKnowledge(data,space,project);return transaction('readwrite',async s=>{let existing=await request(s.getAll()),fresh=planKnowledge(data,space,existing,project);for(let pages of fresh)await request(s.add(record(space,pages,build(pages),project)));return fresh.length})}
  function cleanSources(items,minYear=0){
   const seen=new Map(),oneLine=x=>x.replace(/[\r\n\t]+/g,' ').trim()
   for(const item of items){

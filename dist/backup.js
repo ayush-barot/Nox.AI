@@ -6,7 +6,8 @@ const NoxBackup=(()=>{
  const list=(x,f)=>Array.isArray(x)&&x.every(f)
  const bot=x=>obj(x)&&str(x.name)&&str(x.rules)
  const page=x=>obj(x)&&str(x.name)&&str(x.text)&&(x.page==null||Number.isInteger(x.page))
- const file=x=>obj(x)&&str(x.name)&&(x.pages?list(x.pages,page):str(x.text))
+ const scoped=x=>x.project==null||str(x.project)
+ const file=x=>obj(x)&&scoped(x)&&str(x.name)&&(x.pages?list(x.pages,page):str(x.text))
  const link=x=>obj(x)&&str(x.name)&&str(x.url)&&/^https:\/\//i.test(x.url)
  const msg=(x,i)=>obj(x)&&x.role===(i%2?'assistant':'user')&&str(x.content)&&
  ['project','title','source'].every(k=>x[k]==null||str(x[k]))&&
@@ -33,7 +34,7 @@ const NoxBackup=(()=>{
  }
  return true
  }
- const validators=[x=>list(x,c=>c.length>0&&c.length%2===0&&list(c,msg)),x=>list(x,str),x=>list(x,bot),x=>list(x,file),str,str,x=>obj(x)&&['name','services','rate'].every(k=>x[k]==null||str(x[k])),x=>list(x,m=>obj(m)&&str(m.id)&&str(m.text)&&m.text.length<=400&&str(m.source)&&str(m.created)&&(m.enabled==null||typeof m.enabled==='boolean')),x=>list(x,f=>obj(f)&&str(f.id)&&str(f.name)&&f.name.length<=100&&str(f.text)&&f.text.length<=200000&&list(f.history,h=>obj(h)&&str(h.text)&&h.text.length<=200000&&str(h.time))&&f.history.length<=5)&&x.length<=30,x=>list(x,t=>obj(t)&&str(t.id)&&str(t.title)&&t.title.length<=6000&&Number.isFinite(t.at)&&typeof t.done==='boolean')&&x.length<=100,pages66]
+ const validators=[x=>list(x,c=>c.length>0&&c.length%2===0&&list(c,msg)),x=>list(x,str),x=>list(x,bot),x=>list(x,file),str,str,x=>obj(x)&&['name','services','rate'].every(k=>x[k]==null||str(x[k])),x=>list(x,m=>obj(m)&&scoped(m)&&str(m.id)&&str(m.text)&&m.text.length<=400&&str(m.source)&&str(m.created)&&(m.enabled==null||typeof m.enabled==='boolean')),x=>list(x,f=>obj(f)&&str(f.id)&&str(f.name)&&f.name.length<=100&&str(f.text)&&f.text.length<=200000&&list(f.history,h=>obj(h)&&str(h.text)&&h.text.length<=200000&&str(h.time))&&f.history.length<=5)&&x.length<=30,x=>list(x,t=>obj(t)&&str(t.id)&&str(t.title)&&t.title.length<=6000&&Number.isFinite(t.at)&&typeof t.done==='boolean')&&x.length<=100,pages66]
  function validate(b,space){
  requireValid(obj(b)&&b.format==='nox-workspace'&&b.version===1&&obj(b.data))
  if(b.space!==space)throw Error('Wrong workspace. Switch between Personal and Business before importing.')

@@ -44,7 +44,9 @@ const NoxContext=(()=>{
  let r=rows[Number(m[1]||m[2])-1]
  return r?[r]:[]
  }
- return {candidates,fit,followup,memoryText,reference}
+ function scoped(rows,scope){return scope===null?[]:rows.filter(v=>v&&((typeof v.project==='string'?v.project:v.project==null?'':null)===scope))}
+ function replaceScoped(rows,scope,next){if(scope===null)throw Error('Temporary chat cannot save context.');return [...rows.filter(v=>!scoped([v],scope).length),...next.map(v=>({...v,project:scope}))]}
+ return {candidates,fit,followup,memoryText,reference,scoped,replaceScoped}
 })()
 if(typeof module!=='undefined')module.exports=NoxContext
 
