@@ -141,3 +141,7 @@ Private cloud sync offers an explicit, optional **Space Pages** profile. Both de
 ### Local data overview (v61)
 
 Settings → Privacy & Data Controls → Local data overview displays allowlisted, account/workspace-scoped saved-data counts and UTF-8 text size estimates, plus current-tab draft counts and current cloud/memory eligibility. It does not inspect provider balances, other accounts, credential keys, original uploads, or browser-wide quota. A downloadable JSON report contains only these counts and status metadata, not chat/page content. Users can clear regular unsent text drafts from the current tab only after confirmation, without deleting saved conversations or pages. Backups and memory controls remain separately accessible.
+
+### Saved conversation branches (v62)
+
+When branching a saved conversation with a copied message prefix, Nox keeps the parent chat ID and fork point. Each side surfaces direct links to the original/children and a local comparison of matching text-prefix counts and the two latest assistant replies, with an optional plain-text download. Drafts remain separate and are recovered when navigating. Missing originals are labeled unavailable; branches are never silently deleted with a parent. Attachments and images are not compared. Old branches created before this release and edits of the first message may lack lineage; temporary branches remain unsaved. No provider request is used for comparison.

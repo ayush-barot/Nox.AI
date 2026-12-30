@@ -555,6 +555,7 @@ function render(){
  else if(!active.length&&!dot25)add('h1',temporary?'Temporary Chat':bot?.name||group||(business||workMode34?'What should we work on?':'What can I help with?'))
 
  for(let [i,m] of active.entries()){message(m,i);if(m.sources)for(let v of m.sources){let a=add('a',v.name);a.target='_blank';a.rel='noopener';a.href=v.url;add('br','')}references(m)}
+ window.NoxBranches70?.render()
  let a=document.querySelector('article');a.scrollTop=a.scrollHeight
 }
 let activeSet=''
@@ -1194,8 +1195,11 @@ function fork(i,retry,branch=false){
  if((doc||imageRefs35.length)&&!confirm(retry?'Retry using the currently attached files? Verify they match the original source.':'Create a branch without the current attachments? Reattach files as needed.'))return
  dot25=false;active=next
  if(active.length){
-  for(const k of ['dot25','chatId','title','pin','protected23','archived'])delete active[0][k]
-  if(!temporary){active[0].chatId=crypto.randomUUID();active[0].title='Branch · '+(meta(prev).title||prev[0].content).slice(0,60);chats=[active,...chats];persist()}
+  for(const k of ['dot25','chatId','title','pin','protected23','archived','branchFrom70','branchAt70'])delete active[0][k]
+  if(!temporary){
+   if(chats.includes(prev)){chatSlot67(prev,!!meta(prev).dot25,meta(prev).bot||null);active[0].branchFrom70=meta(prev).chatId;active[0].branchAt70=i}
+   active[0].chatId=crypto.randomUUID();active[0].title='Branch · '+(meta(prev).title||prev[0].content).slice(0,60);chats=[active,...chats];persist()
+  }
  }
  draftSlot67=temporary?'':(active.length?'chat:'+meta(active).chatId:nextSlot)
  if(!retry)clearFile()
@@ -3616,7 +3620,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='61.0',account=$('account')
+ const build='62.0',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
@@ -4521,3 +4525,4 @@ body.workPreview61 main{margin-right:min(51vw,840px)}
 
 <script src="pages66.js?v=59.1"></script>
 <script src="privacy69.js?v=61"></script>
+<script src="branches70.js?v=62"></script>

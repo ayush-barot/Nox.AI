@@ -10,7 +10,8 @@ const NoxBackup=(()=>{
  const link=x=>obj(x)&&str(x.name)&&str(x.url)&&/^https:\/\//i.test(x.url)
  const msg=(x,i)=>obj(x)&&x.role===(i%2?'assistant':'user')&&str(x.content)&&
  ['project','title','source'].every(k=>x[k]==null||str(x[k]))&&
- (x.bot==null||bot(x.bot))&&(x.sources==null||list(x.sources,link))&&
+ (x.branchFrom70==null||str(x.branchFrom70)&&x.branchFrom70.length>0&&x.branchFrom70.length<=120)&&
+ (x.branchAt70==null||Number.isSafeInteger(x.branchAt70)&&x.branchAt70>=1)&&(x.bot==null||bot(x.bot))&&(x.sources==null||list(x.sources,link))&&
  (x.refs==null||(obj(x.refs)&&str(x.refs.name)&&(x.refs.rows?list(x.refs.rows,page):str(x.refs.text))))
  const pageTitle66=v=>str(v)&&v.trim().length>0&&v.length<=140
  const pageText66=v=>str(v)&&v.length<=60000
