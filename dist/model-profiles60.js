@@ -3,10 +3,10 @@
  'use strict'
  const by=id=>document.getElementById(id)
  const profiles={
-  auto:{title:'Adaptive',summary:'Automatically balance everyday chat and deeper work.',tags:['Automatic routing','Flexible response length','Shared tools'],route:'auto',tools:['write','research','file','preview','image']},
-  storm:{title:'Advanced work',summary:'Complex coding, research, creative workflows and professional deliverables.',tags:['Deep routing','Code & apps','Research & documents','Multimedia tools'],route:'deep',tools:['research','code','preview','site','document','csv','image','video','voice','jobs','file']},
+  auto:{title:'Adaptive',summary:'Automatically balance everyday chat and deeper work.',tags:['Automatic routing','Flexible response length','Shared tools'],route:'auto',tools:['workpanel','website','write','research','file','image']},
+  storm:{title:'Advanced work',summary:'Complex coding, research, creative workflows and professional deliverables.',tags:['Deep routing','Code & apps','Research & documents','Multimedia tools'],route:'deep',tools:['workpanel','website','research','code','preview','document','csv','image','video','voice','jobs','file']},
   hammer:{title:'Quick everyday chat',summary:'Fast questions, translations and short summaries.',tags:['Fast routing','Short tasks','Low local memory use'],route:'fast',tools:['quick','translate','summary','file']},
-  iron:{title:'Engineering & development',summary:'Implementation, debugging and tests with runnable previews.',tags:['Deep routing','Code review','App testing'],route:'deep',tools:['code','debug','preview','site','canvas','python','file']},
+  iron:{title:'Engineering & development',summary:'Implementation, debugging and tests with runnable previews.',tags:['Deep routing','Code review','App testing'],route:'deep',tools:['website','code','debug','preview','canvas','python','file']},
   strange:{title:'Reasoning & research',summary:'Compare options, analyze evidence and verify assumptions.',tags:['Deep routing','Research','Evidence & analysis'],route:'deep',tools:['research','compare','file','csv','document','python']},
   cap:{title:'Planning & productivity',summary:'Turn goals into steps, drafts and scheduled tasks.',tags:['Adaptive cloud routing','Planning','Tasks & projects'],route:'auto',tools:['plan','tasks','jobs','projects','document']},
   widow:{title:'Brief & focused',summary:'Distill text into concise answers, rewrites and key points.',tags:['Fast routing','Concise replies','Summaries'],route:'fast',tools:['summary','rewrite','translate','file']},
@@ -49,6 +49,8 @@
   draft(text)
  }
  const tools={
+  workpanel:['Open work panel','Open the latest artifact or work launcher directly.',()=>window.NoxWork61?.openPanel()],
+  website:['Build a website','Describe what to build. A complete result opens automatically in the preview.',()=>start('Build a responsive interactive website for ')],
   quick:['Quick question','Open a fresh prompt, without changing your current chat.',()=>start('Answer briefly: ')],
   write:['Write or edit','Prepare a writing request.',()=>start('Help me write: ')],
   translate:['Translate','Prepare a translation request.',()=>start('Translate the following text into English: ')],
@@ -133,6 +135,35 @@
   }
   content.append(list,element('p','These tools are shortcuts. All shared tools remain available from the + menu. Nothing runs until you choose it.','muted60'))
  }
- window.NoxModeProfiles60={route,deep,engine}
+ const quickMenu=by('quick45'),plus=by('plus')
+ const featured={
+  auto:['website','write','research'],storm:['website','document','research','workpanel'],
+  hammer:['quick','translate','summary'],iron:['website','debug','preview'],
+  strange:['research','compare','csv'],cap:['plan','tasks','projects'],widow:['summary','rewrite','translate'],
+  hawk:['file','knowledge','library']
+ }
+ if(quickMenu&&plus){
+  const favorites=element('section','','modelActions62')
+  quickMenu.prepend(favorites)
+  const priorPlus=plus.onclick
+  plus.onclick=function(e){
+   if(busy||reading)return
+   favorites.replaceChildren(element('small','Recommended for '+mode24[1]))
+   for(const key of featured[mode24[0]]||featured.auto){
+    const [label,desc,work]=tools[key],b=element('button',label)
+    b.type='button';b.dataset.recommended62=key;b.title=desc
+    const unavailable=(key==='research'&&(temporary||business||dot25))||(key==='projects'&&(temporary||business))
+    b.disabled=unavailable;b.onclick=()=>{quickMenu.close();if(!busy&&!reading&&!preparing)work()}
+    favorites.append(b)
+   }
+   return priorPlus?.call(plus,e)
+  }
+ }
+ function capabilities(id){
+  const p=profiles[id]||profiles.auto
+  const available=(featured[id]||featured.auto).map(k=>tools[k][0]).join(', ')
+  return 'Current Nox preset: '+p.title+'. Recommended workflows: '+available+'. These are existing app tools, not separate AI weights. '
+ }
+ window.NoxModeProfiles60={route,deep,engine,capabilities}
  updatePicker()
 })()

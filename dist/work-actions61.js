@@ -77,6 +77,7 @@
   if(['pdf','docx','xlsx','pptx'].includes(docKind))return {kind:'document',title:({pdf:'PDF document',docx:'Word document',xlsx:'Spreadsheet',pptx:'Presentation'})[docKind],query:q,reply}
   return null
  }
+ function openPanel(){const item=latest();if(item)open(item);else hub()}
  function latest(){
   for(let i=active.length-1;i>=1;i--)if(active[i].role==='assistant'){
    const item=findArtifact(active[i-1]?.content||'',active[i],true)
@@ -225,6 +226,6 @@
   by('q').value=request;by('q').oninput();remember()
   return await Nox41.agent(request)
  }
- window.NoxWork61={classify,guide,html,findArtifact,card,afterReply,command,research,latest}
+ window.NoxWork61={classify,guide,html,findArtifact,card,afterReply,command,research,latest,openPanel}
  if(!busy&&active.some(m=>m.role==='user'&&classify(m.content)))render()
 })()

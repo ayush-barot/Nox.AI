@@ -23,7 +23,7 @@ with sync_playwright() as p:
      elif 'change the background' in query:answer='```html\n'+revised+'\n```'
      else:answer='```html\n'+html+'\n```'
      return r.fulfill(content_type='application/x-ndjson',body='\n'.join(json.dumps(v) for v in [{'type':'provider','name':'Fixture'},{'type':'chunk','text':answer},{'type':'done'}])+'\n')
-    return r.fulfill(json={'authenticated':True,'cloud':True,'version':'54.0','imageAvailable':True})
+    return r.fulfill(json={'authenticated':True,'cloud':True,'version':'54.1','imageAvailable':True})
    if not url.startswith(origin):return r.abort()
    f=root/(path or 'index.html')
    if f.is_file() and f.resolve().is_relative_to(root):return r.fulfill(path=f)

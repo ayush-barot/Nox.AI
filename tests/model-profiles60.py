@@ -28,7 +28,7 @@ with sync_playwright() as p:
     if req.method=='POST':
      requests.append(req.post_data_json)
      return r.fulfill(content_type='application/x-ndjson',body='\n'.join(json.dumps(v) for v in [{'type':'provider','name':'Fixture'},{'type':'chunk','text':'Verified test reply.'},{'type':'done'}])+'\n')
-    return r.fulfill(json={'authenticated':True,'cloud':True,'version':'53.0','imageAvailable':True})
+    return r.fulfill(json={'authenticated':True,'cloud':True,'version':'54.1','imageAvailable':True})
    if not req.url.startswith(origin):return r.abort()
    f=root/(path or 'index.html')
    if f.is_file() and f.resolve().is_relative_to(root):return r.fulfill(path=f)
@@ -51,7 +51,7 @@ with sync_playwright() as p:
    if w<700:
     box=d.bounding_box();assert box['width']>=400 and box['height']>=870,box
    d.get_by_role('button',name='Close model features').click()
-  pick('storm');d=features();d.locator('[data-tool60="preview"]').click();expect(page.locator('#preview49')).to_be_visible();page.locator('#preview49 button').first.click()
+  pick('storm');page.locator('#plus').click();expect(page.locator('#quick45')).to_contain_text('Recommended for Stormbreaker');expect(page.locator('#quick45 [data-recommended62="website"]')).to_be_visible();page.locator('#quick45 [data-recommended62="website"]').click();expect(page.locator('#q')).to_have_value(re.compile('Build a responsive interactive website'));page.locator('#q').fill('');d=features();d.locator('[data-tool60="preview"]').click();expect(page.locator('#preview49')).to_be_visible();page.locator('#preview49 button').first.click()
   pick('iron');d=features();d.locator('[data-tool60="debug"]').click();expect(page.locator('#q')).to_have_value(re.compile('Investigate this bug'))
   pick('hammer');d=features();d.locator('[data-tool60="translate"]').click();expect(page.locator('#q')).to_have_value(re.compile('Investigate this bug'))
   page.locator('#q').fill('Explain the architectural trade-offs of API pagination in detail.')
