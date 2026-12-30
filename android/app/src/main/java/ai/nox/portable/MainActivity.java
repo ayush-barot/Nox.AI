@@ -7,11 +7,14 @@ import android.net.Uri;
 import android.webkit.*;
 import android.widget.Toast;
 import java.util.ArrayList;
+import android.speech.RecognizerIntent;
+import org.json.JSONObject;
 
 /** Same-origin viewer. No native JS bridge or automatic permission grants. */
 public class MainActivity extends Activity {
  private static final String SITE="https://nox.devs.surf/";
- private static final int PICK=50;
+ private static final int PICK=50, DICTATE=51;
+ private boolean dictating;
  private WebView view;
  private ValueCallback<Uri[]> pending;
  private boolean multiple;
@@ -30,6 +33,7 @@ public class MainActivity extends Activity {
   setContentView(view);
   WebSettings s=view.getSettings();
   s.setJavaScriptEnabled(true);
+  s.setUserAgentString(s.getUserAgentString()+" NoxAndroid51");
   s.setDomStorageEnabled(true);
   s.setAllowFileAccess(false);
   s.setAllowContentAccess(false);
@@ -39,6 +43,22 @@ public class MainActivity extends Activity {
    @Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){
     Uri u=r.getUrl();
     if(allowed(u))return false;
+    if("noxvoice:dictate".equals(u.toString()) && r.isForMainFrame() && r.hasGesture()
+       && w.getUrl()!=null && allowed(Uri.parse(w.getUrl())) && !dictating){
+     new android.app.AlertDialog.Builder(MainActivity.this)
+       .setMessage("Use Android dictation? Your speech provider may process audio. Review the draft before sending.")
+       .setNegativeButton("Cancel",null)
+       .setPositiveButton("Dictate",(dialog,which)->{
+        Intent speech=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+          .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+          .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,1);
+        try{dictating=true;startActivityForResult(speech,DICTATE);}
+        catch(android.content.ActivityNotFoundException e){
+         dictating=false;Toast.makeText(MainActivity.this,"Use keyboard dictation",Toast.LENGTH_SHORT).show();
+        }
+       }).show();
+     return true;
+    }
     if(r.isForMainFrame()&&"https".equals(u.getScheme())&&r.hasGesture()){
      try{startActivity(new Intent(Intent.ACTION_VIEW,u));}
      catch(Exception e){Toast.makeText(MainActivity.this,"No browser available",Toast.LENGTH_SHORT).show();}
@@ -46,7 +66,7 @@ public class MainActivity extends Activity {
     return true;
    }
    @Override public void onPageStarted(WebView w,String url,android.graphics.Bitmap icon){
-    finishPicker(null);
+    dictating=false;finishPicker(null);
    }
   });
   view.setWebChromeClient(new WebChromeClient(){
@@ -77,6 +97,16 @@ public class MainActivity extends Activity {
  }
  @Override protected void onActivityResult(int request,int result,Intent data){
   super.onActivityResult(request,result,data);
+  if(request==DICTATE){
+   boolean active=dictating;dictating=false;
+   if(active && result==RESULT_OK && data!=null && view.getUrl()!=null && allowed(Uri.parse(view.getUrl()))){
+    ArrayList<String> words=data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+    if(words!=null && !words.isEmpty() && words.get(0)!=null){
+     view.evaluateJavascript("if(location.origin==='https://nox.devs.surf')window.noxDictation51?.("+JSONObject.quote(words.get(0))+")",null);
+    }
+   }
+   return;
+  }
   if(request!=PICK||pending==null)return;
   ArrayList<Uri> files=new ArrayList<>();
   if(result==RESULT_OK&&data!=null&&view.getUrl()!=null&&allowed(Uri.parse(view.getUrl()))){

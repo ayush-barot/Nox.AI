@@ -1,0 +1,81 @@
+import {get,put,del,head} from '@vercel/blob'
+import {randomBytes,createHash} from 'node:crypto'
+import {authenticated,seal47,unseal47} from './chat.mjs'
+
+const reply=(body,status=200)=>Response.json(body,{status,headers:{'cache-control':'no-store','x-content-type-options':'nosniff'}})
+const token=()=>randomBytes(32).toString('hex')
+const hash=v=>createHash('sha256').update(v).digest('hex')
+const valid=(v,n)=>typeof v==='string'&&v.trim()&&v.length<=n
+const conflict=()=>reply({error:'Project changed. Copy unsaved text and refresh before editing.'},409)
+const denied=()=>reply({error:'Project unavailable or access revoked.'},403)
+export default {async fetch(req){
+ if(req.method!=='POST'||req.headers.get('origin')!==new URL(req.url).origin||req.headers.get('x-nox-project')!=='51')return denied()
+ if(!authenticated(req))return reply({error:'Sign in to Nox Cloud first.'},401)
+ const secret=process.env.BLOB_READ_WRITE_TOKEN
+ if(!secret)return reply({error:'Project storage unavailable.'},503)
+ let b
+ try{
+  const raw=await req.text()
+  if(Buffer.byteLength(raw)>64000)return reply({error:'Request too large.'},413)
+  b=JSON.parse(raw)
+ }catch{return reply({error:'Expected JSON.'},400)}
+ const fresh=b?.op==='create'
+ const code=fresh?token()+'.'+token():b?.code
+ if(typeof code!=='string'||!/^([0-9a-f]{64})\.([0-9a-f]{64})$/.test(code))return denied()
+ const [id,key]=code.split('.'),path='nox/projects51/'+id+'.enc',who=hash(key)
+ let state,etag,invite
+ try{
+  if(fresh){
+   if(!valid(b.name,80))return reply({error:'Use a project name of 1–80 characters.'},400)
+   state={name:b.name.trim(),members:[{id:who,label:'Owner',role:'owner'}],items:[],revision:0,exp:Date.now()+90*86400000}
+  }else{
+   const before=await head(path)
+   const found=await get(path,{access:'private',useCache:false})
+   if(!found||found.statusCode!==200)return denied()
+   state=unseal47(secret,path,await new Response(found.stream).text())
+   if(!state)return denied()
+   etag=(await head(path)).etag
+   if(!etag||etag!==before.etag)return conflict()
+  }
+  const actor=state.members.find(m=>m.id===who)
+  if(!actor)return denied()
+  const view=()=>({name:state.name,role:actor.role,revision:state.revision,items:state.items,exp:state.exp,
+    ...(actor.role==='owner'?{members:state.members}:{}),...(fresh?{code}:{}),...(invite?{invite}:{})})
+  if(b.op==='read')return reply(view())
+  if(!fresh){
+   if(actor.role==='viewer'||(['invite','revoke','delete'].includes(b.op)&&actor.role!=='owner'))return denied()
+   if(b.revision!==state.revision)return conflict()
+   switch(b.op){
+    case 'invite':{
+     if(!valid(b.label,48)||!['editor','viewer'].includes(b.role)||state.members.length>=24)return reply({error:'Choose a role and a name. Limit 24 members.'},400)
+     const access=token()
+     invite=id+'.'+access
+     state.members.push({id:hash(access),label:b.label.trim(),role:b.role})
+     break
+    }
+    case 'revoke':{
+     const index=state.members.findIndex(m=>m.id===b.member&&m.role!=='owner')
+     if(index<0)return denied()
+     state.members.splice(index,1);break
+    }
+    case 'add':
+     if(!['task','note','chat'].includes(b.kind)||!valid(b.text,12000)||state.items.length>=200)return reply({error:'Use 1–12,000 characters. Limit 200 entries.'},400)
+     state.items.push({id:token(),author:actor.label,time:Date.now(),kind:b.kind,text:b.text.trim(),done:false});break
+    case 'toggle':{
+     const task=state.items.find(v=>v.id===b.item&&v.kind==='task')
+     if(!task)return reply({error:'Unknown task.'},400)
+     task.done=!task.done;break
+    }
+    case 'delete':await del(path,{ifMatch:etag});return reply({removed:true})
+    default:return reply({error:'Unknown operation.'},400)
+   }
+  }
+  state.revision++
+  if(Buffer.byteLength(JSON.stringify(state))>500000)return reply({error:'Project full. Start another board.'},413)
+  await put(path,seal47(secret,path,state),{access:'private',contentType:'text/plain',addRandomSuffix:false,allowOverwrite:!fresh,...(etag?{ifMatch:etag}:{})})
+  return reply(view(),fresh?201:200)
+ }catch(e){
+  if(/notfound/i.test(e.name+' '+e.message))return denied()
+  return /precondition|already exists/i.test(e.name+' '+e.message)?conflict():reply({error:'Private project storage unavailable.'},503)
+ }
+}}

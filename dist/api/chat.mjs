@@ -115,7 +115,7 @@ async function* lines(body){
 export default {async fetch(req){
  const parsed47=new URL(req.url)
  if(req.method==='GET'&&parsed47.searchParams.has('state'))return callbackHandler47(req,parsed47)
- if(req.method==='GET')return reply({cloud:enabled(),authenticated:authenticated(req),syncSession:authenticated(req)?owner47(req):null,accessRequired:true,imageAvailable:imageEnabled(),imageEditing:imageEnabled(),version:'50.0',setup:enabled()?'ready':(process.env.NOX_ACCESS_CODE||'').length<16?'access-code-missing-or-too-short':'provider-configuration-missing'});
+ if(req.method==='GET')return reply({cloud:enabled(),authenticated:authenticated(req),syncSession:authenticated(req)?owner47(req):null,accessRequired:true,imageAvailable:imageEnabled(),imageEditing:imageEnabled(),version:'51.0',setup:enabled()?'ready':(process.env.NOX_ACCESS_CODE||'').length<16?'access-code-missing-or-too-short':'provider-configuration-missing'});
  if(req.method!=='POST')return reply({error:'Method not allowed'},405);
  if(req.headers.get('origin')!==new URL(req.url).origin)return reply({error:'Origin denied'},403);
  if(req.headers.get('x-nox-session-action')==='logout'){
@@ -225,7 +225,7 @@ async function sync41(body){
  if(++syncRequests>24)return reply({error:'Sync rate limit. Retry in a minute.'},429)
  const path='nox/v1/'+body.id+'.enc'
  try{
-  const {get,put,del}=await import('@vercel/blob')
+  const {get,put,del,head}=await import('@vercel/blob')
   const read=async name=>get(name,{access:'private',useCache:false})
   if(body.op==='probe'){
    const name='nox/probes/'+randomBytes(20).toString('hex')
@@ -241,11 +241,17 @@ async function sync41(body){
    const result=await read(path)
    if(!result)return reply({empty:true})
    if(result.statusCode!==200||!result.blob.etag)throw Error('Read failed')
-   if(body.etag===result.blob.etag){
+   const etag=(await head(path)).etag
+   const normalize=t=>String(t).replace(/^"|"$/g,'')
+   if(!etag||normalize(result.blob.etag)!==normalize(etag)){
     await result.stream?.cancel().catch(()=>{})
-    return reply({unchanged:true,etag:result.blob.etag})
+    return reply({error:'Cloud changed while reading. Retry sync.'},409)
    }
-   return reply({data:await new Response(result.stream).text(),etag:result.blob.etag})
+   if(body.etag===etag){
+    await result.stream?.cancel().catch(()=>{})
+    return reply({unchanged:true,etag})
+   }
+   return reply({data:await new Response(result.stream).text(),etag})
   }
   const {data,etag}=body
   if(typeof data!=='string'||data.length<40||data.length>3000000||!/^[A-Za-z0-9+/]+={0,2}$/.test(data)||typeof etag!=='string'||etag.length>128||/[\r\n*]/.test(etag))return reply({error:'Invalid snapshot'},400)

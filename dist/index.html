@@ -301,6 +301,11 @@ main.dot25 .hello25 p{color:var(--muted);font-size:14px}
 <dialog id=research><button class=close>Close</button><h2>Research papers</h2><small>Search published work on Crossref. Only your search terms are sent. Selected titles and abstracts are used as chat context.</small><input id=topic placeholder="Search papers by topic"><button id=lookup class=primary>Search</button><button id=usePapers disabled>Use selected sources</button><div id=papers></div></dialog>
 <dialog id=voice><button class=close>Close</button><h2>Voice chat</h2><p>Take turns speaking with Nox. Your browser may send audio to its speech service. Responses are spoken aloud.</p><select id=language><option value=en-IN>English (India)</option><option value=hi-IN>Hindi</option><option value=gu-IN>Gujarati</option><option value=mr-IN>Marathi</option><option value=en-US>English (US)</option></select><label> Speed <select id=rate46><option value="0.8">0.8×</option><option selected value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select></label>
 <label style="display:block;margin:12px"><input type="checkbox" checked id="handsFree46"> Listen after each reply</label>
+<div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:10px 0">
+<label>Voice <select id=voice51 style="max-width:180px"><option value="">System default</option></select></label>
+<button id=mute51 hidden aria-pressed="false">Mute mic</button>
+<button id=copy51>Copy transcript</button></div>
+<details><summary>Session transcript</summary><p id=log51 style="text-align:left;white-space:pre-wrap;max-height:25dvh;overflow:auto"></p></details>
 <button id=pause46 hidden>Pause</button><button id=interrupt46 hidden>Interrupt and speak</button>
 <div id=voiceState role=status>Ready</div><div id=transcript></div><button id=listen class=primary>Start conversation</button><button id=quiet>End conversation</button></dialog>
 <dialog id=dataDesk style="width:min(800px,96vw)"><button class=close>Close</button><h2>Data analysis</h2><p>Local CSV analysis · blanks are excluded from numeric calculations. No AI model required.</p><small id=dataInfo></small><div id=dataSummary style="overflow:auto"></div><h3>Group totals</h3><label>Group by <select id=dataGroup></select></label> <label>Sum of <select id=dataValue></select></label><div id=dataBars></div><p id=dataWarning></p><button id=dataExport class=primary>Download summary CSV</button><button id=dataInsert>Insert summary in chat</button></dialog><dialog id=runner><button class=close>Close</button><h2>Python</h2><small>Runs locally in a separate browser worker. Review code before running it. Use trusted code only. Standard library, no package installs.</small><textarea id=runCode spellcheck=false aria-label="Python code">revenue = 8000
@@ -1153,8 +1158,18 @@ $('preview').onclick=()=>{let f=document.querySelector('iframe');f.hidden=false;
 $('download').onclick=()=>{let a=add('a','',document.body);a.download='Nox-canvas.txt';a.href=URL.createObjectURL(new Blob([$('editor').value]));a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 $('insert').onclick=()=>{if(busy)return;$('q').value=$('editor').value.slice(0,6000);$('pad').close();$('q').focus()}
 let recognition
+if(navigator.userAgent.includes('NoxAndroid51')){
+ window.noxDictation51=text=>{
+  const q=$('q')
+  if(typeof text!=='string'||busy||reading||document.querySelector('dialog[open]'))return
+  const value=q.value+(q.value?' ':'')+text
+  if(q.maxLength>0&&value.length>q.maxLength)return notice('Dictation too long. Your draft is unchanged.')
+  draft(value)
+ }
+}
 $('mic').onclick=()=>{
  if(busy)return
+ if(window.noxDictation51){location.href='noxvoice:dictate';return}
  if(recognition)return recognition.stop()
  let R=window.SpeechRecognition||window.webkitSpeechRecognition
  if(!R)return notice('Dictation unavailable in this browser.')
@@ -1423,23 +1438,58 @@ $('usePapers').onclick=()=>{
 }
 function openVoice(){
  if(busy||reading||recognition)return
- $('voice').showModal()
+ voices51();$('voice').showModal()
 }
 $('voiceOpen').onclick=openVoice
-let voiceEpoch46=0,paused46=false
+let voiceEpoch46=0,paused46=false,muted51=false
+function voices51(){
+ const pick=$('voice51'),last=pick.value,lang=$('language').value.split('-')[0]
+ pick.replaceChildren(new Option('System default',''))
+ for(const v of window.speechSynthesis?.getVoices?.()||[]){
+  if(v.lang.split(/[-_]/)[0]===lang)pick.add(new Option(v.name+' · '+v.lang,v.voiceURI))
+ }
+ if([...pick.options].some(o=>o.value===last))pick.value=last
+}
+$('language').onchange=voices51
+window.speechSynthesis?.addEventListener?.('voiceschanged',voices51)
+function transcript51(name,text){
+ const log=$('log51')
+ log.textContent=((log.textContent||'')+name+' · '+text+'\n\n').slice(-60000)
+ log.scrollTop=log.scrollHeight
+}
+$('copy51').onclick=async()=>{
+ const text=$('log51').textContent
+ if(!text){$('voiceState').textContent='No transcript yet.';return}
+ try{await navigator.clipboard.writeText(text);$('voiceState').textContent='Transcript copied.'}
+ catch{$('voiceState').textContent='Open the session transcript to select the text.'}
+}
+function mic51(muted){
+ muted51=muted
+ $('mute51').textContent=muted?'Unmute mic':'Mute mic'
+ $('mute51').setAttribute?.('aria-pressed',String(muted))
+}
+$('mute51').onclick=()=>{
+ if(!speechOn)return
+ mic51(!muted51)
+ if(muted51){
+  const r=ear;ear=null;r?.abort()
+  $('voiceState').textContent='Microphone muted'
+ }else if(!busy&&$('pause46').hidden)listenTurn()
+ else $('voiceState').textContent='Microphone ready for next turn'
+}
 function voiceControls46(speaking=false){
  $('pause46').hidden=$('interrupt46').hidden=!speaking
  $('pause46').textContent='Pause'
  paused46=false
 }
 function quiet(msg='Conversation ended'){
- voiceEpoch46++;speechOn=false
+ voiceEpoch46++;speechOn=false;mic51(false);$("mute51").hidden=true
  const old=ear;ear=null;old?.abort()
  window.speechSynthesis?.cancel();voiceControls46()
  $('voiceState').textContent=msg;$('listen').disabled=false
 }
 $('quiet').onclick=()=>quiet()
-$('voice').onclose=()=>quiet()
+$('voice').onclose=()=>{quiet();$('log51').textContent='';$('transcript').textContent=''}
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&speechOn)quiet('Voice stopped while Nox is in the background.')})
 $('pause46').onclick=()=>{
  if(!speechOn||$('pause46').hidden)return
@@ -1453,6 +1503,7 @@ $('interrupt46').onclick=()=>{
  voiceEpoch46++;speechSynthesis.cancel();voiceControls46();listenTurn()
 }
 function listenTurn(){
+ if(muted51){$('voiceState').textContent='Microphone muted';return}
  if(!speechOn||!$('voice').open)return
  if($('q').value||busy||reading)return quiet('Finish your draft or current task before speaking.')
  const R=window.SpeechRecognition||window.webkitSpeechRecognition
@@ -1469,7 +1520,7 @@ function listenTurn(){
   ear=null
   if($('q').value||busy||reading)return quiet('Draft preserved. Finish it before resuming voice.')
   $('voiceState').textContent='Thinking…'
-  draft(t);$('q').form.requestSubmit()
+  transcript51('You',t);draft(t);$('q').form.requestSubmit()
   if(!busy&&speechOn&&$('voiceState').textContent==='Thinking…')quiet('Check the chat for the next step.')
  }
  try{r.start()}catch{quiet('Could not start microphone.')}
@@ -1477,11 +1528,11 @@ function listenTurn(){
 $('listen').onclick=()=>{
  if(busy||!$('model').value)return quiet('Wait for chat and select a language model.')
  if(window.composerMode45?.())return quiet('Remove the selected chat tool before starting voice.')
- speechOn=true;$('listen').disabled=true;listenTurn()
+ speechOn=true;$('mute51').hidden=false;$('listen').disabled=true;listenTurn()
 }
 function speakTurn(answer){
  if(!speechOn||!$('voice').open)return
- $('transcript').textContent=answer;$('voiceState').textContent='Speaking…'
+ transcript51('Nox',answer);$('transcript').textContent=answer;$('voiceState').textContent='Speaking…'
  const serial=++voiceEpoch46
  const parts=answer.replace(/`{3}[\s\S]*?`{3}/g,' Code shown in chat. ').replace(/https?:\/\/\S+/g,' link ').replace(/[*#|`]/g,' ').match(/.{1,180}(?:\s|$)|\S{1,180}/g)||[]
  voiceControls46(true)
@@ -1489,6 +1540,8 @@ function speakTurn(answer){
   if(serial!==voiceEpoch46||!speechOn)return
   if(!parts.length){voiceControls46();if($('handsFree46').checked)listenTurn();else quiet('Ready for another turn.');return}
   const u=new SpeechSynthesisUtterance(parts.shift())
+  const selected=window.speechSynthesis.getVoices?.().find(v=>v.voiceURI===$('voice51').value)
+  if(selected)u.voice=selected
   u.lang=$('language').value;u.rate=Number($('rate46').value)
   u.onend=next;u.onerror=()=>{if(serial===voiceEpoch46)quiet('Voice playback stopped.')}
   speechSynthesis.speak(u)
@@ -3417,7 +3470,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='50.0',account=$('account')
+ const build='51.0',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
@@ -3569,6 +3622,8 @@ form #mode45:not([hidden]){display:flex;align-items:center;width:fit-content;bor
  item('Canvas','write',()=>$('draw').click())
  const jobs48=item('Background jobs','tools',()=>$('background48').showModal())
  item('Private app previews','code',()=>window.NoxPreview49.list())
+ item('Private cloud sync','tools',()=>$('sync46').showModal())
+ item('Shared projects','tools',()=>window.openProjects51())
  item('More tools','tools',()=>$('tools').click())
  plus.onclick=()=>{
   if(busy||reading)return
@@ -3588,6 +3643,7 @@ form #mode45:not([hidden]){display:flex;align-items:center;width:fit-content;bor
 </script>
 
 <script src="./previews49.js"></script>
+<script src="./projects51.js"></script>
 <script>
 ;(()=>{
  const url=new URL(location.href),action=url.searchParams.get('open')

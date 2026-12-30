@@ -1,5 +1,7 @@
 # Nox.AI
 
+[v51 mobile and collaboration guide](QA-v51.md)
+
 [v50 review and remaining work](QA-v50.md)
 
 **An AI assistant platform in active development by Aayush Barot.**
