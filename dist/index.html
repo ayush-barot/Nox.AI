@@ -3491,7 +3491,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='52.3',account=$('account')
+ const build='52.4',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
@@ -3532,7 +3532,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
  }
  action(account,'Test microphone locally',async()=>{
   if(!navigator.mediaDevices?.getUserMedia||!window.AudioContext){status.textContent='Microphone test unavailable in this browser.';return}
-  if(!confirm('Check microphone volume locally for five seconds? No audio is saved or sent.'))return
+  if(!$('account').querySelector('#micConsent58')&&!confirm('Check microphone volume locally for five seconds? No audio is saved or sent.'))return
   let stream,ctx
   try{
    ctx=new AudioContext();await ctx.resume()
@@ -3847,10 +3847,10 @@ form #mode45:not([hidden]){display:flex;align-items:center;width:fit-content;bor
   if(tag==='button'){n.type='button';n.dataset.stay44='yes'}
   return n
  }
- const labels={home:'Settings',person:'Profile & Account',look:'Appearance',prefs:'Personalization',voice:'Voice',bell:'Notifications',lock:'Privacy & Data Controls',archive:'Archived Chats',cloud:'Cloud & Storage',tools:'Advanced',about:'About Nox'}
+ const labels={home:'Settings',person:'Profile & Account',look:'Appearance',prefs:'Personalization',voice:'Voice',bell:'Notifications',lock:'Privacy & Data Controls',archive:'Archived Chats',cloud:'Cloud & Storage',tools:'Advanced',mic58:'Microphone test',about:'About Nox'}
  const bar=node(panel,'div','bar57'),back=node(bar,'button'),title=node(bar,'h2'),close=node(bar,'button'),body=node(panel,'div','content57')
  title.id='heading57';title.tabIndex=-1
- back.append(glyph('back'));back.setAttribute('aria-label','Back to Settings');back.onclick=()=>show('home')
+ back.append(glyph('back'));back.setAttribute('aria-label','Back to Settings');back.onclick=()=>show(page==='mic58'?'tools':'home')
  close.append(glyph('close'));close.setAttribute('aria-label','Close Settings');close.onclick=()=>dialog.close()
  let page='home',group,scroll=0
  function section(){group=node(body,'div','group57')}
@@ -3862,10 +3862,66 @@ form #mode45:not([hidden]){display:flex;align-items:center;width:fit-content;bor
   const arrow=glyph('next');arrow.classList.add('arrow57');b.append(arrow)
   return b
  }
- function launch(id){dialog.close();$(id).click()}
+ // Keep the desktop dialogs and their original close/cleanup handlers.
+ function return58(key){
+  if(!mobile()||document.querySelector('dialog[open]'))return
+  layout();show(key);dialog.showModal();title.focus({preventScroll:true})
+ }
+ function screen58(d,key,parent){
+  if(!mobile()||!d.open||d.classList.contains('page58'))return
+  const heading=d.querySelector('h2'),label=heading?.textContent||'Settings'
+  const oldClose=[...d.children].find(n=>n.matches('button')&&['Close','Cancel'].includes(n.textContent.trim()))
+  d.classList.add('page58')
+  heading?.classList.add('old58');if(d.id!=='end22')oldClose?.classList.add('old58')
+  const bar=node(d,'div','bar58'),back=node(bar,'button')
+  node(bar,'strong','',label)
+  const exit=node(bar,'button')
+  d.prepend(bar);d.scrollTop=0
+  back.append(glyph('back'));back.setAttribute('aria-label','Back')
+  exit.append(glyph('close'));exit.setAttribute('aria-label','Close settings')
+  let returning=false
+  function dismiss(goBack){
+   returning=goBack
+   if(oldClose)oldClose.click();else d.close()
+  }
+  back.onclick=()=>dismiss(true);exit.onclick=()=>dismiss(false)
+  const cancel=e=>{if(!e.defaultPrevented){e.preventDefault();dismiss(true)}}
+  function nested(e){
+   if(e.target.closest('.bar58'))return
+   const next=document.querySelector('dialog[open]:not(.page58):not(#account)')
+   if(next&&next!==d)screen58(next,key,d)
+  }
+  d.addEventListener('cancel',cancel)
+  d.addEventListener('click',nested)
+  d.addEventListener('close',()=>{
+   d.removeEventListener('cancel',cancel);d.removeEventListener('click',nested)
+   d.classList.remove('page58');bar.remove()
+   oldClose?.classList.remove('old58');heading?.classList.remove('old58')
+   if(!mobile()||document.querySelector('dialog[open]'))return
+   if(!returning&&!['edit22','wallDialog43','box'].includes(d.id))return
+   if(parent&&['workspace22','help22','transfer'].includes(parent.id)){
+    parent.showModal();screen58(parent,key);return
+   }
+   return58(key)
+  },{once:true})
+ }
+ function visit58(button){
+  const key=page
+  const asyncScreen=button.textContent.trim()==='Home background'?$('wallDialog43'):button.textContent.trim()==='Connect Cloud AI'?$('cloudSetup29'):null
+  if(asyncScreen){
+   const watch=new MutationObserver(()=>{if(asyncScreen.open){watch.disconnect();screen58(asyncScreen,key)}})
+   watch.observe(asyncScreen,{attributes:true,attributeFilter:['open']})
+   setTimeout(()=>watch.disconnect(),5000)
+  }
+  button.click()
+  const child=document.querySelector('dialog[open]:not(#account)')
+  if(child)screen58(child,key)
+ }
+ function launch(id){dialog.close();visit58($(id))}
+
  function existing(name,label=name){
   const b=Array.from(dialog.children).find(el=>el.tagName==='BUTTON'&&el.textContent.trim()===name)
-  if(b&&!b.hidden)row(label,()=>b.click())
+  if(b&&!b.hidden)row(label,()=>visit58(b))
  }
  function link(id,label){if($(id))row(label,()=>launch(id))}
  function read(key){try{return localStorage.getItem(ns+'mobile57.'+key)}catch{return null}}
@@ -3890,6 +3946,7 @@ form #mode45:not([hidden]){display:flex;align-items:center;width:fit-content;bor
  function show(key){
   if(page==='home'&&key!=='home')scroll=body.scrollTop
   page=key;body.replaceChildren();title.textContent=labels[key]
+  back.setAttribute('aria-label',key==='mic58'?'Back to Advanced':'Back to Settings')
   back.style.visibility=key==='home'?'hidden':'visible'
   section()
   if(key==='home'){
@@ -3927,20 +3984,32 @@ form #mode45:not([hidden]){display:flex;align-items:center;width:fit-content;bor
    link('prefs','Manage memory');existing('Private connections');link('transferButton','Backup & restore')
    note('Chat history and preferences are stored in this browser. Cloud chat sends messages and recent context to AI providers.')
   }else if(key==='archive'){
-   link('archive',archived?'Return to recent chats':'View archived chats')
-   note('Open the chat list to browse and restore archived conversations.')
+   const saved=chats.filter(c=>meta(c).archived)
+   if(!saved.length)note('No archived chats in this workspace.')
+   for(const c of saved){
+    const line=node(group,'div','archive58'),m=meta(c)
+    const view=node(line,'button','',m.title||m.content||'Chat')
+    view.onclick=()=>{if(allowSwitch50()){dialog.close();openChat(c)}}
+    const restore=node(line,'button','','Restore')
+    restore.onclick=()=>{change23(c,v=>v.archived=false);show('archive')}
+   }
   }else if(key==='cloud'){
    existing('Private cloud sync');link('transferButton','Backup & restore')
    note('Back up important chats before removing website data.')
   }else if(key==='tools'){
-   for(const name of ['Test chat keyboard','Test microphone locally','Connect Cloud AI','Background jobs','Live video and audio','Analyze video file','Private app previews'])existing(name)
+   existing('Test chat keyboard')
+   row('Test microphone locally',()=>show('mic58'))
+   for(const name of ['Connect Cloud AI','Background jobs','Live video and audio','Analyze video file','Private app previews'])existing(name)
    link('refresh','Model manager')
+  }else if(key==='mic58'){
+   existing('Test microphone locally','Start 5-second microphone test')
+   note('Nox checks the microphone volume on this device. No audio is saved or sent. Allow microphone access only when you want to start.').id='micConsent58'
   }else if(key==='about'){
    existing('Check for updates');link('helpBtn22','Help')
    const update=Array.from(dialog.children).find(b=>b.tagName==='BUTTON'&&b.textContent==='Update Nox')
    if(update){const button=row('Update Nox',()=>update.click());button.id='update57';button.hidden=update.hidden;button.style.display=update.hidden?'none':'flex'}
   }
-  if(['about','tools','cloud'].includes(key)&&status)note(status.textContent).id='build57'
+  if(['about','tools','cloud','mic58'].includes(key)&&status)note(status.textContent).id='build57'
   body.scrollTop=key==='home'?scroll:0
   if(dialog.open)title.focus({preventScroll:true})
  }
@@ -3971,7 +4040,50 @@ form #mode45:not([hidden]){display:flex;align-items:center;width:fit-content;bor
  new MutationObserver(labelTrigger).observe($('identity22').querySelector('strong'),{childList:true})
  trigger.onclick=e=>{if(!mobile())return original.call(trigger,e);open()}
  $('settings22').onclick=()=>{$('account22').hidePopover();open()}
- dialog.addEventListener('cancel',e=>{if(mobile()&&page!=='home'){e.preventDefault();show('home')}})
+ dialog.addEventListener('cancel',e=>{if(mobile()&&page!=='home'){e.preventDefault();back.click()}})
  matchMedia('(max-width:700px)').addEventListener('change',()=>{labelTrigger();if(dialog.open){layout();if(mobile())show('home')}})
 })()
 </script>
+<style>
+@media(max-width:700px){
+ html body dialog.page58[open]{
+  --surface58:#202023;--ink58:#f7f7fa;--sub58:#b7b7bf;--bg58:#101011;
+  box-sizing:border-box;position:fixed!important;inset:var(--phoneY,0px) 0 auto!important;
+  width:100%!important;max-width:none!important;height:var(--phoneH,100dvh)!important;max-height:none!important;
+  margin:0!important;padding:0 max(18px,env(safe-area-inset-right)) calc(26px + env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))!important;
+  border:0!important;border-radius:0!important;box-shadow:none!important;overflow:auto!important;
+  background:var(--bg58)!important;color:var(--ink58)!important;
+  font:400 16px/1.48 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;text-align:left;
+  scrollbar-width:none;overflow-wrap:anywhere;overscroll-behavior:contain;scroll-padding-top:calc(72px + env(safe-area-inset-top))
+ }
+ html body.light dialog.page58[open]{--surface58:white;--ink58:#171719;--sub58:#66666e;--bg58:#f4f4f8}
+ dialog.page58 .bar58{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;
+  position:sticky;z-index:4;top:0;margin:0 -10px 16px;padding:calc(env(safe-area-inset-top) + 6px) 0 7px;
+  background:var(--bg58);box-shadow:0 1px 0 #8882}
+ dialog.page58 .bar58 strong{text-align:center;letter-spacing:-.35px;font-size:17px;font-weight:650;line-height:1.22}
+ dialog.page58 .bar58 button{display:grid;place-items:center;height:44px;width:44px;min-height:44px;border:0;background:transparent;color:inherit;padding:0;margin:0}
+ dialog.page58 .bar58 svg{width:24px;height:24px}
+ dialog.page58 .bar58 button:last-child svg{background:var(--surface58);border-radius:50%;width:34px;height:34px;padding:7px}
+ dialog.page58>.old58{display:none!important}
+ dialog.page58 :is(input,select,textarea,video,pre,img,iframe){box-sizing:border-box;max-width:100%;min-width:0}
+ dialog.page58 :is(input,textarea,select):not([type=checkbox],[type=range],[type=radio]){font-size:16px;min-height:44px;border-radius:12px}
+ dialog.page58 input[type=file]{width:100%;padding:9px;font-size:14px}
+ dialog.page58 :is(button,summary){min-height:44px;white-space:normal;overflow-wrap:anywhere}
+ dialog.page58>button:not(.primary,.old58,[hidden]){background:var(--surface58);color:var(--ink58);border-radius:14px;margin:4px 0;padding:10px 14px;width:100%;text-align:left}
+ dialog.page58>button.primary,dialog.page58#wallDialog43 #wallApply43{width:100%;text-align:center;border-radius:14px;min-height:48px;margin:12px 0}
+ dialog.page58>details{background:var(--surface58);margin:8px 0;padding:4px 14px;border-radius:16px}
+ dialog.page58>details summary{padding:11px 0;font-weight:550}
+ dialog.page58>p,dialog.page58>small,dialog.page58 details p{font-size:14px;line-height:1.5;color:var(--sub58)}
+ dialog.page58>h3{font-size:17px;margin:22px 0 8px}
+ dialog.page58#wallDialog43 #wallPreview43{height:clamp(150px,30dvh,285px);border-radius:20px}
+ dialog.page58#wallDialog43 #wallChoices43{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ dialog.page58 #wallChoices43 button{background:var(--surface58);border-radius:14px}
+ dialog.page58#box>label,dialog.page58#edit22>label{display:block;margin:12px 0}
+ dialog.page58 #transferList label{min-height:44px;display:flex;align-items:center;gap:12px}
+ dialog.page58 #transferList input{margin:0}
+ #settings57 .archive58{display:flex;align-items:center;gap:6px;padding:4px 12px;border-bottom:1px solid var(--rule57)}
+ #settings57 .archive58 button{min-height:44px;padding:6px}
+ #settings57 .archive58 button:first-child{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #settings57 .archive58 button:last-child{color:var(--accent57)}
+}
+</style>
