@@ -3359,6 +3359,8 @@ window.Nox41=(()=>{
  }
  return {agent,shortcuts,neural,memory,intent,guide,attach}
 })()
+// Restored messages were initially rendered before the file handlers registered.
+if(!busy&&active.some(m=>m.role==='user'&&Nox41.intent(m.content)))render()
 
 </script>
 <style>
