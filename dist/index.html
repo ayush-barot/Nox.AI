@@ -3490,7 +3490,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='52.2',account=$('account')
+ const build='52.2.1',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
@@ -3705,6 +3705,10 @@ form #mode45:not([hidden]){display:flex;align-items:center;width:fit-content;bor
  main:not(.dot25) #thread .code33 pre{font-size:13px;scrollbar-width:thin}
  body #side{width:min(85vw,352px);max-width:none;border:0;border-radius:0 22px 22px 0;padding-inline:12px;overscroll-behavior:contain}
  #side>button,#side .line>button,#side #recent .title23,#side #settings{min-height:44px;font-size:15px}
+ #side .row23{height:46px;border-radius:13px}
+ #side .row23 button{height:44px;width:36px}
+ #side .row23 .dots23{font-size:15px}
+ body #quick45 button[data-mode="image"]{display:none}
  #side #find{font-size:16px;min-height:44px}
  #side #sideScroll{overscroll-behavior:contain;scrollbar-width:none}
  body #side:not([hidden])+#scrim{background:#0006}
