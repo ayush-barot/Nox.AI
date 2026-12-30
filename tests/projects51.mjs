@@ -51,4 +51,8 @@ assert.equal((await call({op:'read',code:editor})).status,403)
 assert(!JSON.stringify([...blobs.values()]).includes('Run tests'))
 assert.equal((await call({op:'delete',code,revision:6})).status,200)
 assert.equal((await call({op:'read',code:viewer})).status,403)
+deps.get=async()=>{throw Object.assign(Error('Private blob not found'),{statusCode:404})}
+const absent=new Function(...Object.keys(deps),source)(...Object.values(deps))
+const missing=await absent.fetch(new Request(origin+'/api/projects',{method:'POST',headers:{origin,cookie,'x-nox-project':'51'},body:JSON.stringify({op:'read',code})}))
+assert.equal(missing.status,403)
 console.log('PASS board access, invitations, separate sessions, revision checks, revocation and removal')

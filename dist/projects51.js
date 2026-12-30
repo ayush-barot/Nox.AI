@@ -31,13 +31,18 @@
  dialog.onclose=reset
  window.addEventListener('nox:local47',()=>dialog.close())
  async function run(op,data={}){
-  if(!cloudAccess||!cloudHost||temporary)throw Error('Sign in to Nox Cloud from a regular chat first.')
+  if(!cloudAccess||!cloudHost||temporary){home();note.textContent='Sign in to Nox Cloud from a regular chat first.';return}
   const serial=epoch
   note.textContent='Connecting…'
   const body={op,code,revision:project?.revision,...data}
   const r=await fetch('/api/projects',{method:'POST',headers:{'content-type':'application/json','x-nox-project':'51'},body:JSON.stringify(body),signal:AbortSignal.timeout(25000)})
-  const p=await r.json()
+  const p=await r.json().catch(()=>({error:'Invalid project response.'}))
   if(serial!==epoch||!dialog.open)return
+  if([401,403,404,410].includes(r.status)){
+   home()
+   note.textContent=p.error||'This board is unavailable. Check your access.'
+   return
+  }
   if(!r.ok)throw Error(p.error||'Could not update this project.')
   if(p.removed){home();return}
   code=p.code||body.code

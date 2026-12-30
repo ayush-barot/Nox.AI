@@ -18,6 +18,8 @@ with sync_playwright() as pw:
                 return route.fulfill(json={'authenticated':True,'cloud':True,'version':'51.0'})
             if path=='api/projects':
                 body=request.post_data_json
+                if body['op']=='read':
+                    return route.fulfill(status=403,json={'error':'Project unavailable or access revoked.'})
                 if body['op']=='add':
                     items.append({'id':'1','text':body['text'],'kind':body['kind'],'done':False,'author':'Owner','time':123456789})
                 if body['op']=='toggle': items[0]['done']=True
@@ -41,6 +43,10 @@ with sync_playwright() as pw:
         page.get_by_text('Add task',exact=True).click()
         page.get_by_text('Mark done',exact=True).click()
         expect(page.get_by_text('Reopen',exact=True)).to_be_visible()
+        page.locator('#projects51').get_by_role('button',name='Refresh',exact=True).click()
+        expect(page.locator('#projects51')).to_contain_text('access revoked')
+        expect(page.locator('#projects51')).not_to_contain_text('Verify on mobile')
+        expect(page.locator('#projects51 textarea')).to_have_count(0)
         page.locator('#projects51 button').first.click()
         page.evaluate("openVoice()")
         page.click('#listen')

@@ -29,13 +29,15 @@ export default {async fetch(req){
    if(!valid(b.name,80))return reply({error:'Use a project name of 1–80 characters.'},400)
    state={name:b.name.trim(),members:[{id:who,label:'Owner',role:'owner'}],items:[],revision:0,exp:Date.now()+90*86400000}
   }else{
-   const before=await head(path)
+   const before=b.op==='read'?null:await head(path)
    const found=await get(path,{access:'private',useCache:false})
    if(!found||found.statusCode!==200)return denied()
    state=unseal47(secret,path,await new Response(found.stream).text())
    if(!state)return denied()
-   etag=(await head(path)).etag
-   if(!etag||etag!==before.etag)return conflict()
+   if(b.op!=='read'){
+    etag=(await head(path))?.etag
+    if(!etag||etag!==before?.etag)return conflict()
+   }
   }
   const actor=state.members.find(m=>m.id===who)
   if(!actor)return denied()
@@ -75,7 +77,7 @@ export default {async fetch(req){
   await put(path,seal47(secret,path,state),{access:'private',contentType:'text/plain',addRandomSuffix:false,allowOverwrite:!fresh,...(etag?{ifMatch:etag}:{})})
   return reply(view(),fresh?201:200)
  }catch(e){
-  if(/notfound/i.test(e.name+' '+e.message))return denied()
+  if(e.statusCode===404||e.status===404||/not[ _-]?found|does not exist|no such blob/i.test(e.name+' '+e.message))return denied()
   return /precondition|already exists/i.test(e.name+' '+e.message)?conflict():reply({error:'Private project storage unavailable.'},503)
  }
 }}
