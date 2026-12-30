@@ -703,11 +703,13 @@ async function cloudGenerate(messages,out){
   const instruction41=Nox41.guide(messages.at(-1).content)
   const latest44=messages.at(-1).content
   base[0].content+=' Lead with the answer. Respond naturally to the user’s actual goal. Use the previous turns to resolve follow-ups and keep the user’s constraints. Keep simple answers short. For complex tasks give concrete steps and verify any numbers. Do not invent evidence, dates, task completion, or results. If details are essential ask one clear question. Use Markdown headings, lists or tables only when useful.'
-  if(replyPreference31()==='Auto'&&/\b(?:mujhe?i?|mere|meri|mera|kya|kaise|batao|btao|krdo|karna|krna|karo|kro|nahi|nhi|hai|hain|chahiye|chaiye|kitne|kitna|samjhao|bhi|isme|wala|huva|aap)\b/i.test(latest44)&&!/[ऀ-ॿ]/.test(latest44))base[0].content+=' Unless another language or script was explicitly requested, use casual Roman Hinglish in Latin letters throughout, including headings. Avoid Devanagari.'
+  if(replyPreference31()==='Auto'&&/\b(?:mujhei?|mujhe|mujhei|ab|liye|dikhao|hisaab|pehle|bache|chahiye|toh|ky|kuch|krke|tum|raha|aur|mei|mein|mere|meri|mera|kya|kaise|batao|btao|krdo|karna|krna|karo|kro|nahi|nhi|hai|hain|chahiye|chaiye|kitne|kitna|samjhao|bhi|isme|wala|huva|aap)\b/i.test(latest44)&&!/[ऀ-ॿ]/.test(latest44))base[0].content+=' Unless another language or script was explicitly requested, use casual Roman Hinglish in Latin letters throughout, including headings. Avoid Devanagari.'
   base[0].content+=Nox41.memory(messages.at(-1).content)
   if(instruction41)base[0].content+=' Override previous formatting instructions. '+instruction41
   if(!instruction41)base[0].content+=' '+['Respond in at most two sentences unless explicitly asked for more.','Keep the answer concise.','Give a balanced answer with relevant detail.','Explain the details with a useful example.','Explain thoroughly, with relevant examples and caveats.'][Number(range24.value)]
   if(!instruction41&&mode24[0]==='auto'&&deep40(messages.at(-1).content))base[0].content+=' Check assumptions and calculations. Give the result, supporting evidence and concrete verification steps. Identify uncertainties.'
+  const multi44=mode24[0]==='auto'&&(base.length>2||latest44.length>100||/\d|\b(table|logic|steps|explain|samjhao|hisaab)\b/i.test(latest44))
+  if(multi44&&!instruction41)base[0].content+=' On follow-ups, retain prior facts and apply only the changes requested. When quantities change, check the direction of each change and recompute the running balance. Verify the final answer agrees with any table. Preserve the user’s original script unless explicitly asked to change it.'
   const context=[base[0],base.at(-1)];let used=context.reduce((n,m)=>n+m.content.length,0);
   if(used>16000)throw Error('Cloud message too long. Shorten the prompt.');
   for(let i=base.length-2;i>=2;i-=2){
@@ -715,7 +717,7 @@ async function cloudGenerate(messages,out){
    if(pair[0].role!=='user'||pair[1].role!=='assistant'||used+n>38000||pair.some(m=>m.content.length>16000))continue;
    context.splice(1,0,...pair);used+=n;
   }
-  const resp=await fetch('/api/chat',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({messages:context,deep:['strange','iron','storm'].includes(mode24[0])||deep40(messages.at(-1).content),maxTokens:instruction41||deep40(latest44)||messages.at(-1).content.startsWith('Write a concise research brief about ')?3000:[512,2048,2304,2600,3000][Number(range24.value)]||1024}),signal:ctrl.signal});
+  const resp=await fetch('/api/chat',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({messages:context,deep:multi44||['strange','iron','storm'].includes(mode24[0])||deep40(messages.at(-1).content),maxTokens:instruction41||deep40(latest44)||messages.at(-1).content.startsWith('Write a concise research brief about ')?3000:[512,2048,2304,2600,3000][Number(range24.value)]||1024}),signal:ctrl.signal});
   if(resp.status===401){cloudAccess=false;cloudConsent=false;updateCloudMode();showCloudSetup('Session expired. Sign in again.');throw Error('Session expired. Your draft is retained.');}
   if(!resp.ok||!resp.body)throw Error('Cloud AI unavailable ('+resp.status+').');
   const reader=resp.body.getReader(),decoder=new TextDecoder();let buffer='';
@@ -1178,7 +1180,7 @@ matchMedia('(max-width:700px)').onchange=()=>{
  if(!busy&&!reading)render()
 }
 
-$('account').addEventListener('click',e=>{if(e.target.closest('button'))$('account').close()},true)
+$('account').addEventListener('click',e=>{if(e.target.closest('button:not([data-stay44])'))$('account').close()},true)
 document.body.classList.toggle('light',mobile()?localStorage.noxPhoneTheme!=='dark':localStorage.theme==='light')
 $('theme').onclick=()=>localStorage[mobile()?'noxPhoneTheme':'theme']=document.body.classList.toggle('light')?'light':'dark'
 $('plus').onclick=$('tools').onclick=e=>{
@@ -2898,7 +2900,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='44.1',account=$('account')
+ const build='44.2',account=$('account')
  const status=add('small','Nox '+build,account)
  status.style.display='block'
  const update=action(main,'Update Nox',()=>{
@@ -2919,14 +2921,14 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
    if(!busy&&!reading&&!cloudSigning&&cloudMode&&!info.authenticated){cloudConsent=cloudAccess=false;updateCloudMode()}
   }catch{status.textContent='Nox '+build+' · Could not check connection'}
  }
- action(account,'Check for updates',()=>check(true))
+ action(account,'Check for updates',()=>check(true)).dataset.stay44='yes'
  if(cloudHost)action(account,'Connect Cloud AI',async()=>{
   if(busy||reading)return
   if(temporary||doc||business){status.textContent='Open a regular chat without attachments first.';return}
   if(cloudMode&&cloudAccess){status.textContent='Nox '+build+' · Cloud connected';return}
   account.close();cloudMode=true;updateCloudMode();await initCloud30()
   if(cloudAccess)try{localStorage.setItem(cloudModeKey,'cloud')}catch{}
- })
+ }).dataset.stay44='yes'
  document.addEventListener('visibilitychange',()=>check())
  window.addEventListener('pageshow',e=>{if(e.persisted)check()})
  window.addEventListener('online',()=>check(true))

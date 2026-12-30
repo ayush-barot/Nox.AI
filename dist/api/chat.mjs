@@ -113,7 +113,7 @@ async function* lines(body){
  finally{try{await reader.cancel()}catch{}reader.releaseLock()}
 }
 export default {async fetch(req){
- if(req.method==='GET')return reply({cloud:enabled(),authenticated:authenticated(req),accessRequired:true,imageAvailable:imageEnabled(),imageEditing:imageEnabled(),version:'44.1',setup:enabled()?'ready':(process.env.NOX_ACCESS_CODE||'').length<16?'access-code-missing-or-too-short':'provider-configuration-missing'});
+ if(req.method==='GET')return reply({cloud:enabled(),authenticated:authenticated(req),accessRequired:true,imageAvailable:imageEnabled(),imageEditing:imageEnabled(),version:'44.2',setup:enabled()?'ready':(process.env.NOX_ACCESS_CODE||'').length<16?'access-code-missing-or-too-short':'provider-configuration-missing'});
  if(req.method!=='POST')return reply({error:'Method not allowed'},405);
  if(req.headers.get('origin')!==new URL(req.url).origin)return reply({error:'Origin denied'},403);
  if(req.headers.get('x-nox-session-action')==='logout')return Response.json({authenticated:false},{headers:{...headers,'set-cookie':cookieName+'=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict'}});
@@ -162,7 +162,9 @@ export default {async fetch(req){
    let started=false,finished=false;
    const send=(v)=>{if(!lifetime.signal.aborted)controller.enqueue(enc.encode(JSON.stringify(v)+'\n'))};
    try{
-    for(const p of providers(input.deep)){
+    const chain=providers(input.deep)
+    if(input.deep&&chain[0]?.name==='Groq')chain.splice(1,0,{...chain[0],model:'openai/gpt-oss-20b'})
+    for(const p of chain){
      if(vision&&p.name==='Groq')continue;
      if(lifetime.signal.aborted)break;
      const attempt=new AbortController(),cancel=()=>attempt.abort();
