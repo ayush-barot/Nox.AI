@@ -2895,14 +2895,13 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
  #thread nav button{min-height:36px;min-width:32px}
  main:not(.dot25) form #q{max-height:min(135px,26dvh)!important;font-size:17px!important}
  main.empty:not(.dot25):not(.business34) #footnote{display:block!important;order:6;font-size:11px;margin:0 0 6px}
- html:has(#q:focus) body{padding-bottom:0}
- html:has(#q:focus) main.empty:not(.dot25):not(.business34) #footnote{display:none!important}
+ html.phoneTyping main.empty:not(.dot25):not(.business34) #footnote{display:none!important}
  dialog input:not([type=checkbox]),dialog textarea{font-size:16px}
 }
 </style>
 <script>
 ;(()=>{
- const build='44.4',account=$('account')
+ const build='44.5',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
@@ -2943,9 +2942,6 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
  }
  action(account,'Check for updates',()=>check(true)).dataset.stay44='yes'
  window.addEventListener('load',()=>check(),{once:true})
- main.addEventListener('click',e=>{
-  if(mobile()&&document.activeElement===$('q')&&!e.target.closest('form,button,a,input,select,textarea,[contenteditable]')&&!window.getSelection()?.toString())$('q').blur()
- })
  if(cloudHost)action(account,'Connect Cloud AI',async()=>{
   if(busy||reading)return
   if(temporary||doc||business){status.textContent='Open a regular chat without attachments first.';return}
