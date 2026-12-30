@@ -1,4 +1,5 @@
 /* User-provided, read-only service tokens. Fixed endpoints only; never exposed to models. */
+import {createHash} from 'node:crypto'
 import {authenticated, owner47, seal47, unseal47} from './chat.mjs'
 const baseHeaders={'cache-control':'no-store','x-content-type-options':'nosniff'}
 const respond=(b,status=200,headers={})=>Response.json(b,{status,headers:{...baseHeaders,...headers}})
@@ -12,10 +13,40 @@ const nameFor=n=>'__Host-nox_meta83_'+n
 const get=(req,n)=>(req.headers.get('cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(nameFor(n)+'='))?.slice(nameFor(n).length+1)
 const cookie=(n,v,ttl)=>nameFor(n)+'='+v+'; Path=/; Max-Age='+ttl+'; HttpOnly; Secure; SameSite=Strict'
 const ctx=(req,n)=>'metadata83/'+owner47(req)+'/'+n
-async function read(cfg,token){
+async function providerRead(cfg,token){
  const r=await fetch(cfg.url,{method:cfg.body?'POST':'GET',headers:{Authorization:'Bearer '+token,Accept:'application/json',...(cfg.body?{'content-type':'application/json'}:{})},...(cfg.body?{body:JSON.stringify(cfg.body)}:{}),redirect:'error',signal:AbortSignal.timeout(12000)})
  if(!r.ok)throw Object.assign(Error(r.status===401||r.status===403?'Token rejected or required scope missing. Check the service settings.':r.status===429?'Provider rate limited this request. Try again later.':'Provider request failed.'),{status:r.status===401||r.status===403?403:r.status===429?429:502})
- return cfg.extract(await r.json()).filter(x=>typeof x==='string').slice(0,15).map(x=>x.slice(0,240))
+ return r.json()
+}
+async function read(cfg,token){return cfg.extract(await providerRead(cfg,token)).filter(x=>typeof x==='string').slice(0,15).map(x=>x.slice(0,240))}
+const label=x=>typeof x==='string'?x.slice(0,240):''
+const fingerprint=s=>createHash('sha256').update(s.token+'\0'+s.exp).digest('hex')
+const selectCtx=(req,n)=>ctx(req,n)+'/selected91'
+const airId=x=>typeof x==='string'&&/^app[A-Za-z0-9]{10,32}$/.test(x)
+const folderPath=x=>typeof x==='string'&&x.startsWith('/')&&x.length<=1024&&!/[\u0000-\u001f]/.test(x)
+async function browse(req,n,key,s,selection){
+ const seal=(id,name,depth)=>seal47(key,selectCtx(req,n),{id,name,depth,session:fingerprint(s),exp:Math.min(s.exp,Date.now()+300000)})
+ const choose=(items,depth)=>items.slice(0,15).map(({name,id,kind})=>({name:label(name),kind,...(id&&depth<4?{selection:seal(id,label(name),depth)}:{})})).filter(x=>x.name)
+ if(n==='airtable'){
+  if(selection){
+   if(!airId(selection.id))throw Object.assign(Error('Invalid selected base.'),{status:400})
+   const raw=await providerRead({url:'https://api.airtable.com/v0/meta/bases/'+selection.id+'/tables'},s.token)
+   if(!Array.isArray(raw.tables))throw Error('Invalid provider response')
+   const items=raw.tables.slice(0,15).filter(t=>label(t.name)).map(t=>label(t.name)+' · '+(Array.isArray(t.fields)?t.fields.slice(0,12).map(f=>label(f.name)+' ('+label(f.type)+')').join(', ')+(t.fields.length>12?' …':''):'No field metadata').trim()).map(x=>x.slice(0,480))
+   return {title:selection.name,items,limited:raw.tables.length>15||raw.tables.some(t=>t.fields?.length>12)}
+  }
+  const raw=await providerRead(configs.airtable,s.token)
+  if(!Array.isArray(raw.bases))throw Error('Invalid provider response')
+  return {title:'Accessible bases',choices:choose(raw.bases.filter(b=>airId(b.id)).map(b=>({name:b.name,id:b.id,kind:'Base'})),0),limited:!!raw.offset||raw.bases.length>15}
+ }
+ if(n==='dropbox'){
+  if(selection&&!folderPath(selection.id))throw Object.assign(Error('Invalid selected folder.'),{status:400})
+  const raw=await providerRead({...configs.dropbox,body:{path:selection?.id||'',recursive:false,limit:15}},s.token)
+  if(!Array.isArray(raw.entries))throw Error('Invalid provider response')
+  const items=raw.entries.filter(f=>['file','folder'].includes(f['.tag'])).map(f=>({name:f.name,id:f['.tag']==='folder'&&folderPath(f.path_lower)?f.path_lower:null,kind:f['.tag']==='folder'?'Folder':'File'}))
+  return {title:selection?.name||'Root folder',choices:choose(items,selection?selection.depth+1:0),limited:!!raw.has_more||items.length>15}
+ }
+ throw Object.assign(Error('Unsupported metadata browser.'),{status:400})
 }
 export default {async fetch(req){
  if(req.method!=='POST'||req.headers.get('origin')!==new URL(req.url).origin||req.headers.get('x-nox-connector')!=='83'||!(req.headers.get('content-type')||'').startsWith('application/json'))return respond({error:'Invalid request.'},403)
@@ -44,8 +75,16 @@ export default {async fetch(req){
    const exp=Date.now()+1800000,value=seal47(key,ctx(req,n),{token:b.token,exp})
    return respond({connected:true,expiresAt:exp},200,{'set-cookie':cookie(n,value,1800)})
   }
-  if(b.op!=='list')return respond({error:'Unknown operation.'},400)
+  if(!['list','browse','inspect'].includes(b.op))return respond({error:'Unknown operation.'},400)
   if(!session)return respond({error:'Connect this plugin first.'},401)
-  return respond({items:await read(cfg,session.token)})
+  if(b.op==='list')return respond({items:await read(cfg,session.token)})
+  if(!['airtable','dropbox'].includes(n))return respond({error:'Unsupported metadata browser.'},400)
+  let selection=null
+  if(b.op==='inspect'){
+   if(typeof b.selection!=='string'||b.selection.length>3500||b.confirm!==true)return respond({error:'Choose and confirm a displayed item first.'},400)
+   selection=unseal47(key,selectCtx(req,n),b.selection)
+   if(!selection||selection.session!==fingerprint(session)||!Number.isInteger(selection.depth)||selection.depth<0||selection.depth>3)return respond({error:'Selection expired or invalid. Browse again.'},409)
+  }
+  return respond(await browse(req,n,key,session,selection))
  }catch(e){return respond({error:e.status?e.message:'Provider response unavailable.'},e.status||502)}
 }}

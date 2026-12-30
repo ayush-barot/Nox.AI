@@ -1,7 +1,7 @@
 ;(()=>{
  const cfg={
-  airtable:['Airtable','schema.bases:read','Accessible base names only. Select only intended bases when creating your token.','https://airtable.com/create/tokens'],
-  dropbox:['Dropbox','files.metadata.read','Root file and folder names only. Use an app-folder token if possible.','https://www.dropbox.com/developers/apps'],
+  airtable:['Airtable','schema.bases:read','Accessible base names and selected table/field schema only. Select only intended bases when creating your token.','https://airtable.com/create/tokens'],
+  dropbox:['Dropbox','files.metadata.read','Read-only file and folder names in selected folders. Use an app-folder token if possible.','https://www.dropbox.com/developers/apps'],
   hubspot:['HubSpot','crm.objects.companies.read','Company names only. Create a private app with only this scope.','https://developers.hubspot.com/docs/guides/apps/private-apps/overview'],
   survey:['SurveyMonkey','surveys_read','Survey names only. Draft tokens may expire; production private apps may require a paid plan. Do not upgrade unless you choose to.','https://developer.surveymonkey.com/']
  }
@@ -16,6 +16,22 @@
  async function call(b){const r=await fetch('/api/connector-tokens',{method:'POST',headers:{'content-type':'application/json','x-nox-connector':'83'},body:JSON.stringify(b),signal:AbortSignal.timeout(20000)});const v=await r.json();if(!r.ok)throw Error(v.error||'Provider unavailable.');return v}
  function lock(v){locked=v;for(const e of d.querySelectorAll('button,input'))e.disabled=v}
  async function run(fn){if(locked)return;lock(true);try{await fn()}catch(e){status.textContent=e.message}finally{lock(false)}}
+ async function browse91(output,id,name,selection=null){
+  const result=await call(selection?{op:'inspect',provider:id,selection,confirm:true}:{op:'browse',provider:id})
+  output.replaceChildren();make('h4',result.title||'Read-only metadata',output)
+  if(result.limited)make('p','Showing a bounded subset; more metadata may exist in the provider.',output)
+  if(selection)button('Back to root',output,()=>run(()=>browse91(output,id,name)))
+  if(Array.isArray(result.choices)){
+   for(const entry of result.choices){
+    const row=make('div','',output);make('p',entry.kind+' · '+entry.name,row)
+    if(entry.selection)button((id==='airtable'?'Inspect schema: ':'Open folder: ')+entry.name,row,()=>run(async()=>{
+     if(!confirm('Read metadata for '+entry.name+'? No records or file contents are downloaded.'))return
+     await browse91(output,id,name,entry.selection)
+    }))
+   }
+   window.NoxPlugin85?.render(output,name+' / '+result.title,result.choices.map(e=>e.kind+' · '+e.name),d)
+  }else if(Array.isArray(result.items))window.NoxPlugin85?.render(output,name+' / '+result.title,result.items,d)
+ }
  async function refresh(){
   const my=++epoch;status.textContent='Checking sessions…';list.replaceChildren()
   const v=await call({op:'status'});if(!d.open||my!==epoch)return
@@ -29,6 +45,7 @@
     make('p','Session expires '+new Date(c.expiresAt).toLocaleTimeString(),row)
     const output=make('div','',row)
     button('View metadata',row,()=>run(async()=>{output.replaceChildren();const result=await call({op:'list',provider:id});make('p','Read-only names',output);window.NoxPlugin85?.render(output,name,result.items,d)}))
+    if(['airtable','dropbox'].includes(id))button(id==='airtable'?'Browse base schemas':'Browse folders',row,()=>run(()=>browse91(output,id,name)))
     button('Disconnect local session',row,()=>run(async()=>{if(!confirm('Disconnect '+name+' from Nox? Revoke the token in the provider’s settings separately.'))return;await call({op:'disconnect',provider:id});await refresh()}))
    }else{
     const token=make('input','',row);token.type='password';token.autocomplete='off';token.setAttribute('aria-label',name+' access token');token.placeholder='Paste scoped access token inside Nox'
