@@ -21,8 +21,8 @@ const NoxSession=(()=>{
  function restore(store,key,chats){
  try{
  let d=JSON.parse(store.getItem(key)||'{}')
- return {chat:chats.find(c=>c[0]?.chatId&&c[0].chatId===d.id)||[],draft:typeof d.draft==='string'?d.draft:'',model:['mini','qwen',''].includes(d.model)?d.model:'mini'}
- }catch{return {chat:[],draft:'',model:'mini'}}
+ const chat=chats.find(c=>c[0]?.chatId&&c[0].chatId===d.id);return {chat:chat||[],draft:(!d.id||chat)&&typeof d.draft==='string'?d.draft:'',slot:typeof d.slot==='string'?d.slot:'',model:['mini','qwen',''].includes(d.model)?d.model:'mini'}
+ }catch{return {chat:[],draft:'',slot:'',model:'mini'}}
  }
  function attempt(info,start){
  let first=null,ready=null,end=null,status='running',files=new Map()

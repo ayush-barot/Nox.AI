@@ -559,10 +559,37 @@ function render(){
 }
 let activeSet=''
 function clearFile(){resetImageRefs35();activeSet='';dataReport=null;resetIndex();$('ragOptions').hidden=true;citations=[];$('stats').hidden=true;doc='';$('file').value='';$('label').textContent='';$('remove').hidden=true}
-function openChat(c,isDot=!!meta(c).dot25){if(busy||reading)return;dot25=isDot;if(temporary){init24();restoreLength24()}active=c;bot=meta(c).bot||null;temporary=false;notice('');clearFile();$('q').value='';if(mobile())sidebar(true);render();if(c.at(-1)?.refs)notice('Saved excerpts only. Use saved excerpts or reattach original files for new questions.')}
+function chatSlot67(c,isDot=false,agent=null){
+ if(c.length&&chats.includes(c)){
+  if(!meta(c).chatId){meta(c).chatId=crypto.randomUUID();persist()}
+  return 'chat:'+meta(c).chatId
+ }
+ return 'new:'+JSON.stringify([isDot?'dot':'chat',isDot?'':group,agent?.name||''])
+}
+const draftPrefix67=ns+'nox.draft67.'
+let draftSlot67=''
+function readDraft67(slot){try{return sessionStorage.getItem(draftPrefix67+slot)||''}catch{return ''}}
+function writeDraft67(slot,text){
+ if(!slot)return true
+ try{if(text)sessionStorage.setItem(draftPrefix67+slot,text);else sessionStorage.removeItem(draftPrefix67+slot);return true}catch{return false}
+}
+function stashDraft67(){return temporary||(!chats.includes(active)&&active.length)?true:writeDraft67(draftSlot67,$('q').value)}
+function forgetDraft67(c){if(meta(c).chatId)writeDraft67('chat:'+meta(c).chatId,'')}
+function openChat(c,isDot=!!meta(c).dot25,opt={}){
+ if(busy||reading)return false
+ if(!temporary&&!stashDraft67()&&!confirm('Tab storage is full. Leave without saving this draft?'))return false
+ if(temporary){init24();restoreLength24()}
+ dot25=isDot;active=c;bot=opt.bot||meta(c).bot||null;temporary=!!opt.temporary
+ draftSlot67=temporary?'':chatSlot67(c,isDot,bot)
+ notice('');clearFile();$('q').value=temporary?'':readDraft67(draftSlot67)
+ if(mobile())sidebar(true);render()
+ if(c.at(-1)?.refs)notice('Saved excerpts only. Use saved excerpts or reattach original files for new questions.')
+ else if($('q').value)notice('Draft restored in this tab.')
+ return true
+}
 $('fresh').onclick=()=>{if(allowSwitch50())openChat([])}
 $('menu').onclick=()=>$('side').hidden=!$('side').hidden
-$('del').onclick=()=>{if(meta(active).protected23)return notice('Unlock this chat in the sidebar before deleting.');if(!busy&&active.length&&confirm('Delete this chat and saved excerpts?')){chats=chats.filter(c=>c!==active);persist();openChat([])}}
+$('del').onclick=()=>{if(meta(active).protected23)return notice('Unlock this chat in the sidebar before deleting.');if(!busy&&active.length&&confirm('Delete this chat and saved excerpts?')){forgetDraft67(active);chats=chats.filter(c=>c!==active);persist();openChat([])}}
 function getMemories(){try{let a=JSON.parse(localStorage[ns+'memories']||'[]');return Array.isArray(a)?a.filter(x=>x&&typeof x.text==='string'&&typeof x.id==='string'):[]}catch{return []}}
 function writeMemories(list){try{localStorage[ns+'memories']=JSON.stringify(list);return true}catch{notice('Browser storage full. Memory not saved.');return false}}
 function addMemory(text,source){let list=getMemories();text=String(text).trim();if(!text||text.length>400||list.length>=50)return alert('Enter up to 400 characters. Maximum 50 saved memories.');if(list.some(x=>x.text===text))return notice('Already saved as memory.');if(writeMemories([...list,{id:crypto.randomUUID(),text,source,created:new Date().toISOString(),enabled:true}]))notice('Memory saved locally.')}
@@ -602,16 +629,27 @@ const attempts=[]
 function showDiagnostics(){ $('diagnostics').textContent=attempts.length?attempts.slice(-8).map(NoxSession.describeAttempt).join('\n\n'):'No model attempts yet.' }
 const gate=NoxSession.gate(),sessionKey=ns+'nox.tab.v1'
 function remember(){
+ try{if(temporary){sessionStorage.removeItem(dotKey25);NoxSession.save(sessionStorage,sessionKey,true,{});return}
  sessionStorage.setItem(dotKey25,dot25?'1':'0')
- if(!temporary&&active.length&&chats.includes(active)&&!active[0].chatId){
- active[0].chatId=crypto.randomUUID();persist()
- }
- NoxSession.save(sessionStorage,sessionKey,temporary,{id:meta(active).chatId,draft:$('q').value,model:$('model').value})
+ if(active.length&&chats.includes(active)){
+  const slot=chatSlot67(active,dot25,bot)
+  if(draftSlot67&&draftSlot67!==slot)writeDraft67(draftSlot67,'')
+  draftSlot67=slot
+ }else if(!draftSlot67)draftSlot67=chatSlot67(active,dot25,bot)
+ writeDraft67(draftSlot67,$('q').value)
+ NoxSession.save(sessionStorage,sessionKey,false,{id:meta(active).chatId,draft:$('q').value,slot:draftSlot67,model:$('model').value})
+ }catch{}
 }
 function resume(){
  if(location.hash==='#business-example'||location.hash==='#files'||location.hash==='#backup')return
  let saved=NoxSession.restore(sessionStorage,sessionKey,chats)
- active=saved.chat;bot=meta(active).bot||null;$('q').value=saved.draft;$('model').value=saved.model
+ active=saved.chat;bot=meta(active).bot||null
+ dot25=!!meta(active).dot25||(!active.length&&sessionStorage.getItem(dotKey25)==='1')
+ draftSlot67=active.length?chatSlot67(active,dot25,bot):(saved.slot.startsWith('new:')?saved.slot:chatSlot67([],dot25,bot))
+ if(!active.length&&!saved.slot.startsWith('chat:')&&draftSlot67.startsWith('new:')){
+  try{const [kind,project,agent]=JSON.parse(draftSlot67.slice(4));dot25=kind==='dot';group=projects.includes(project)?project:'';bot=[...agents,{name:'Writing assistant',rules:'You are an editor. Improve clarity and preserve meaning.'},{name:'Code tutor',rules:'Explain programming with short working examples.'}].find(b=>b.name===agent)||null}catch{}
+ }
+ $('q').value=active.length||saved.slot.startsWith('new:')||saved.draft?saved.draft:readDraft67(draftSlot67);$('model').value=saved.model
  if(active.length||saved.draft)notice(active.at(-1)?.refs?'Saved chat restored. Use saved excerpts or reattach files for new questions.':'Restored in this tab')
  else $('model').onchange()
 }
@@ -898,7 +936,7 @@ $('ragLibrary').onclick=()=>{$('knowledge').close();$('library').click()}
 $('ragDemo').onclick=()=>{
  $('knowledge').close()
  if(temporary||doc||$('q').value){if(!confirm('Open sample documents in a new chat? The current draft will close.'))return}
- openChat([]);select24('hawk')
+ if(!openChat([])||($('q').value&&!confirm('Replace the existing new-chat text draft with this sample?')))return;select24('hawk')
  attachPages([{name:'Sample proposal.txt',text:'The client approved a project budget of ₹80,000 for the storefront. The initial deposit is 25%.'},{name:'Sample schedule.txt',text:'Storefront delivery is due on 15 March. The review meeting is on 10 March.'}])
  draft('What is the approved budget and delivery date?')
  document.querySelector('form').requestSubmit()
@@ -1148,14 +1186,25 @@ function message(m,i){
 async function copy(t){try{await navigator.clipboard.writeText(t);notice('Copied')}catch{notice('Select the text to copy it manually.')}}
 function fork(i,retry,branch=false){
  if(retry&&active[i+1]?.refs&&!doc)return notice('Reattach the source files or use saved excerpts before regenerating this answer.')
- dot25=false;let prev=active;active=structuredClone(prev.slice(0,i))
- if(active.length){delete active[0].dot25;delete active[0].chatId;delete active[0].title;delete active[0].pin;delete active[0].protected23;delete active[0].archived}
- $('q').value=branch?'':prev[i].content
- render();notice('New branch · Original kept');$('q').focus()
+ const prev=active,next=structuredClone(prev.slice(0,i)),nextText=branch?'':prev[i].content
+ if(!temporary&&!stashDraft67()&&!confirm('Tab storage is full. Leave without saving this draft?'))return
+ if(temporary&&$('q').value&&!confirm('Replace this unsent temporary draft?'))return
+ const nextSlot=chatSlot67([],false,bot)
+ if(!temporary&&!next.length&&readDraft67(nextSlot)&&!confirm('Replace the existing unsent new-chat draft with this edited prompt? The original chat is kept.'))return
+ if((doc||imageRefs35.length)&&!confirm(retry?'Retry using the currently attached files? Verify they match the original source.':'Create a branch without the current attachments? Reattach files as needed.'))return
+ dot25=false;active=next
+ if(active.length){
+  for(const k of ['dot25','chatId','title','pin','protected23','archived'])delete active[0][k]
+  if(!temporary){active[0].chatId=crypto.randomUUID();active[0].title='Branch · '+(meta(prev).title||prev[0].content).slice(0,60);chats=[active,...chats];persist()}
+ }
+ draftSlot67=temporary?'':(active.length?'chat:'+meta(active).chatId:nextSlot)
+ if(!retry)clearFile()
+ $('q').value=nextText
+ render();notice(temporary?'Temporary branch · Not saved':'New branch · Original kept');$('q').focus()
  if(retry)document.querySelector('form').requestSubmit()
 }
 $('stop').onclick=()=>{cancelled=true;inflight?.();notice('Stopped')}
-$('temp').onclick=()=>{if(busy||reading)return;if(!allowSwitch50())return;let was=temporary;openChat([]);if(was)return;temporary=true;render();notice('History and memory off · Leave this chat to discard it')}
+$('temp').onclick=()=>{if(busy||reading)return;if(!allowSwitch50())return;let was=temporary;if(!openChat([],false,{temporary:!was}))return;if(!was)notice('History and memory off · Leave this chat to discard it')}
 $('find').oninput=()=>{if(!busy)refreshRows23()}
 $('archive').onclick=()=>{if(!busy&&!reading){archived=!archived;group='';render();sidebar(false)}}
 $('more').onclick=()=>{
@@ -1168,12 +1217,13 @@ $('more').onclick=()=>{
 $('chatMenu').onclick=e=>{if(e.target.tagName==='BUTTON')$('chatMenu').close()}
 $('pin').onclick=()=>{meta(active).pin=!meta(active).pin;persist();render()}
 $('rename').onclick=()=>{let title=prompt('Chat name',meta(active).title||meta(active).content.slice(0,50));if(title?.trim()){meta(active).title=title.trim();persist();render()}}
-$('hideChat').onclick=()=>{meta(active).archived=!meta(active).archived;persist();openChat([])}
+$('hideChat').onclick=()=>{if(!allowSwitch50())return;meta(active).archived=!meta(active).archived;persist();openChat([])}
 let projects=JSON.parse(localStorage[ns+'projects']||'[]')
 function folders(move,target=null){
  if(busy||reading)return
  $('groups').replaceChildren()
  function choose(name){
+ if(!target&&!move&&!allowSwitch50())return
  if(target){change23(target,m=>m.project=name);buttons();$('organize').close();notice(name?'Moved to '+name:'Removed from project');return}
  group=name;archived=false;buttons();$('find').value=''
  if(move){meta(active).project=name;persist();render()}else openChat([])
@@ -1328,10 +1378,10 @@ $('code').onclick=()=>draft('Write code for ')
 $('learn').onclick=()=>draft('Teach me step by step. Ask one question at a time about ')
 $('q').oninput=()=>{let q=$('q');q.form.classList.toggle('hasText',!!q.value.trim());q.style.height='auto';q.style.height=(mobile()&&!q.value?40:q.scrollHeight)+'px'}
 let agents=JSON.parse(localStorage[ns+'noxBots']||'[]'),bot=null
-function chooseBot(b){if(busy||reading)return;$('agents').close();openChat([]);bot=b;render()}
+function chooseBot(b){if(!allowSwitch50())return;$('agents').close();openChat([],false,{bot:b})}
 function buttons(){
  $('mybots').replaceChildren();$('presets').replaceChildren();$('projectlist').replaceChildren()
- for(let name of projects)action($('projectlist'),name,()=>{group=name;archived=false;buttons();$('find').value='';openChat([])})
+ for(let name of projects)action($('projectlist'),name,()=>{if(!allowSwitch50())return;group=name;archived=false;buttons();$('find').value='';openChat([])})
  for(let b of [...agents,{name:'Writing assistant',rules:'You are an editor. Improve clarity and preserve meaning.'},{name:'Code tutor',rules:'Explain programming with short working examples.'}]){
  let row=add('div','',$('presets'));action(row,b.name,()=>chooseBot(b))
  if(agents.includes(b)){action($('mybots'),b.name,()=>chooseBot(b));action(row,'Remove',()=>{if(confirm('Remove this preset?')){agents=agents.filter(x=>x!==b);localStorage[ns+'noxBots']=JSON.stringify(agents);buttons()}})}
@@ -1412,7 +1462,7 @@ const sample='Act as a CFO. Choose the most profitable set of whole projects wit
 function exampleRun(){
  if(busy||reading)return
  if(($('q').value||doc||temporary)&&!confirm('Open the example in a new chat? Current draft and attachments will close.'))return
- openChat([]);select24('hammer');draft(sample);document.querySelector('form').requestSubmit()
+ if(!openChat([])||($('q').value&&!confirm('Replace the existing new-chat text draft with this sample?')))return;select24('hammer');draft(sample);document.querySelector('form').requestSubmit()
 }
 $('profit').onclick=$('example').onclick=exampleRun
 function quoteTotals(h,r,d){
@@ -1612,7 +1662,7 @@ glyph20($('more'),'sliders20','Chat options')
 $('dot20').insertAdjacentHTML('afterbegin',icon('star20'))
 $('brand').onclick=$('dot20').onclick=()=>$('hub').showModal()
 $('hub').addEventListener('click',e=>{if(e.target.closest('button'))$('hub').close()},true)
-$('resume20').onclick=()=>{let c=chats.find(c=>!meta(c).archived);if(c)openChat(c);else notice('No saved chats yet.')}
+$('resume20').onclick=()=>{let c=chats.find(c=>!meta(c).archived);if(c){if(allowSwitch50())openChat(c)}else notice('No saved chats yet.')}
 $('temp20').onclick=()=>$('temp').click()
 $('archive20').onclick=()=>$('archive').click()
 $('chatTitle').onclick=()=>active.length?$('more').click():$('hub').showModal()
@@ -1714,7 +1764,8 @@ function change23(c,fn){
 function togglePin23(c){change23(c,m=>m.pin=!m.pin)}
 function allowSwitch50(){
  if(busy||reading)return false
- return !($('q').value.trim()||doc||imageRefs35.length||(temporary&&active.length))||confirm('Leave this chat? Any draft, attachments or temporary conversation will close.')
+ if(temporary&&($('q').value||active.length||doc||imageRefs35.length))return confirm('Leave temporary chat? This temporary conversation, draft and attachments will be discarded.')
+ return !(doc||imageRefs35.length)||confirm('Leave this chat? Text drafts stay in this tab. Attachments must be reattached.')
 }
 function row23(c,m,filter){
  const row=add('div','',m.pin?$('pinned20'):$('recent'))
@@ -1780,7 +1831,7 @@ function showActions23(c,b){
  option(m.archived?'Restore':'Archive','archive23','A',()=>change23(c,v=>v.archived=!v.archived))
  const del=option('Delete','trash23','',()=>{
  if(m.protected23||!confirm('Delete “'+(m.title||m.content).slice(0,75)+'” and its saved excerpts?'))return
- chats=chats.filter(x=>x!==c);persist();if(c===active)openChat([]);else refreshRows23()
+ forgetDraft67(c);chats=chats.filter(x=>x!==c);persist();if(c===active)openChat([]);else refreshRows23()
  })
  del.className='danger23';del.disabled=!!m.protected23
  if(del.disabled)del.title='Unlock this chat before deleting'
@@ -1982,7 +2033,7 @@ function runTask25(query){
 $('dot20').onclick=()=>{
  if(busy||reading)return
  if(dot25){if(mobile())sidebar(true);$('q').focus();return}
- if((doc||$('q').value.trim()||temporary)&&!confirm('Open Dot? The current unsent draft, attachments or temporary chat will close.'))return
+ if(!allowSwitch50())return
  openChat(dotThread25()||[],true)
  if(!mode24[2])select24('auto')
  $('q').focus()
@@ -2019,7 +2070,7 @@ models();resume();init24()
  const c=chats.find(x=>meta(x).chatId===id)
  if(!c)notice('Chat not found. Local links work in the original browser profile only.')
  else if(c!==active&&$('q').value.trim())notice('Draft retained. Open the chat link in a new tab.')
- else{active=c;bot=meta(c).bot||null;archived=!!meta(c).archived;notice('Opened local chat')}
+ else{active=c;bot=meta(c).bot||null;archived=!!meta(c).archived;draftSlot67=chatSlot67(c,!!meta(c).dot25,bot);$('q').value=readDraft67(draftSlot67);notice('Opened local chat')}
  }
 }
 dot25=!!meta(active).dot25||(!active.length&&sessionStorage.getItem(dotKey25)==='1'&&!location.hash.endsWith('-example')&&location.hash!=='#files')
@@ -2285,6 +2336,7 @@ $('confirm22').onclick=async()=>{
  if(!r.ok||(await r.json()).message!=='Signed out')throw Error()
  }
  window.removeEventListener('pagehide',remember)
+ for(const k of Object.keys(sessionStorage))if(k.startsWith(draftPrefix67))sessionStorage.removeItem(k)
  sessionStorage.removeItem(dotKey25);sessionStorage.removeItem(sessionKey);sessionStorage.removeItem(pref24);sessionStorage.removeItem(budgetKey24)
  location.replace('./signedout.html'+(business?'#business':''))
  }catch{
@@ -3518,7 +3570,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='58.0',account=$('account')
+ const build='59.0',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)

@@ -39,7 +39,7 @@ with sync_playwright() as pw:
         page.reload()
         expect(page.locator('#q')).to_have_value('debug this code')
         page.keyboard.press('Control+Shift+o')
-        expect(page.locator('#q')).to_have_value('debug this code')
+        expect(page.locator('#q')).to_have_value('')
         page.goto(url+'?open=library')
         expect(page.locator('#lib')).to_be_visible()
         page.evaluate('navigator.serviceWorker.ready.then(()=>true)')
