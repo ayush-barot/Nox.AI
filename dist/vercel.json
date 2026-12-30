@@ -2,6 +2,10 @@
   "functions": {
     "api/chat.mjs": {
       "maxDuration": 60
+    },
+    "api/jobs.mjs": {
+      "maxDuration": 60,
+      "includeFiles": "node_modules/@sparticuz/chromium/bin/**"
     }
   },
   "headers": [

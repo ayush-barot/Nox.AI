@@ -1,0 +1,122 @@
+import {waitUntil} from '@vercel/functions'
+import {get,put} from '@vercel/blob'
+import {randomBytes} from 'node:crypto'
+import {authenticated,owner47,seal47,unseal47,providers,clip47} from './chat.mjs'
+
+const reply=(body,status=200)=>Response.json(body,{status,headers:{'cache-control':'private, no-store'}})
+const home='https://nox.devs.surf'
+const key=()=>process.env.BLOB_READ_WRITE_TOKEN
+const statePath=id=>'nox/jobs48/'+id+'.json'
+const safeError='Job interrupted. Please retry.'
+async function load(id){
+ const result=await get(statePath(id),{access:'private',useCache:false})
+ if(!result)return {}
+ if(result.statusCode!==200||!result.blob.etag)throw Error('Storage read failed')
+ const sealed=await new Response(result.stream).text()
+ const value=unseal47(key(),'job/'+id,sealed)
+ return {value,etag:result.blob.etag}
+}
+async function save(id,value,etag){
+ const body=seal47(key(),'job/'+id,{...value,exp:Date.now()+86400000})
+ const result=await put(statePath(id),body,{access:'private',contentType:'text/plain',addRandomSuffix:false,allowOverwrite:!!etag,...(etag?{ifMatch:etag}:{})})
+ if(!result.etag)throw Error('Missing storage revision')
+ return result.etag
+}
+async function answer(prompt){
+ const end=Date.now()+36000
+ for(const p of providers(true)){
+  const remaining=end-Date.now()
+  if(remaining<1000)break
+  const payload={model:p.model,messages:[{role:'system',content:'You are Nox. Respond in the language of the user. Work only from this prompt. No browsing or external actions are available. Never claim you performed any.'},{role:'user',content:prompt}],max_tokens:1800}
+  if(p.name==='OpenRouter')payload.provider={max_price:{prompt:0,completion:0}}
+  try{
+   const r=await fetch(p.url,{method:'POST',headers:{authorization:'Bearer '+p.key,'content-type':'application/json'},body:JSON.stringify(payload),redirect:'error',signal:AbortSignal.timeout(Math.min(remaining,18000))})
+   const output=await r.json(),text=output.choices?.[0]?.message?.content
+   if(r.ok&&typeof text==='string'&&text.trim())return text.trim()
+  }catch{}
+ }
+ throw Error('No provider answered in time.')
+}
+async function review(){
+ const [{default:bin},{chromium}]=await Promise.all([import('@sparticuz/chromium'),import('playwright-core')])
+ const executablePath=await bin.executablePath()
+ const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>['PATH','HOME','TMPDIR','LD_LIBRARY_PATH','FONTCONFIG_PATH','LANG','TZ'].includes(k)))
+ const browser=await chromium.launch({args:bin.args,executablePath,headless:true,env,timeout:16000})
+ const checks=[]
+ try{
+  for(const width of [402,1280]){
+   const phone=width===402
+   const ctx=await browser.newContext({viewport:{width,height:phone?874:800},isMobile:phone,hasTouch:phone,serviceWorkers:'block',acceptDownloads:false})
+   await ctx.route('**/*',route=>{
+    const r=route.request(),u=new URL(r.url())
+    if(r.method()!=='GET'||u.origin!==home||!(u.pathname==='/'||u.pathname==='/api/chat'||/^\/[a-z0-9_.-]+\.(?:js|png|webmanifest)$/i.test(u.pathname)))return route.abort()
+    return route.continue()
+   })
+   await ctx.routeWebSocket('**/*',socket=>socket.close())
+   const page=await ctx.newPage()
+   page.setDefaultTimeout(3800)
+   await page.goto(home+'/',{waitUntil:'load',timeout:11000})
+   const close=page.locator('#cloudDismiss29')
+   if(await close.isVisible())await close.click()
+   const q=page.locator('#q')
+   if(phone)await q.tap();else await q.click()
+   if(!await q.evaluate(node=>node===document.activeElement))throw Error('Focus failed')
+   await page.keyboard.type('Keyboard test')
+   if(phone){await page.keyboard.press('Enter');await page.keyboard.type('Second line')}
+   if(await q.inputValue()!==(phone?'Keyboard test\nSecond line':'Keyboard test'))throw Error('Unexpected input')
+   await page.locator('#send').waitFor({state:'visible'})
+   await page.locator('#plus').click()
+   await page.locator('#quick45 [data-mode=image]').click()
+   await page.locator('#mode45').waitFor({state:'visible'})
+   await page.locator('#mode45').click()
+   if(!(await q.inputValue()).startsWith('Keyboard test'))throw Error('Lost draft')
+   checks.push(width+' px · '+(phone?'tap, newline, ':'')+'typing, send control, image mode and draft passed')
+   await ctx.close()
+  }
+  return 'Chromium · '+browser.version()+'\n'+checks.join('\n')+'\nNo message was sent. This check does not use an iPhone or physical keyboard.'
+ }finally{await browser.close()}
+}
+async function execute(id,entry,etag,body){
+ try{
+  let text
+  if(entry.kind==='review')text=await review()
+  else if(entry.kind==='video'){
+   const response=await clip47(body),output=await response.json()
+   if(!response.ok)throw Error(output.error)
+   text=output.text
+  }else text=await answer(body.prompt)
+  await save(id,{...entry,state:'done',text:text.slice(0,18000)},etag)
+ }catch(e){
+  console.error('Nox background job',entry.kind,entry.kind==='review'?String(e.message).slice(0,160):'provider unavailable')
+  const message=entry.kind==='review'?'Browser check could not finish.':entry.kind==='video'?'Video analysis failed. Check provider availability and video format.':'AI service unavailable. Try again later.'
+  await save(id,{...entry,state:'failed',text:message},etag).catch(()=>{})
+ }
+}
+export default {async fetch(req){
+ if(req.method!=='POST'||req.headers.get('origin')!==new URL(req.url).origin||req.headers.get('x-nox-job')!=='48')return reply({error:'Invalid request.'},403)
+ if(!authenticated(req))return reply({error:'Sign in to Cloud AI first.'},401)
+ if(!key())return reply({error:'Private storage unavailable.'},503)
+ if(Number(req.headers.get('content-length'))>3100000)return reply({error:'File too large.'},413)
+ let body
+ try{body=await req.json()}catch{return reply({error:'Invalid job.'},400)}
+ if(!body||!['status','start','clear'].includes(body.op))return reply({error:'Invalid action.'},400)
+ const id=owner47(req)
+ try{
+  const {value,etag}=await load(id)
+  const current=value?.state==='running'&&Date.now()-value.started>70000?{...value,state:'failed',text:safeError}:value
+  if(body.op==='status')return reply(current||{state:'empty'})
+  if(current?.state==='running')return reply({error:'A job is already running.'},409)
+  if((body.previous||'')!==(current?.run||''))return reply({error:'Job changed. Refresh its status.'},409)
+  if(body.op==='clear'){
+   if(etag)await save(id,{state:'empty'},etag)
+   return reply({state:'empty'})
+  }
+  if(!['answer','video','review'].includes(body.kind))return reply({error:'Unknown job.'},400)
+  if(body.kind==='answer'&&(typeof body.prompt!=='string'||!body.prompt.trim()||body.prompt.length>5000))return reply({error:'Use a prompt of 1–5000 characters.'},400)
+  if(body.kind==='video'&&(typeof body.data!=='string'||body.data.length>3000000||!['video/webm','video/mp4'].includes(body.type)||typeof body.question!=='string'||body.question.length>1500))return reply({error:'Choose a small MP4 or WebM.'},400)
+  const entry={state:'running',started:Date.now(),kind:body.kind,run:randomBytes(12).toString('hex')}
+  const revision=await save(id,entry,etag)
+  waitUntil(execute(id,entry,revision,body))
+  return reply(entry,202)
+ }catch{return reply({error:'Job storage busy or unavailable. Refresh and try again.'},503)}
+}}

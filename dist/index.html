@@ -2595,6 +2595,71 @@ window.Nox41=(()=>{
  }
 
  const worker47=panel('Background jobs'),job47=worker47.d
+ const hosted48=el(job47,'section')
+ hosted48.className='jobs48'
+ el(hosted48,'h3','Run in the cloud')
+ el(hosted48,'p','Start one short job and come back here in the same sign-in session. The latest result is encrypted in private storage and readable for 24 hours. A new job replaces it.')
+ const prompt48=el(hosted48,'textarea')
+ prompt48.placeholder='Write a task for Nox…';prompt48.rows=3;prompt48.maxLength=5000
+ prompt48.setAttribute('aria-label','Background task')
+ const start48=control(hosted48,'Run task',()=>launch48({kind:'answer',prompt:prompt48.value.trim()}))
+ const review48=control(hosted48,'Test Nox in a browser',()=>launch48({kind:'review'}))
+ const demo48=control(hosted48,'Test video and audio',async()=>{
+  const r=await fetch('/av-check48.txt',{cache:'force-cache'})
+  if(!r.ok)throw Error('Video sample unavailable.')
+  await launch48({kind:'video',type:'video/mp4',data:(await r.text()).trim(),question:'Name the two background colors in chronological order. Count the distinct short beeps. Note any uncertainty.'})
+ })
+ const result48=el(hosted48,'div')
+ result48.setAttribute('role','status')
+ const refresh48=control(hosted48,'Refresh result',()=>check48())
+ const save48=control(hosted48,'Save result',()=>save40('Nox-job.txt',result48.textContent))
+ const clear48=control(hosted48,'Clear result',async()=>{
+  if(!confirm('Clear this saved cloud result?'))return
+  show48(await jobRequest48({op:'clear',previous:recent48.run}))
+ })
+ let recent48={},poll48=0,seq48=0,posting48=false
+ function show48(v){
+  recent48=v;clearTimeout(poll48)
+  const running=v.state==='running'
+  result48.textContent=running?'Running in the cloud… You can close Nox now.':v.text||'No saved result in this session.'
+  save48.hidden=v.state!=='done';clear48.hidden=!v.run||running
+  for(const b of [start48,review48,demo48])b.disabled=running
+  if(running&&job47.open&&!document.hidden)poll48=setTimeout(()=>check48().catch(e=>worker47.status.textContent=e.message),4000)
+ }
+ async function jobRequest48(data){
+  if(!cloudEligible()||!cloudAccess||!cloudConsent)throw Error('Open a signed-in cloud chat without attachments first.')
+  const r=await fetch('/api/jobs',{method:'POST',headers:{'content-type':'application/json','x-nox-job':'48'},body:JSON.stringify(data),signal:AbortSignal.timeout(35000)})
+  if(!r.headers.get('content-type')?.includes('json'))throw Error('Job service unavailable. Try again in a moment.')
+  const value=await r.json()
+  if(!r.ok)throw Error(value.error||'Could not check the job.')
+  return value
+ }
+ async function check48(){
+  if(posting48||!job47.open)return
+  const seq=++seq48
+  const result=await jobRequest48({op:'status'})
+  if(seq===seq48&&job47.open){worker47.status.textContent='';show48(result)}
+ }
+ async function launch48(body){
+  if(posting48)return
+  if(body.kind==='answer'&&!body.prompt)throw Error('Enter a task first.')
+  if(recent48.state==='running')throw Error('Wait for the current job.')
+  const note=body.kind==='answer'?'Send only this task to your configured AI providers?':body.kind==='review'?'Check Nox at mobile and desktop widths using a fresh, signed-out Chromium browser?':'Send this clip, including sound, to Gemini for analysis?'
+  if(!confirm(note+(recent48.run?' This replaces the last result.':'')))return
+  posting48=true;seq48++;clearTimeout(poll48);worker47.status.textContent='Starting…'
+  try{
+   const result=await jobRequest48({...body,op:'start',previous:recent48.run})
+   worker47.status.textContent='';show48(result)
+   if(body.kind==='answer'&&prompt48.value.trim()===body.prompt)prompt48.value=''
+  }finally{posting48=false}
+ }
+ new MutationObserver(()=>{
+  if(job47.open){worker47.status.textContent='Checking job status…';check48().catch(e=>worker47.status.textContent=e.message)}
+  else{clearTimeout(poll48);seq48++;result48.textContent='';recent48={}}
+ }).observe(job47,{attributes:true,attributeFilter:['open']})
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&job47.open)check48().catch(e=>worker47.status.textContent=e.message)})
+ show48({})
+ el(job47,'h3','Run on your computer')
  el(job47,'p','Create a plan to run on your own computer. Browser review reads up to five matching pages on one public site. Preview deploys a reviewed local project to its linked Vercel preview. Nothing runs until you approve the plan locally.')
  const kind47=el(job47,'select')
  kind47.add(new Option('Browser review','browse'));kind47.add(new Option('Vercel preview','preview'))
@@ -3091,7 +3156,7 @@ window.Nox41=(()=>{
  window.addEventListener('nox:local47',()=>{resumeId47='';stopAuto();forget47().catch(()=>{})})
  $('logout22').addEventListener('click',()=>{resumeId47='';stopAuto();forget47().catch(()=>{})})
  const clip=panel('Video timeline'),cd=clip.d
- el(cd,'p','Choose a browser-playable video. Analyze up to 24 evenly spaced frames, without audio. Only the frames and your question go to Gemini or OpenRouter after confirmation.')
+ el(cd,'p','For a short MP4 or WebM up to 2.2 MB, send the whole clip including sound to Gemini. For longer videos, sample up to 24 frames without audio.')
  const file=field(cd,'Choose video','file');file.accept='video/*'
  const player=el(cd,'video');player.controls=true;player.muted=true;player.playsInline=true;player.style.cssText='width:100%;max-height:35vh'
  const ask=field(cd,'Question about video');ask.value='Describe what changes in order. Mention visible text and uncertainties.'
@@ -3114,7 +3179,25 @@ window.Nox41=(()=>{
    player.addEventListener('seeked',ready,{once:true});player.currentTime=at
   })
  }
- control(cd,'Analyze video',async()=>{
+ control($('account'),'Analyze video file',()=>{$('account').close();cd.showModal()})
+ control(cd,'Analyze with sound',async()=>{
+  const videoFile=file.files[0]
+  if(!videoFile||!['video/mp4','video/webm'].includes(videoFile.type)||videoFile.size>2200000)throw Error('Choose an MP4 or WebM up to 2.2 MB.')
+  if(!cloudEligible()||!cloudAccess||!cloudConsent)throw Error('Sign in to Cloud AI first.')
+  if(task)throw Error('Stop the current analysis first.')
+  if(!confirm('Send the complete video, audio and question to Gemini? Confirm everyone recorded agreed.'))return
+  const current=task=new AbortController()
+  clip.status.textContent='Analyzing audio and video…';report.replaceChildren()
+  try{
+   const data=encode(new Uint8Array(await videoFile.arrayBuffer()))
+   const r=await fetch('/api/chat',{method:'POST',headers:{'content-type':'application/json','x-nox-session-action':'clip47'},body:JSON.stringify({data,type:videoFile.type,question:ask.value.slice(0,1500)}),signal:current.signal})
+   const answer=await r.json()
+   if(!r.ok)throw Error(answer.error||'Could not analyze video.')
+   if(task===current){el(report,'p',answer.text);clip.status.textContent='Audio and video analyzed'}
+  }catch(e){if(task===current)clip.status.textContent=current.signal.aborted?'Stopped':e.message}
+  finally{if(task===current)task=null}
+ })
+ control(cd,'Analyze frames only',async()=>{
   if(!cloudEligible()||!cloudAccess||!cloudConsent)throw Error('Use a signed-in regular cloud chat first.')
   const duration=player.duration
   if(!Number.isFinite(duration)||duration<=0||!player.videoWidth)throw Error('Load a supported video first.')
@@ -3288,7 +3371,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='47.0',account=$('account')
+ const build='48.0',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
@@ -3388,6 +3471,11 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </script>
 
 <style>
+.jobs48{padding:14px;border-radius:16px;border:1px solid #8884;margin:12px 0}
+.jobs48 textarea{box-sizing:border-box;width:100%;font:inherit;font-size:16px;padding:12px;border-radius:12px;background:#8881;color:inherit}
+.jobs48 [role=status]{white-space:pre-wrap;overflow-wrap:anywhere;max-height:35dvh;overflow:auto;margin:14px 0;line-height:1.55}
+.jobs48 button[hidden]{display:none!important}
+.jobs48 button{margin:4px 6px 4px 0;min-height:40px}
 #quick45{position:fixed;margin:0;padding:7px;border:1px solid #8884;border-radius:22px;width:min(292px,calc(100vw - 24px));max-height:min(78dvh,470px);overflow:auto;background:var(--panel);color:inherit;box-shadow:0 12px 44px #0003}
 #quick45::backdrop{background:#0002}
 #quick45 button{display:flex;align-items:center;gap:13px;text-align:left;width:100%;background:transparent;color:inherit;padding:11px 13px;font-size:15px;border-radius:14px;min-height:44px}
