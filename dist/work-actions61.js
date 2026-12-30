@@ -285,6 +285,8 @@
    ['Compare AI answers',null,()=>window.NoxCompare80?.open()],
    ['Model quality check',null,()=>window.NoxQuality81?.open()],
    ['GitHub commit and push',null,()=>window.NoxGit82?.open()],
+   ['Campaign studio',null,()=>window.NoxCreative84?.campaign()],
+   ['Motion clip studio',null,()=>window.NoxCreative84?.motion()],
    ['Deep research','Deep research about ',null],
    ['Create / edit an image','Create an image of ',null],
    ['Analyze data',null,()=>by('attach').click()],
@@ -340,6 +342,8 @@
  function consume(){by('q').value='';by('q').oninput();remember()}
  function command(q){
   const s=normalized(q)
+  if(s==='/campaign'||s==='/marketing'){consume();window.NoxCreative84?.campaign();return true}
+  if(s==='/motion clip'||s==='/motion'){consume();window.NoxCreative84?.motion();return true}
   if(s==='/github push'||s==='/github commit'){consume();window.NoxGit82?.open();return true}
   if(s==='/quality test'||s==='/model quality'){consume();window.NoxQuality81?.open();return true}
   if(s==='/compare models'||s==='/compare answers'){consume();window.NoxCompare80?.open();return true}

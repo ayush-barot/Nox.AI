@@ -131,9 +131,9 @@
    ['scheduled','Scheduled model prompts','Requires the optional local companion','S','#68778a','companion',()=>action(plugins,'Scheduled model prompts')],
    ['agent','AI agent planner','Requires the optional local companion','A','#68778a','companion',()=>action(plugins,'AI agent planner')]]],
   ['New & noteworthy',[
-   ['marketing','Marketing','Campaign workflows not integrated yet','M','#2babc8','planned'],
+   ['marketing','Marketing','Campaign calendar, CSV and AI copy briefs','M','#2babc8','builtin',()=>window.NoxCreative84?.campaign()],
    ['airtable','Airtable','Accessible base names via scoped token','A','#f6a800','token'],
-   ['creative','Creative tools','Native video generation not available','✦','#d75e45','planned'],
+   ['creative','Motion clip studio','Local silent photo/title video renderer (not AI video)','✦','#d75e45','builtin',()=>window.NoxCreative84?.motion()],
    ['survey','SurveyMonkey','Survey names via scoped token; account requirements apply','S','#00bf6f','token'],
    ['dropbox','Dropbox','Root file and folder names via scoped token','D','#0061ff','token'],
    ['hubspot','HubSpot','Company names via scoped token','H','#ff7a59','token']]],
