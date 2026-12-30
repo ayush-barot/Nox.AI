@@ -5,9 +5,10 @@ import {randomBytes} from 'node:crypto'
 import chat,* as common from '../dist/api/chat.mjs'
 const source=readFileSync(new URL('../dist/api/jobs.mjs',import.meta.url),'utf8').replace(/^import .*$/gm,'').replace('export default {async fetch','return {async fetch')
 const blobs=new Map(),tasks=[]
-const deps={...common,randomBytes,waitUntil:p=>tasks.push(p),async get(name){
+let changed=false
+const deps={...common,randomBytes,waitUntil:p=>tasks.push(p),async head(name){return {etag:changed?'different':blobs.get(name).etag}},async get(name){
  const b=blobs.get(name)
- return b?{statusCode:200,blob:{etag:b.etag},stream:new Response(b.data).body}:null
+ return b?{statusCode:200,blob:{etag:'"'+b.etag+'"'},stream:new Response(b.data).body}:null
 },async put(name,data,options){
  assert.equal(options.ifMatch,blobs.get(name)?.etag)
  const etag=randomBytes(16).toString('hex')
@@ -45,6 +46,10 @@ assert.equal((await call({op:'clear',previous:'stale'})).status,409)
 const first=cookie;cookie=await login()
 assert.equal((await (await call({op:'status'})).json()).state,'empty')
 cookie=first
+changed=true
+assert.equal((await call({op:'clear',previous:run})).status,409)
+assert.equal((await (await call({op:'status'})).json()).text,'mock answer')
+changed=false
 assert.equal((await (await call({op:'clear',previous:run})).json()).state,'empty')
 assert.equal((await (await call({op:'status'})).json()).state,'empty')
 console.log('PASS authentication, background completion, conflict guard, encrypted result, session isolation and clearing')

@@ -1,5 +1,5 @@
 import {waitUntil} from '@vercel/functions'
-import {get,put} from '@vercel/blob'
+import {get,put,head} from '@vercel/blob'
 import {randomBytes} from 'node:crypto'
 import {authenticated,owner47,seal47,unseal47,providers,clip47} from './chat.mjs'
 
@@ -8,13 +8,17 @@ const home='https://nox.devs.surf'
 const key=()=>process.env.BLOB_READ_WRITE_TOKEN
 const statePath=id=>'nox/jobs48/'+id+'.json'
 const safeError='Job interrupted. Please retry.'
-async function load(id){
+async function load(id,changing){
  const result=await get(statePath(id),{access:'private',useCache:false})
  if(!result)return {}
  if(result.statusCode!==200||!result.blob.etag)throw Error('Storage read failed')
  const sealed=await new Response(result.stream).text()
  const value=unseal47(key(),'job/'+id,sealed)
- return {value,etag:result.blob.etag}
+ if(!changing)return {value}
+ const {etag}=await head(statePath(id))
+ const normalize=t=>String(t).replace(/^"|"$/g,'')
+ if(!etag||normalize(etag)!==normalize(result.blob.etag))return {conflict:true}
+ return {value,etag}
 }
 async function save(id,value,etag){
  const body=seal47(key(),'job/'+id,{...value,exp:Date.now()+86400000})
@@ -145,7 +149,8 @@ export default {async fetch(req){
  if(!body||!['status','start','clear'].includes(body.op))return reply({error:'Invalid action.'},400)
  const id=owner47(req)
  try{
-  const {value,etag}=await load(id)
+  const {value,etag,conflict}=await load(id,body.op!=='status')
+  if(conflict)return reply({error:'Job changed. Refresh its status.'},409)
   const current=value?.state==='running'&&Date.now()-value.started>70000?{...value,state:'failed',text:safeError}:value
   if(body.op==='status')return reply(current||{state:'empty'})
   if(current?.state==='running')return reply({error:'A job is already running.'},409)
@@ -161,5 +166,7 @@ export default {async fetch(req){
   const revision=await save(id,entry,etag)
   waitUntil(execute(id,entry,revision,body))
   return reply(entry,202)
- }catch{return reply({error:'Job storage busy or unavailable. Refresh and try again.'},503)}
+ }catch(e){
+  if(/Precondition|already exists/i.test(String(e)))return reply({error:'Job changed. Refresh its status.'},409)
+  return reply({error:'Job storage busy or unavailable. Refresh and try again.'},503)}
 }}
