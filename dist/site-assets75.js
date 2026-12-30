@@ -98,16 +98,40 @@
   if(!r.ok){const v=await r.json().catch(()=>({}));throw Error(v.error||'Photo generation failed.')}
   return jpeg(await r.blob())
  }
+ function missingLinks(d){
+  const ids=new Set([...d.querySelectorAll('[id]')].map(x=>x.id))
+  return [...d.querySelectorAll('a[href]')].filter(a=>{
+   const href=a.getAttribute('href');if(!href.startsWith('#')||href==='#')return false
+   try{return !ids.has(decodeURIComponent(href.slice(1)))}catch{return true}
+  })
+ }
+ function repairNavigation(code){
+  // Only exact, literal anchor strings in recognized navigation regions.
+  // If serialization differs from source, or the same string occurs outside
+  // those nodes (including script/comment text), leave it for manual editing.
+  const d=doc(code).content,missing=missingLinks(d),groups=new Map()
+  for(const a of missing){
+   if(!a.closest('nav,[role="navigation"],.mobile-nav,[data-nox-menu-panel]'))continue
+   const literal=a.outerHTML,old=groups.get(literal)||{count:0,label:a.textContent.trim().slice(0,80)||a.getAttribute('href')}
+   old.count++;groups.set(literal,old)
+  }
+  let repaired=code,removed=0,labels=[]
+  for(const [literal,g] of groups){
+   if(code.split(literal).length-1!==g.count)continue
+   repaired=repaired.split(literal).join('');removed+=g.count;labels.push(g.label+' ('+g.count+')')
+  }
+  return {code:repaired,removed,remaining:missing.length-removed,labels}
+ }
  function audit(code){
-  const d=doc(code).content,ids=new Set([...d.querySelectorAll('[id]')].map(x=>x.id)),issues=[]
-  const links=[...d.querySelectorAll('a[href]')].filter(a=>a.getAttribute('href').startsWith('#')&&a.getAttribute('href')!=='#')
-  const missing=links.filter(a=>{try{return !ids.has(decodeURIComponent(a.getAttribute('href').slice(1)))}catch{return true}})
+  const d=doc(code).content,issues=[],missing=missingLinks(d),idList=[...d.querySelectorAll('[id]')].map(x=>x.id),ids=new Set(idList)
   if(missing.length)issues.push(missing.length+' internal navigation link(s) have no matching section: '+[...new Set(missing.map(a=>a.textContent.trim().slice(0,40)||a.getAttribute('href')))].slice(0,6).join(', '))
+  if(idList.length!==ids.size)issues.push('Duplicate IDs can break links and accessibility: '+[...ids].filter(id=>idList.indexOf(id)!==idList.lastIndexOf(id)).slice(0,6).join(', '))
   const headings=d.querySelectorAll('h1').length;if(headings!==1)issues.push('Use one clear main heading (found '+headings+').')
   const missingAlt=[...d.querySelectorAll('img')].filter(x=>!x.hasAttribute('alt')).length;if(missingAlt)issues.push(missingAlt+' image(s) lack alternative text.')
-  const unnamed=[...d.querySelectorAll('button')].filter(x=>!x.textContent.trim()&&!x.getAttribute('aria-label')&&!x.getAttribute('title')).length;if(unnamed)issues.push(unnamed+' button(s) need an accessible name.')
+  const named=x=>x.textContent.trim()||x.getAttribute('aria-label')?.trim()||x.getAttribute('title')?.trim()||x.querySelector('img[alt]:not([alt=""])')||x.getAttribute('aria-labelledby')?.split(/\s+/).some(id=>ids.has(id))
+  const unnamed=[...d.querySelectorAll('button')].filter(x=>!named(x)).length;if(unnamed)issues.push(unnamed+' button(s) need an accessible name.')
   return issues
  }
  function ids(message){return [...Object.values(message?.sitePhotos75||{}),...Object.values(message?.siteDraft90?.photos||{})].map(x=>x?.id).filter(x=>typeof x==='string'&&/^[a-f0-9-]{36}$/i.test(x))}
- window.NoxSite75={slots,inline,projectZip,jpeg,generate,ids,audit,max}
+ window.NoxSite75={slots,inline,projectZip,jpeg,generate,ids,audit,repairNavigation,max}
 })()

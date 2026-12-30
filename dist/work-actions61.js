@@ -113,7 +113,7 @@
  const designButton=button('Design studio',()=>studio76(current));designButton.hidden=true
  const fullButton=button('Full view',()=>{if(!host.querySelector('iframe'))showPreview();surface.classList.add('full75');exitFull75.hidden=false;exitFull75.focus()});fullButton.hidden=true
  const refineButton=button('Polish design',()=>{if(!current?.code)return;if(current.reply!==active.at(-1)){setStatus('Open the latest website reply or branch from this version first.');return}if(by('q').value.trim()&&!confirm('Replace the current draft with a website design refinement request?'))return;surface.close();draft('Polish the website design: make it visually distinctive, premium and mobile-first. Improve the hero composition, typography, spacing and responsive navigation. Keep existing photographs and all working functionality unchanged. Fix any missing internal navigation targets; remove links to sections not present. ')});refineButton.hidden=true
- const checksButton=button('Checks',()=>{if(!current?.code)return;reset();previewButton.setAttribute('aria-pressed','false');codeButton.setAttribute('aria-pressed','false');const issues=NoxSite75.audit(current.code);setStatus('Structural checks · not a full functional or visual audit');host.append(make('h3','Website checks'),make('p','Checks internal links, heading count, alternative text and unnamed buttons. Interactions and design still need human review.'));for(const issue of issues)host.append(make('p','• '+issue));if(!issues.length)host.append(make('p','No issues found in these four static checks.'));button('Back to preview',()=>showPreview(),host)});checksButton.hidden=true
+ const checksButton=button('Checks',()=>showChecks93());checksButton.hidden=true
  const gitButton=button('GitHub push',()=>{if(!current?.code)return;const item=current;surface.close();window.NoxGit82?.open(item)});gitButton.hidden=true
  const close=button('Close',()=>surface.close());close.setAttribute('aria-label','Close work preview')
  top.append(title,controls,close);const status=make('p','','workStatus61');status.setAttribute('role','status')
@@ -322,6 +322,39 @@
   if(current.reply)localDrafts89.delete(current.reply)
   updateDraftControls89();showPreview()
  }
+ function showChecks93(){
+  if(!current?.code)return
+  const item=current;reset();previewButton.setAttribute('aria-pressed','false');codeButton.setAttribute('aria-pressed','false')
+  const issues=NoxSite75.audit(item.code),repair=NoxSite75.repairNavigation(item.code)
+  setStatus('Structural checks · not a full functional or visual audit')
+  host.append(make('h3','Website checks'),make('p','Checks internal links, duplicate IDs, heading count, alternative text and unnamed buttons. Interactions and design still need human review.'))
+  for(const issue of issues)host.append(make('p','• '+issue))
+  if(!issues.length)host.append(make('p','No issues found in these five static checks.'))
+  if(repair.removed){
+   host.append(make('h3','Suggested navigation repair'),make('p','Remove '+repair.removed+' broken navigation link(s) from a separate editable draft. No sections or functions are invented. Review the exact link labels:'))
+   for(const label of repair.labels)host.append(make('p','• '+label))
+   if(repair.remaining)host.append(make('p',repair.remaining+' other missing link(s) require manual review.'))
+   button('Apply navigation repair to draft',()=>{
+    if(current!==item||photoController75)return
+    if(!confirm('Remove these '+repair.removed+' broken navigation links in an editable draft? The original answer stays unchanged.'))return
+    applyDraft93(item,repair.code)
+   },host)
+  }else if(repair.remaining)host.append(make('p','No exact safe navigation edit was found. Use Code → Edit source to fix the missing links manually.'))
+  button('Back to preview',()=>showPreview(),host)
+ }
+ function applyDraft93(item,source){
+  if(current!==item)return
+  const parsed=html(source)
+  if(!parsed||parsed.code!==source){setStatus('Enter one complete HTML document with opening/closing html and body tags. Original unchanged.');return}
+  const base=item.original89||item,oldSlots=NoxSite75.slots(item.code),photos={}
+  for(const slot of NoxSite75.slots(parsed.code)){
+   const matches=oldSlots.filter(v=>v.description===slot.description&&v.aspect===slot.aspect)
+   if(matches.length===1&&item.reply?.sitePhotos75?.[matches[0].index])photos[slot.index]=item.reply.sitePhotos75[matches[0].index]
+  }
+  current={...parsed,query:base.query,original89:base,reply:{sitePhotos75:photos}}
+  if(base.reply)localDrafts89.set(base.reply,current)
+  updateDraftControls89();showPreview()
+ }
  function editSource89(){
   if(!current?.code)return
   if(photoController75){setStatus('Stop photo generation before editing source.');return}
@@ -330,19 +363,7 @@
   const help=make('p','Unsaved drafts stay in this tab until reload. After applying, choose Code → Save local draft to retain edits in a saved personal chat, or download HTML/Project ZIP. Changed photo descriptions may need new photos; draft photo generation is disabled.')
   const input=make('textarea');input.setAttribute('aria-label','Website source editor');input.spellcheck=false;input.value=item.code;input.maxLength=100000;input.rows=18;input.style.cssText='display:block;width:100%;max-width:100%;min-height:240px;box-sizing:border-box;font-family:monospace;font-size:13px;resize:vertical;'
   const actions=make('div');host.append(help,input,actions)
-  button('Apply edited source',()=>{
-   if(current!==item)return
-   const source=input.value.trim(),parsed=html(source)
-   if(!parsed||parsed.code!==source){setStatus('Enter one complete HTML document with opening/closing html and body tags. Original unchanged.');return}
-   const base=item.original89||item,oldSlots=NoxSite75.slots(item.code),photos={}
-   for(const slot of NoxSite75.slots(parsed.code)){
-    const matches=oldSlots.filter(v=>v.description===slot.description&&v.aspect===slot.aspect)
-    if(matches.length===1&&item.reply?.sitePhotos75?.[matches[0].index])photos[slot.index]=item.reply.sitePhotos75[matches[0].index]
-   }
-   current={...parsed,query:base.query,original89:base,reply:{sitePhotos75:photos}}
-   if(base.reply)localDrafts89.set(base.reply,current)
-   updateDraftControls89();showPreview()
-  },actions)
+  button('Apply edited source',()=>applyDraft93(item,input.value.trim()),actions)
   button('Cancel editing',()=>showCode(),actions)
   input.focus()
  }
