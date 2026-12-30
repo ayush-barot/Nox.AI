@@ -191,3 +191,7 @@ The optional local Python companion's persistent model jobs can now be edited, p
 ### Compare AI answers (v72)
 
 Open Compare AI answers from the work panel or `/compare models`. With an explicit confirmation, Nox sends the same standalone question through Fast and Deep cloud routing (two provider requests), displaying the actual reported provider and model, answer text, time to first text, and total time. The optional expected short answer is compared locally for normalized exact equality only; it is never sent. No chat history, memory or files are included. Copy an answer or explicitly insert one into the chat draft; neither answer is automatically saved or submitted. Stop cancels remaining work. This is a bounded per-question comparison, not a general benchmark or evidence of superiority over another product.
+
+### Model quality check (v73)
+
+Use Model quality check from the Work panel or /quality test. Choose up to three of six fixed synthetic questions and Fast, Deep or both routes (maximum six explicit model requests). Each result records the actual reported provider/model, timings and exact or structural JSON match to a local expected answer. Report planned, attempted, completed and matched counts separately. A provider/session limit halts remaining requests without retries. Download a JSON report; no user chat/memory/files or expected answers are sent. This is a small repeatable smoke test, not a general intelligence or product superiority benchmark. See [QA-v73.md](QA-v73.md) for the evidence-based delta to the original 138-row audit.

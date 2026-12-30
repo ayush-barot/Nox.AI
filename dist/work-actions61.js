@@ -282,6 +282,7 @@
    ['Create a document','Create a PDF report about ',null],
    ['Humanize writing','Humanize this text: ',null],
    ['Compare AI answers',null,()=>window.NoxCompare80?.open()],
+   ['Model quality check',null,()=>window.NoxQuality81?.open()],
    ['Deep research','Deep research about ',null],
    ['Create / edit an image','Create an image of ',null],
    ['Analyze data',null,()=>by('attach').click()],
@@ -337,6 +338,7 @@
  function consume(){by('q').value='';by('q').oninput();remember()}
  function command(q){
   const s=normalized(q)
+  if(s==='/quality test'||s==='/model quality'){consume();window.NoxQuality81?.open();return true}
   if(s==='/compare models'||s==='/compare answers'){consume();window.NoxCompare80?.open();return true}
   if(s==='/design'||s==='open design studio'){consume();studio76();return true}
   if(s==='/humanize'||s==='humanize text'){draft('Humanize this text: ');return true}

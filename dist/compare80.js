@@ -27,11 +27,11 @@
   }
  }
  expected.oninput=render
- async function request(deep,prompt,signal,row){
+ async function request(deep,prompt,signal,row,{maxTokens=1024,usageKind='Answer comparison'}={}){
   const started=performance.now(),messages=[{role:'system',content:'You are Nox. Answer the standalone question accurately, follow the requested format, and state uncertainty when needed. Do not claim external actions or browsing.'},{role:'user',content:prompt}]
   let response
   try{
-   response=await fetch('/api/chat',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({messages,deep,maxTokens:1024}),signal})
+   response=await fetch('/api/chat',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({messages,deep,maxTokens}),signal})
    if(!response.ok||!response.body)throw Error('HTTP '+response.status)
    const reader=response.body.getReader(),decoder=new TextDecoder();let pending='',doneEvent=false
    function line(s){
@@ -47,7 +47,7 @@
    if(!doneEvent||!row.text.trim())throw Error('Incomplete response.')
    row.state='Completed'
   }catch(e){row.state=signal.aborted?(signal.reason==='timeout'?'Timed out':'Stopped'):String(e.message||'Request failed').slice(0,120)}
-  finally{row.total=Math.round(performance.now()-started);window.NoxUsage65?.record('Answer comparison',row.state,row.provider||'Unknown')}
+  finally{row.total=Math.round(performance.now()-started);window.NoxUsage65?.record(usageKind,row.state,row.provider||'Unknown')}
  }
  run.onclick=async()=>{
   if(active80)return;if(!eligible())return summary.textContent='Open a signed-in regular Cloud AI chat without attachments.'
@@ -67,5 +67,5 @@
  }
  stop.onclick=()=>active80?.abort()
  d.addEventListener('close',()=>{active80?.abort();active80=null;run.disabled=false;stop.hidden=true;q.disabled=false;q.value='';expected.value='';rows=[];render();summary.textContent=''})
- window.NoxCompare80={open(){if(temporary||busy||reading)return notice('Open an idle regular chat first.');if(!d.open)d.showModal()}}
+ window.NoxCompare80={request,eligible,open(){if(temporary||busy||reading)return notice('Open an idle regular chat first.');if(!d.open)d.showModal()}}
 })()
