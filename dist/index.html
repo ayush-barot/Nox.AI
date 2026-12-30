@@ -986,6 +986,7 @@ document.querySelector('form').onsubmit=async e=>{
  active.push({role:'user',content:query},{role:'assistant',content:answer,sources:links40.length?links40:citations.filter(v=>!refs||refs.rows.some(r=>r.name===v.name||r.text.includes(v.url))).map(({name,url})=>({name,url})),source:calculation?(arithmetic?'Arithmetic calculator':'Project calculator'):greeting?'Nox · Quick greeting':!model||doc&&!text?'File search':generatedSource||source24(),refs})
  if(dot25)meta(active).dot25=true;if(bot)active[0].bot=bot;if(!temporary){if(!meta(active).project&&active.length===2)meta(active).project=dot25?'':group;chats=[active,...chats.filter(c=>c!==active)];notice(dot25?'':'Nox can make mistakes.');persist()}else notice('Temporary chat · Not saved')
  render()
+ window.dispatchEvent(new Event('nox:reply57'))
  if(!$('q').value)speakTurn(answer);else if(speechOn)quiet('Draft preserved.')
  }catch(e){if(speechOn)quiet('Check chat for details.')
  if(partial.trim()){
@@ -3490,7 +3491,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='52.2.1',account=$('account')
+ const build='52.3',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
@@ -3770,5 +3771,207 @@ form #mode45:not([hidden]){display:flex;align-items:center;width:fit-content;bor
   const t=e.changedTouches[0],dx=t.clientX-g.x,dy=t.clientY-g.y
   if(Math.abs(dx)>Math.max(56,Math.abs(dy)*2)&&g.open===(dx>0)){q.blur();sidebar(!g.open)}
  },{passive:true})
+})()
+</script>
+<style>
+#settings57{display:none}
+#account.mobile57[open]{
+ --bg57:#101011;--card57:#202022;--ink57:#fafafa;--sub57:#aaaab2;--rule57:#ffffff18;--accent57:#62adff;
+ position:fixed;inset:0;width:100%;height:100vh;height:100dvh;max-width:none;max-height:none;
+ margin:0;border:0;border-radius:0;box-shadow:none;background:var(--bg57);color:var(--ink57);
+ padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px);
+ overflow:hidden;font:400 16px/1.35 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;text-align:left
+}
+.light #account.mobile57{--bg57:#f4f4f8;--card57:white;--ink57:#171719;--sub57:#696970;--rule57:#10102015;--accent57:#086cca}
+#account.mobile57>:not(#settings57){display:none!important}
+#account.mobile57 #settings57{display:flex;height:100%;flex-direction:column}
+#settings57 .bar57{display:grid;grid-template-columns:50px 1fr 50px;align-items:center;min-height:58px;padding:4px 10px;flex:none}
+#settings57 h2{line-height:1.25;font-family:inherit;font-size:17px;font-weight:650;letter-spacing:-.35px;text-align:center;margin:0}
+#settings57 button{color:inherit;font:inherit;cursor:pointer;margin:0;float:none;border:none;background:transparent;text-align:left}
+#settings57 button:focus-visible{outline:2px solid var(--accent57);outline-offset:-3px}
+#settings57 .bar57 button{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;padding:0}
+#settings57 .bar57 button:last-child{justify-self:end}
+#settings57 .bar57 button:last-child svg{width:34px;height:34px;padding:7px;background:var(--card57);border-radius:50%}
+#settings57 .content57{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;padding:6px 16px calc(24px + env(safe-area-inset-bottom,0px))}
+#settings57 .group57{background:var(--card57);border-radius:18px;overflow:hidden;margin:0 auto 16px;max-width:580px}
+#settings57 .row57{display:flex;position:relative;align-items:center;gap:13px;min-height:53px;padding:11px 15px;width:100%;border-radius:0;letter-spacing:-.25px;white-space:normal}
+#settings57 .row57+.row57:before{content:'';position:absolute;inset:0 0 auto 50px;height:1px;background:var(--rule57)}
+#settings57 button:active{background:var(--rule57)}
+#settings57 svg{display:block;width:22px;height:22px;flex:none}
+#settings57 svg.arrow57{width:16px;height:16px;color:var(--sub57);opacity:.7}
+#settings57 .name57{flex:1;min-width:0;overflow-wrap:anywhere}
+#settings57 small,#settings57 .note57{font:400 13px/1.45 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;color:var(--sub57);display:block}
+#settings57 .note57{margin:0 auto 14px;padding:0 10px;max-width:580px}
+#settings57 .person57{min-height:82px;font-size:18px;font-weight:600}
+#settings57 .avatar57{display:grid;place-items:center;width:48px;height:48px;flex:none;background:#147e72;color:white;border-radius:50%;font-size:18px;font-weight:600}
+#settings57 .person57 small{margin-top:2px}
+#settings57 .danger57{color:#e84242}
+#settings57 .tick57{color:var(--accent57)}
+#settings57 select{max-width:55%;min-width:0;color:var(--accent57);background:var(--card57);font-size:16px;border:0;padding:3px}
+#settings57 input[type=checkbox]{appearance:none;flex:none;width:50px;height:30px;border:0;border-radius:16px;background:#8886;margin:0;padding:3px}
+#settings57 input[type=checkbox]:checked{background:#2dbd60}
+#settings57 input[type=checkbox]:before{display:block;content:'';width:24px;height:24px;border-radius:50%;background:white;box-shadow:0 1px 4px #0003}
+#settings57 input[type=checkbox]:checked:before{transform:translateX(20px)}
+#alert57{position:fixed;top:calc(12px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:99;pointer-events:none;color:var(--ink56);background:var(--paper56);border-radius:22px;box-shadow:0 2px 20px #0002;padding:10px 20px;font-size:15px}
+@media(max-width:700px){
+ dialog:is(#box,#edit22,#workspace22,#help22){width:100%;height:100dvh;max-height:none;max-width:none;border:0;border-radius:0;margin:0;inset:0;padding:calc(18px + env(safe-area-inset-top)) 18px calc(24px + env(safe-area-inset-bottom));overflow:auto}
+ dialog:is(#box,#edit22,#workspace22,#help22) button{min-height:44px}
+}
+</style>
+<script>
+;(()=>{
+ const dialog=$('account'),trigger=$('settings'),panel=document.createElement('div')
+ panel.id='settings57';dialog.append(panel)
+ const status=dialog.querySelector('small[role=status]'),original=trigger.onclick
+ const paths={
+  back:'M15 5l-7 7 7 7',next:'M9 5l7 7-7 7',close:'M6 6l12 12M6 18L18 6',check:'M4 12l5 5L20 6',
+  person:'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21a8 7 0 0 1 16 0',
+  look:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 3v18M16 5v14M19 7v10',
+  prefs:'M3 7h4m5 0h9M3 17h9m5 0h4M12 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0M17 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0',
+  voice:'M3 10v4M7 6v12M12 3v18M17 7v10M21 10v4',
+  bell:'M5 10a7 7 0 0 1 14 0v4l2 3H3l2-3zM10 20q2 3 4 0',
+  lock:'M7 10V7a5 5 0 0 1 10 0v3M5 10h14v11H5zM12 14v3',
+  archive:'M3 4h18v5H3zM5 9v11h14V9M10 13h4',
+  cloud:'M7 18a5 5 0 0 1-1-10 7 7 0 0 1 13 2 4 4 0 0 1-1 8z',
+  tools:'M14 4a6 6 0 0 0-3 7L3 19l2 2 8-8a6 6 0 0 0 7-7l-4 4-3-3 4-4z',
+  about:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 11v5M12 8h.01',
+  exit:'M10 4H4v16h6M10 12h11m-5-5 5 5-5 5'
+ }
+ function glyph(k){
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
+  for(const [key,val] of Object.entries({viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':k==='next'?2.5:1.8,'stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'}))svg.setAttribute(key,val)
+  const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',paths[k]);svg.append(path);return svg
+ }
+ function node(parent,tag,cls='',text=''){
+  const n=document.createElement(tag);n.className=cls;n.textContent=text;parent.append(n)
+  if(tag==='button'){n.type='button';n.dataset.stay44='yes'}
+  return n
+ }
+ const labels={home:'Settings',person:'Profile & Account',look:'Appearance',prefs:'Personalization',voice:'Voice',bell:'Notifications',lock:'Privacy & Data Controls',archive:'Archived Chats',cloud:'Cloud & Storage',tools:'Advanced',about:'About Nox'}
+ const bar=node(panel,'div','bar57'),back=node(bar,'button'),title=node(bar,'h2'),close=node(bar,'button'),body=node(panel,'div','content57')
+ title.id='heading57';title.tabIndex=-1
+ back.append(glyph('back'));back.setAttribute('aria-label','Back to Settings');back.onclick=()=>show('home')
+ close.append(glyph('close'));close.setAttribute('aria-label','Close Settings');close.onclick=()=>dialog.close()
+ let page='home',group,scroll=0
+ function section(){group=node(body,'div','group57')}
+ function note(text){return node(body,'p','note57',text)}
+ function row(label,fn,key){
+  const b=node(group,'button','row57');b.onclick=fn
+  if(key)b.append(glyph(key))
+  node(b,'span','name57',label)
+  const arrow=glyph('next');arrow.classList.add('arrow57');b.append(arrow)
+  return b
+ }
+ function launch(id){dialog.close();$(id).click()}
+ function existing(name,label=name){
+  const b=Array.from(dialog.children).find(el=>el.tagName==='BUTTON'&&el.textContent.trim()===name)
+  if(b&&!b.hidden)row(label,()=>b.click())
+ }
+ function link(id,label){if($(id))row(label,()=>launch(id))}
+ function read(key){try{return localStorage.getItem(ns+'mobile57.'+key)}catch{return null}}
+ function save(key,value){try{localStorage.setItem(ns+'mobile57.'+key,value)}catch{note('This preference could not be saved.')}}
+ for(const id of ['language','rate46']){
+  const el=$(id),value=read(id)
+  if(value&&[...el.options].some(o=>o.value===value))el.value=value
+  el.addEventListener('change',()=>save(id,el.value))
+ }
+ function voiceSelect(label,id){
+  const l=node(group,'label','row57');node(l,'span','name57',label)
+  const source=$(id),copy=node(l,'select')
+  for(const o of source.options)copy.append(o.cloneNode(true))
+  copy.value=source.value;copy.onchange=()=>{source.value=copy.value;source.dispatchEvent(new Event('change'))}
+ }
+ const toast=node(document.body,'div');toast.id='alert57';toast.hidden=true;toast.setAttribute('role','status')
+ let timer
+ window.addEventListener('nox:reply57',()=>{
+  if(!mobile()||read('reply')!=='on'||document.hidden)return
+  toast.textContent='Reply ready';toast.hidden=false;clearTimeout(timer);timer=setTimeout(()=>toast.hidden=true,2200)
+ })
+ function show(key){
+  if(page==='home'&&key!=='home')scroll=body.scrollTop
+  page=key;body.replaceChildren();title.textContent=labels[key]
+  back.style.visibility=key==='home'?'hidden':'visible'
+  section()
+  if(key==='home'){
+   const name=$('identity22').querySelector('strong').textContent||'Profile'
+   const profile=row(name,()=>show('person'));profile.classList.add('person57')
+   const avatar=node(profile,'span','avatar57',$('identity22').querySelector('b').textContent||name[0]);profile.prepend(avatar)
+   node(profile.querySelector('.name57'),'small','',labels.person)
+   for(const keys of [['look','prefs','voice','bell'],['lock','archive','cloud'],['tools','about']]){
+    section();for(const id of keys)row(labels[id],()=>show(id),id)
+   }
+   section();const log=row('Log out',()=>launch('logout22'),'exit');log.classList.add('danger57');log.lastChild.remove()
+  }else if(key==='person'){
+   link('profile22','Edit display name');link('identity22','Account & workspace')
+   note('Your display name is saved in this browser.')
+  }else if(key==='look'){
+   for(const light of [true,false]){
+    const selected=document.body.classList.contains('light')===light
+    const b=row(light?'Light':'Dark',()=>{if(!selected)$('theme').onclick();show(key)})
+    b.lastChild.remove();b.setAttribute('aria-pressed',String(selected))
+    if(selected){const check=glyph('check');check.classList.add('tick57');b.append(check)}
+   }
+   section();existing('Home background')
+  }else if(key==='prefs'){
+   link('prefs','Reply language & memory')
+   note('Manage how Nox responds and what it remembers in this workspace.')
+  }else if(key==='voice'){
+   voiceSelect('Language','language');voiceSelect('Speaking speed','rate46')
+   note('These preferences apply to voice chats on this device.')
+  }else if(key==='bell'){
+   const label=node(group,'label','row57');node(label,'span','name57','Reply ready')
+   const box=node(label,'input');box.type='checkbox';box.setAttribute('role','switch');box.checked=read('reply')==='on'
+   box.onchange=()=>save('reply',box.checked?'on':'off')
+   note('Show a short banner when a text reply finishes while Nox is open. This does not enable push notifications.')
+  }else if(key==='lock'){
+   link('prefs','Manage memory');existing('Private connections');link('transferButton','Backup & restore')
+   note('Chat history and preferences are stored in this browser. Cloud chat sends messages and recent context to AI providers.')
+  }else if(key==='archive'){
+   link('archive',archived?'Return to recent chats':'View archived chats')
+   note('Open the chat list to browse and restore archived conversations.')
+  }else if(key==='cloud'){
+   existing('Private cloud sync');link('transferButton','Backup & restore')
+   note('Back up important chats before removing website data.')
+  }else if(key==='tools'){
+   for(const name of ['Test chat keyboard','Test microphone locally','Connect Cloud AI','Background jobs','Live video and audio','Analyze video file','Private app previews'])existing(name)
+   link('refresh','Model manager')
+  }else if(key==='about'){
+   existing('Check for updates');link('helpBtn22','Help')
+   const update=Array.from(dialog.children).find(b=>b.tagName==='BUTTON'&&b.textContent==='Update Nox')
+   if(update){const button=row('Update Nox',()=>update.click());button.id='update57';button.hidden=update.hidden;button.style.display=update.hidden?'none':'flex'}
+  }
+  if(['about','tools','cloud'].includes(key)&&status)note(status.textContent).id='build57'
+  body.scrollTop=key==='home'?scroll:0
+  if(dialog.open)title.focus({preventScroll:true})
+ }
+ if(status)new MutationObserver(()=>{
+  if($('build57'))$('build57').textContent=status.textContent
+  if($('update57')){
+   const update=Array.from(dialog.children).find(b=>b.tagName==='BUTTON'&&b.textContent==='Update Nox')
+   $('update57').hidden=update.hidden;$('update57').style.display=update.hidden?'none':'flex'
+  }
+ }).observe(status,{childList:true,characterData:true,subtree:true})
+ function layout(){
+  dialog.classList.toggle('mobile57',mobile())
+  if(mobile())dialog.setAttribute('aria-labelledby',title.id)
+  else dialog.removeAttribute('aria-labelledby')
+ }
+ function open(){
+  layout()
+  if(mobile()){page='home';scroll=0;show('home')}
+  dialog.showModal()
+  if(mobile())title.focus({preventScroll:true})
+ }
+ function labelTrigger(){
+  trigger.setAttribute('aria-haspopup',mobile()?'dialog':'true')
+  if(mobile())trigger.setAttribute('aria-label',$('identity22').querySelector('strong').textContent+' · Settings')
+  else trigger.removeAttribute('aria-label')
+ }
+ labelTrigger()
+ new MutationObserver(labelTrigger).observe($('identity22').querySelector('strong'),{childList:true})
+ trigger.onclick=e=>{if(!mobile())return original.call(trigger,e);open()}
+ $('settings22').onclick=()=>{$('account22').hidePopover();open()}
+ dialog.addEventListener('cancel',e=>{if(mobile()&&page!=='home'){e.preventDefault();show('home')}})
+ matchMedia('(max-width:700px)').addEventListener('change',()=>{labelTrigger();if(dialog.open){layout();if(mobile())show('home')}})
 })()
 </script>
