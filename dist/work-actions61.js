@@ -108,16 +108,18 @@
  const previewButton=button('Preview',()=>showPreview()),codeButton=button('Code',()=>showCode()),downloadButton=button('Download HTML',()=>downloadSite75(current))
  const photosButton=button('Photos',()=>showPhotos75());photosButton.hidden=true
  const stopPhotoButton=button('Stop photo',()=>photoController75?.abort());stopPhotoButton.hidden=true
+ const viewport76=make('select');viewport76.setAttribute('aria-label','Website viewport');for(const [v,label] of [['auto','Fit'],['390','Phone 390px'],['768','Tablet 768px'],['1280','Desktop 1280px']])viewport76.add(new Option(label,v));viewport76.hidden=true;controls.append(viewport76);viewport76.onchange=()=>resizeView76()
+ const designButton=button('Design studio',()=>studio76(current));designButton.hidden=true
  const fullButton=button('Full view',()=>{if(!host.querySelector('iframe'))showPreview();surface.classList.add('full75');exitFull75.hidden=false;exitFull75.focus()});fullButton.hidden=true
- const refineButton=button('Polish design',()=>{if(!current?.code)return;if(by('q').value.trim()&&!confirm('Replace the current draft with a website design refinement request?'))return;surface.close();draft('Polish the website design: make it visually distinctive, premium and mobile-first. Improve the hero composition, typography, spacing and responsive navigation. Keep existing photographs and all working functionality unchanged. Fix any missing internal navigation targets; remove links to sections not present. ')});refineButton.hidden=true
+ const refineButton=button('Polish design',()=>{if(!current?.code)return;if(current.reply!==active.at(-1)){setStatus('Open the latest website reply or branch from this version first.');return}if(by('q').value.trim()&&!confirm('Replace the current draft with a website design refinement request?'))return;surface.close();draft('Polish the website design: make it visually distinctive, premium and mobile-first. Improve the hero composition, typography, spacing and responsive navigation. Keep existing photographs and all working functionality unchanged. Fix any missing internal navigation targets; remove links to sections not present. ')});refineButton.hidden=true
  const checksButton=button('Checks',()=>{if(!current?.code)return;reset();previewButton.setAttribute('aria-pressed','false');codeButton.setAttribute('aria-pressed','false');const issues=NoxSite75.audit(current.code);setStatus('Structural checks · not a full functional or visual audit');host.append(make('h3','Website checks'),make('p','Checks internal links, heading count, alternative text and unnamed buttons. Interactions and design still need human review.'));for(const issue of issues)host.append(make('p','• '+issue));if(!issues.length)host.append(make('p','No issues found in these four static checks.'));button('Back to preview',()=>showPreview(),host)});checksButton.hidden=true
  const close=button('Close',()=>surface.close());close.setAttribute('aria-label','Close work preview')
- top.append(title,controls);const status=make('p','','workStatus61');status.setAttribute('role','status')
+ top.append(title,controls,close);const status=make('p','','workStatus61');status.setAttribute('role','status')
  const host=make('div','','workBody61');const exitFull75=make('button','Exit full view');exitFull75.type='button';exitFull75.className='exitFull75';exitFull75.hidden=true;exitFull75.onclick=()=>{surface.classList.remove('full75');exitFull75.hidden=true;fullButton.focus()};surface.append(top,status,host,exitFull75);document.body.append(surface)
- let current=null,owner=null,loadCount=0,frameGeneration=0,photoController75=null
+ let current=null,owner=null,loadCount=0,frameGeneration=0,photoController75=null,observer76=null,previewInfo76=null
  async function downloadSite75(item){if(!item?.code)return;try{save40('Nox-website.html',(await NoxSite75.inline(item.code,item.reply?.sitePhotos75)).html,'text/html;charset=utf-8')}catch{notice('Unable to prepare website download.')}}
  function setStatus(t){status.textContent=t}
- function reset(){frameGeneration++;loadCount=0;host.replaceChildren()}
+ function reset(){frameGeneration++;loadCount=0;observer76?.disconnect();observer76=null;previewInfo76=null;host.replaceChildren();host.classList.remove('viewport76')}
  function safeHtml(code){
   const t=document.createElement('template');t.innerHTML=code
   t.content.querySelectorAll('base,meta[http-equiv],iframe,frame,object,embed,portal,script[src],link[href]').forEach(e=>e.remove())
@@ -144,6 +146,47 @@
   },true);`
   t.content.prepend(navigation);t.content.prepend(policy)
   return '<!doctype html>'+t.innerHTML
+ }
+ function resizeView76(){
+  const f=host.querySelector(':scope > iframe');if(!f)return
+  const available=host.clientWidth,height=host.clientHeight;if(!available||!height)return
+  const target=viewport76.value==='auto'?available:Number(viewport76.value),scale=Math.min(1,available/target)
+  f.style.width=target+'px';f.style.height=Math.round(height/scale)+'px';f.style.transform='scale('+scale+')';f.style.transformOrigin='top left'
+  f.style.marginLeft=Math.max(0,(available-target*scale)/2)+'px';f.style.marginRight='0'
+  if(previewInfo76){setStatus('Local interactive preview · not published'+(previewInfo76.total?' · '+previewInfo76.ready+' / '+previewInfo76.total+' photos ready':'')+' · '+f.clientWidth+'px viewport'+(scale<1?' (scaled to fit)':'')+(photoController75?' · generating…':''))}
+ }
+ function studio76(item=null){
+  if(item?.kind!=='html')item=null
+  if(item&&item.reply!==active.at(-1)){setStatus('Open the latest website reply or branch from this version first.');return}
+  if(item&&temporary){setStatus('Switch to a regular chat to revise saved websites.');return}
+  if(!surface.open){
+   current=null;owner=active;if(mobile())surface.showModal();else{surface.show();document.body.classList.add('workPreview61')}
+  }
+  reset();title.textContent='Design studio';previewButton.hidden=codeButton.hidden=downloadButton.hidden=photosButton.hidden=fullButton.hidden=refineButton.hidden=checksButton.hidden=viewport76.hidden=designButton.hidden=true
+  setStatus('Choose an art direction · review the brief before generating')
+  host.append(make('p','Choose a visual direction instead of a generic layout. These palette and wireframe examples are design briefs, not generated websites. Your actual content, colors and requirements take priority.'))
+  const subject=make('textarea');subject.placeholder='Describe the website or app you want';subject.maxLength=1500;subject.rows=3;subject.setAttribute('aria-label','Website brief')
+  if(!item)host.append(subject)
+  const notes=make('textarea');notes.placeholder='Optional: colors, layout details, audience, required features';notes.maxLength=1000;notes.rows=3;notes.setAttribute('aria-label','Design requirements')
+  let selected=''
+  const cards=make('div','','designCards76')
+  for(const p of NoxDesign76.presets){
+   const card=button('',()=>{selected=p.id;for(const b of cards.children)b.setAttribute('aria-pressed',String(b===card));choice.textContent=p.layout},cards)
+   card.className='designCard76';card.dataset.direction=p.id;card.setAttribute('aria-pressed','false');card.setAttribute('aria-label',p.label)
+   const thumb=make('div','','designThumb76 '+p.id);p.palette.forEach((color,i)=>thumb.style.setProperty('--tone'+i,color));thumb.append(make('i'),make('b'),make('span'),make('em'))
+   card.append(thumb,make('strong',p.label),make('small',p.note))
+  }
+  const choice=make('p','Choose a direction.');choice.setAttribute('aria-live','polite')
+  host.append(cards,choice,notes)
+  const review=button(item?'Draft visual revision':'Draft website brief',()=>{
+   try{
+    const prompt=NoxDesign76.brief(selected,{subject:subject.value,notes:notes.value,revision:!!item})
+    if(by('q').value.trim()&&!confirm('Replace the current draft with the selected visual design brief?'))return
+    if(item&&item.reply!==active.at(-1))throw Error('Open the latest website reply or branch first.')
+    surface.close();draft(prompt);notice('Review the art-direction brief and Send to create the website.')
+   }catch(e){setStatus(e.message)}
+  },host);review.classList.add('workHub61','designReview76')
+  if(item)button('Back to website',()=>open(item),host);else button('Back to tools',()=>hub(),host)
  }
  function showPhotos75(){
   if(!current?.code)return
@@ -206,13 +249,13 @@
   frame.onload=()=>{
    if(run!==frameGeneration)return
    if(++loadCount>1){reset();setStatus('Navigation was stopped. Reopen Preview to restart.');return}
-   setStatus('Local interactive preview · not published'+(code.total?' · '+code.ready+' / '+code.total+' photos ready':'')+(photoController75?' · generating…':''))
+   previewInfo76=code;resizeView76()
   }
   const item=current
   setStatus('Preparing isolated preview…')
   const code=await NoxSite75.inline(item.code,item.reply?.sitePhotos75)
   if(run!==frameGeneration||current!==item||!surface.open)return
-  frame.srcdoc=safeHtml(code.html);host.append(frame)
+  frame.srcdoc=safeHtml(code.html);host.classList.add('viewport76');host.append(frame);resizeView76();observer76=new ResizeObserver(()=>resizeView76());observer76.observe(host)
  }
  function showCode(){
   if(!current?.code)return
@@ -222,7 +265,7 @@
  function open(item){
   if(current!==item)photoController75?.abort();current=item;owner=active;title.textContent=item.title||'Work preview'
   controls.hidden=false;previewButton.hidden=codeButton.hidden=downloadButton.hidden=item.kind!=='html'
-  photosButton.hidden=item.kind!=='html'||!NoxSite75.slots(item.code).length;fullButton.hidden=refineButton.hidden=checksButton.hidden=item.kind!=='html';surface.classList.remove('full75');exitFull75.hidden=true;close.hidden=false
+  photosButton.hidden=item.kind!=='html'||!NoxSite75.slots(item.code).length;fullButton.hidden=refineButton.hidden=checksButton.hidden=viewport76.hidden=designButton.hidden=item.kind!=='html';viewport76.value='auto';surface.classList.remove('full75');exitFull75.hidden=true;close.hidden=false
   if(surface.open)surface.close()
   // close events are asynchronous; show the new content only after cleanup.
   if(mobile())surface.showModal()
@@ -231,10 +274,11 @@
  }
  function hub(){
   current=null;owner=active;reset();title.textContent='Nox work panel'
-  previewButton.hidden=codeButton.hidden=downloadButton.hidden=photosButton.hidden=fullButton.hidden=refineButton.hidden=checksButton.hidden=true;surface.classList.remove('full75');exitFull75.hidden=true
+  previewButton.hidden=codeButton.hidden=downloadButton.hidden=photosButton.hidden=fullButton.hidden=refineButton.hidden=checksButton.hidden=viewport76.hidden=designButton.hidden=true;surface.classList.remove('full75');exitFull75.hidden=true
   setStatus('Choose a task, or ask Nox to build something in chat.')
   const entries=[
    ['Create a website','Build a responsive website for ',null],
+   ['Design studio',null,()=>studio76()],
    ['Create a document','Create a PDF report about ',null],
    ['Humanize writing','Humanize this text: ',null],
    ['Deep research','Deep research about ',null],
@@ -292,6 +336,7 @@
  function consume(){by('q').value='';by('q').oninput();remember()}
  function command(q){
   const s=normalized(q)
+  if(s==='/design'||s==='open design studio'){consume();studio76();return true}
   if(s==='/humanize'||s==='humanize text'){draft('Humanize this text: ');return true}
   if(temporary&&classify(q)==='page'){notice('Leave temporary chat before saving a Space page. Draft retained.');return true}
   if(/^(?:\/preview|\/panel)$/.test(s)||/\b(?:open|show|kholo|khol do|open karo|open krdo|dikhao|open kr)\b/.test(s)&&/\b(?:side\s*panel|work\s*panel|preview)\b/.test(s)&&!classify(q)&&!/\b(?:deploy|publish|payment|checkout|external|github|vercel)\b/.test(s)){

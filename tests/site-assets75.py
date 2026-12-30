@@ -70,13 +70,37 @@ with sync_playwright() as p:
   page.locator('#q').press('Enter')
   expect(surface.locator('.workStatus61')).to_contain_text('2 / 2 photos ready')
   assert page.evaluate("Object.keys(active.at(-1).sitePhotos75).length===2") and len(assets)==1
+  surface.get_by_label('Website viewport').select_option('1280')
+  expect(surface.locator('.workStatus61')).to_contain_text('1280px viewport')
+  assert page.locator('#workSurface61 iframe').evaluate('(f)=>f.clientWidth')==1280
+  frame.get_by_role('button',name='Add').click();expect(frame.get_by_role('button',name='Added')).to_be_visible()
+  surface.get_by_label('Website viewport').select_option('390')
+  assert page.locator('#workSurface61 iframe').evaluate('(f)=>f.clientWidth')==390
+  expect(frame.get_by_role('button',name='Added')).to_be_visible()
+  surface.get_by_role('button',name='Design studio',exact=True).click()
+  expect(surface).to_contain_text('design briefs, not generated websites')
+  surface.get_by_role('button',name='Editorial craft',exact=True).click()
+  if os.environ.get('NOX_QA_SCREEN'):page.screenshot(path='/tmp/nox68-studio-'+str(width)+'.png')
+  surface.get_by_label('Design requirements').fill('Use the original green palette')
+  surface.get_by_role('button',name='Draft visual revision').click()
+  expect(page.locator('#q')).to_have_value(__import__('re').compile('^Refine the existing website design using Editorial craft'))
+  assert 'Use the original green palette' in page.locator('#q').input_value()
+  page.locator('#q').press('Enter')
+  expect(surface.locator('.workStatus61')).to_contain_text('2 / 2 photos ready')
+  assert 'Asymmetric photo-led hero' in requests[-1]['messages'][-1]['content']
   surface.get_by_role('button',name='Close work preview').click()
+  page.locator('#q').fill('/design');page.locator('#q').press('Enter')
+  expect(surface).to_contain_text('Choose an art direction')
+  surface.get_by_label('Website brief').fill('A fictional creative studio')
+  surface.get_by_role('button',name='Bold launch').click()
+  surface.get_by_role('button',name='Draft website brief').click()
+  assert 'Bold launch art direction' in page.locator('#q').input_value()
   page.evaluate("cloudAccess=true;cloudConsent=true;cloudMode=true;select24('storm',false)")
   page.locator('#q').fill('Humanize this text: We provide innovative outcomes.');page.locator('#q').press('Enter')
   expect(page.locator('#thread')).to_contain_text('Natural fixture rewrite')
   assert 'natural human voice' in requests[-1]['messages'][0]['content']
   assert not [u for u in external if 'example.invalid' in u],external
   assert not errors,errors
-  print(width,'PASS photo slot generation, upload, offline embedded HTML, reopen, and humanize prompt')
+  print(width,'PASS photo assets, navigation, viewport state, design studio and humanize prompt')
   page.close()
  browser.close()
