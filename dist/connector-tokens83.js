@@ -2,8 +2,8 @@
  const cfg={
   airtable:['Airtable','schema.bases:read','Accessible base names and selected table/field schema only. Select only intended bases when creating your token.','https://airtable.com/create/tokens'],
   dropbox:['Dropbox','files.metadata.read','Read-only file and folder names in selected folders. Use an app-folder token if possible.','https://www.dropbox.com/developers/apps'],
-  hubspot:['HubSpot','crm.objects.companies.read','Company names only. Create a private app with only this scope.','https://developers.hubspot.com/docs/guides/apps/private-apps/overview'],
-  survey:['SurveyMonkey','surveys_read','Survey names only. Draft tokens may expire; production private apps may require a paid plan. Do not upgrade unless you choose to.','https://developer.surveymonkey.com/']
+  hubspot:['HubSpot','crm.objects.companies.read','Company names, selected domain, industry, city and country only. Create a private app with only this scope.','https://developers.hubspot.com/docs/guides/apps/private-apps/overview'],
+  survey:['SurveyMonkey','surveys_read','Survey names and selected question headings/types only; no responses. Draft tokens may expire; production private apps may require a paid plan. Do not upgrade unless you choose to.','https://developer.surveymonkey.com/']
  }
  const make=(tag,text,parent)=>{const e=document.createElement(tag);e.textContent=text;if(parent)parent.append(e);return e}
  const d=make('dialog','',document.body);d.id='tokens83';d.setAttribute('aria-label','Account plugins')
@@ -14,7 +14,11 @@
  const list=make('div','',d),status=make('p','',d);status.setAttribute('role','status')
  let locked=false,epoch=0,target=null
  async function call(b){const r=await fetch('/api/connector-tokens',{method:'POST',headers:{'content-type':'application/json','x-nox-connector':'83'},body:JSON.stringify(b),signal:AbortSignal.timeout(20000)});const v=await r.json();if(!r.ok)throw Error(v.error||'Provider unavailable.');return v}
- function lock(v){locked=v;for(const e of d.querySelectorAll('button,input'))e.disabled=v}
+ const disabledBefore=new WeakMap()
+ function lock(v){locked=v;for(const e of d.querySelectorAll('button,input')){
+  if(v){disabledBefore.set(e,e.disabled);e.disabled=true}
+  else if(disabledBefore.has(e)){e.disabled=disabledBefore.get(e);disabledBefore.delete(e)}
+ }}
  async function run(fn){if(locked)return;lock(true);try{await fn()}catch(e){status.textContent=e.message}finally{lock(false)}}
  async function browse91(output,id,name,selection=null){
   const result=await call(selection?{op:'inspect',provider:id,selection,confirm:true}:{op:'browse',provider:id})
@@ -24,8 +28,8 @@
   if(Array.isArray(result.choices)){
    for(const entry of result.choices){
     const row=make('div','',output);make('p',entry.kind+' · '+entry.name,row)
-    if(entry.selection)button((id==='airtable'?'Inspect schema: ':'Open folder: ')+entry.name,row,()=>run(async()=>{
-     if(!confirm('Read metadata for '+entry.name+'? No records or file contents are downloaded.'))return
+    if(entry.selection)button(({airtable:'Inspect schema: ',dropbox:'Open folder: ',hubspot:'Inspect company: ',survey:'Inspect questions: '}[id])+entry.name,row,()=>run(async()=>{
+     if(!confirm('Read selected metadata for '+entry.name+'? No file contents, Airtable records, contact records or survey responses are requested.'))return
      await browse91(output,id,name,entry.selection)
     }))
    }
@@ -45,7 +49,7 @@
     make('p','Session expires '+new Date(c.expiresAt).toLocaleTimeString(),row)
     const output=make('div','',row)
     button('View metadata',row,()=>run(async()=>{output.replaceChildren();const result=await call({op:'list',provider:id});make('p','Read-only names',output);window.NoxPlugin85?.render(output,name,result.items,d)}))
-    if(['airtable','dropbox'].includes(id))button(id==='airtable'?'Browse base schemas':'Browse folders',row,()=>run(()=>browse91(output,id,name)))
+    button(({airtable:'Browse base schemas',dropbox:'Browse folders',hubspot:'Browse companies',survey:'Browse surveys'})[id],row,()=>run(()=>browse91(output,id,name)))
     button('Disconnect local session',row,()=>run(async()=>{if(!confirm('Disconnect '+name+' from Nox? Revoke the token in the provider’s settings separately.'))return;await call({op:'disconnect',provider:id});await refresh()}))
    }else{
     const token=make('input','',row);token.type='password';token.autocomplete='off';token.setAttribute('aria-label',name+' access token');token.placeholder='Paste scoped access token inside Nox'

@@ -23,6 +23,7 @@ const label=x=>typeof x==='string'?x.slice(0,240):''
 const fingerprint=s=>createHash('sha256').update(s.token+'\0'+s.exp).digest('hex')
 const selectCtx=(req,n)=>ctx(req,n)+'/selected91'
 const airId=x=>typeof x==='string'&&/^app[A-Za-z0-9]{10,32}$/.test(x)
+const numericId=x=>typeof x==='string'&&/^\d{1,24}$/.test(x)
 const folderPath=x=>typeof x==='string'&&x.startsWith('/')&&x.length<=1024&&!/[\u0000-\u001f]/.test(x)
 async function browse(req,n,key,s,selection){
  const seal=(id,name,depth)=>seal47(key,selectCtx(req,n),{id,name,depth,session:fingerprint(s),exp:Math.min(s.exp,Date.now()+300000)})
@@ -45,6 +46,36 @@ async function browse(req,n,key,s,selection){
   if(!Array.isArray(raw.entries))throw Error('Invalid provider response')
   const items=raw.entries.filter(f=>['file','folder'].includes(f['.tag'])).map(f=>({name:f.name,id:f['.tag']==='folder'&&folderPath(f.path_lower)?f.path_lower:null,kind:f['.tag']==='folder'?'Folder':'File'}))
   return {title:selection?.name||'Root folder',choices:choose(items,selection?selection.depth+1:0),limited:!!raw.has_more||items.length>15}
+ }
+ if(n==='hubspot'){
+  if(selection){
+   if(!numericId(selection.id))throw Object.assign(Error('Invalid selected company.'),{status:400})
+   const fields=['name','domain','industry','city','country'],url='https://api.hubapi.com/crm/v3/objects/companies/'+selection.id+'?properties='+fields.join(',')
+   const raw=await providerRead({url},s.token)
+   if(String(raw.id)!==selection.id||!raw.properties)throw Error('Invalid provider response')
+   return {title:selection.name,items:fields.filter(k=>label(raw.properties[k])).map(k=>k+': '+label(raw.properties[k])),limited:false}
+  }
+  const raw=await providerRead(configs.hubspot,s.token)
+  if(!Array.isArray(raw.results))throw Error('Invalid provider response')
+  return {title:'Accessible companies',choices:choose(raw.results.filter(x=>numericId(String(x.id))).map(x=>({name:x.properties?.name,id:String(x.id),kind:'Company'})),0),limited:!!raw.paging?.next||raw.results.length>15}
+ }
+ if(n==='survey'){
+  if(selection){
+   if(!numericId(selection.id))throw Object.assign(Error('Invalid selected survey.'),{status:400})
+   const raw=await providerRead({url:'https://api.surveymonkey.com/v3/surveys/'+selection.id+'/details'},s.token)
+   if(!Array.isArray(raw.pages)||String(raw.id)!==selection.id)throw Error('Invalid provider response')
+   const items=[];let count=0
+   for(const page of raw.pages)for(const q of Array.isArray(page.questions)?page.questions:[]){
+    count++
+    if(items.length>=15)continue
+    const heading=Array.isArray(q.headings)?q.headings.map(h=>label(h.heading)).filter(Boolean).join(' / ').slice(0,300):''
+    if(heading||label(q.family))items.push('Q'+count+' · '+(heading||'Untitled question')+' ('+[label(q.family),label(q.subtype)].filter(Boolean).join(' / ')+')')
+   }
+   return {title:selection.name,items,limited:count>15}
+  }
+  const raw=await providerRead(configs.survey,s.token)
+  if(!Array.isArray(raw.data))throw Error('Invalid provider response')
+  return {title:'Accessible surveys',choices:choose(raw.data.filter(x=>numericId(String(x.id))).map(x=>({name:x.title,id:String(x.id),kind:'Survey'})),0),limited:!!raw.links?.next||raw.data.length>15}
  }
  throw Object.assign(Error('Unsupported metadata browser.'),{status:400})
 }
@@ -78,7 +109,6 @@ export default {async fetch(req){
   if(!['list','browse','inspect'].includes(b.op))return respond({error:'Unknown operation.'},400)
   if(!session)return respond({error:'Connect this plugin first.'},401)
   if(b.op==='list')return respond({items:await read(cfg,session.token)})
-  if(!['airtable','dropbox'].includes(n))return respond({error:'Unsupported metadata browser.'},400)
   let selection=null
   if(b.op==='inspect'){
    if(typeof b.selection!=='string'||b.selection.length>3500||b.confirm!==true)return respond({error:'Choose and confirm a displayed item first.'},400)
