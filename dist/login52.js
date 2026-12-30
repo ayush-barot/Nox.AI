@@ -116,7 +116,17 @@ el('resend').onclick=()=>run(async()=>{
 })
 el('retry').onclick=()=>location.reload()
 for(const provider of ['google','apple'])el(provider).onclick=()=>run(async()=>{
- const data=await check(client.signIn.social({provider,callbackURL:location.origin+'/',disableRedirect:true}))
+ // Call our same-origin managed OAuth endpoint directly. The provider SDK
+ // may try its own framed/popup redirect and report a missing URL even when
+ // the server successfully supplies one. The server still validates provider,
+ // origin, fixed callback and HTTPS destination and handles session cookies.
+ const response=await fetch('/api/auth/sign-in/social',{
+  method:'POST',credentials:'same-origin',cache:'no-store',
+  headers:{'content-type':'application/json','accept':'application/json'},
+  body:JSON.stringify({provider,callbackURL:location.origin+'/',disableRedirect:true})
+ })
+ const data=await response.json().catch(()=>null)
+ if(!response.ok){const error=Error(data?.message||'Sign-in unavailable. Please try email.');error.status=response.status;throw error}
  if(!data?.url)throw Error('Sign-in unavailable. Please try email.')
  const url=new URL(data.url)
  if(url.protocol!=='https:'||url.username||url.password||url.port)throw Error('Unexpected sign-in address.')

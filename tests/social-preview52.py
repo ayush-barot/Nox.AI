@@ -23,8 +23,13 @@ with sync_playwright() as p:
   if path=='/':return r.fulfill(content_type='text/html',body=(root/'login.html').read_text())
   if path=='/login52.js':return r.fulfill(content_type='application/javascript',body=(root/'login52.js').read_text())
   if path=='/identity52.js':
-   return r.fulfill(content_type='application/javascript',body=f"window.noxAuthClient={{signIn:{{social:async()=>({{data:{{url:'{provider}'}}}})}},getSession:async()=>({{data:{{}}}})}}")
+   return r.fulfill(content_type='application/javascript',body=f"window.noxAuthClient={{signIn:{{social:async()=>{{throw Error('Do not use SDK social redirect')}}}},getSession:async()=>({{data:{{}}}})}}")
   if path=='/api/chat':return r.fulfill(json={'authenticated':signed,'account':fixture['account'] if signed else None,'appleSignIn':False})
+  if path=='/api/auth/sign-in/social':
+   assert r.request.method=='POST'
+   assert r.request.post_data_json=={'provider':'google','callbackURL':site+'/','disableRedirect':True}
+   assert r.request.headers.get('origin')==site
+   return r.fulfill(json={'url':provider,'redirect':False})
   if path=='/api/auth/get-session':return r.fulfill(json={})
   if path=='/api/auth/exchange':
    signed=True
