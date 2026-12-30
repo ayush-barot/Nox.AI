@@ -19,7 +19,8 @@ with sync_playwright() as p:
   path=urlparse(u).path
   if urlparse(u).hostname!='nox.example.test':return r.abort()
   if path=='/mobile-preview.html':
-   return r.fulfill(content_type='text/html',headers={'content-security-policy':"frame-src 'self'; script-src 'none'"},body=(root/'mobile-preview.html').read_text())
+   return r.fulfill(content_type='text/html',headers={'content-security-policy':"frame-src 'self'; script-src 'self'"},body=(root/'mobile-preview.html').read_text())
+  if path=='/mobile-preview.js':return r.fulfill(content_type='application/javascript',body=(root/'mobile-preview.js').read_text())
   if path=='/':return r.fulfill(content_type='text/html',body=(root/'login.html').read_text())
   if path=='/login52.js':return r.fulfill(content_type='application/javascript',body=(root/'login52.js').read_text())
   if path=='/identity52.js':
@@ -56,4 +57,26 @@ with sync_playwright() as p:
  expect(page.get_by_role('heading',name='Authenticated fixture')).to_be_visible()
  assert page.url.startswith(site+'/') and not page.url.endswith('/mobile-preview.html')
  print('PASS direct browser sign-in stays outside preview')
+ # Mobile preview follows the real app at top level instead of using an iframe.
+ signed=False
+ mobile=browser.new_context(**p.devices['iPhone 13'],service_workers='block')
+ mobile.route('**/*',route)
+ phone=mobile.new_page();phone.goto(site+'/mobile-preview.html')
+ expect(phone).to_have_url(site+'/')
+ expect(phone.get_by_role('button',name='Continue with Google')).to_be_visible()
+ expect(phone.locator('iframe')).to_have_count(0)
+ phone.get_by_role('button',name='Continue with Google').click()
+ expect(phone).to_have_url(provider)
+ phone.get_by_role('link',name='Complete simulated sign-in').click()
+ expect(phone.get_by_role('heading',name='Authenticated fixture')).to_be_visible()
+ assert not phone.url.endswith('/mobile-preview.html')
+ print('PASS phone preview redirects to top-level mobile app and completes sign-in fixture')
+ mobile.close()
+ # No JavaScript or blocked script still leaves a visible escape route.
+ fallback=browser.new_context(**p.devices['iPhone 13'],java_script_enabled=False,service_workers='block')
+ fallback.route('**/*',route); f=fallback.new_page();f.goto(site+'/mobile-preview.html')
+ expect(f.get_by_role('link',name='Continue to Nox')).to_be_visible()
+ f.get_by_role('link',name='Open full screen').click();expect(f).to_have_url(site+'/')
+ print('PASS phone preview offers full screen even with JavaScript disabled')
+ fallback.close()
  browser.close()
