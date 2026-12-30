@@ -3492,7 +3492,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='52.4.1',account=$('account')
+ const build='52.5',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
@@ -4092,3 +4092,149 @@ form #mode45:not([hidden]){display:flex;align-items:center;width:fit-content;bor
  #settings57 .archive58 button:last-child{color:var(--accent57)}
 }
 </style>
+
+<!-- Mobile sidebar navigation: retain existing actions and data; only presentation changes. -->
+<style>
+@media(max-width:700px){
+ html body dialog.sidePage59[open]{
+  --sideBg59:#101011;--sideSurface59:#202023;--sideInk59:#f7f7fa;
+  box-sizing:border-box!important;position:fixed!important;inset:var(--phoneY,0px) 0 auto!important;
+  width:100%!important;max-width:none!important;height:var(--phoneH,100dvh)!important;max-height:none!important;
+  margin:0!important;padding:0 max(18px,env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))!important;
+  border:0!important;border-radius:0!important;box-shadow:none!important;overflow:auto!important;
+  background:var(--sideBg59)!important;color:var(--sideInk59)!important;overscroll-behavior:contain;
+  font:400 16px/1.48 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;text-align:left;
+  overflow-wrap:anywhere;scroll-padding-top:calc(70px + env(safe-area-inset-top));
+ }
+ html body.light dialog.sidePage59[open]{--sideBg59:#f4f4f8;--sideSurface59:#fff;--sideInk59:#171719}
+ dialog.sidePage59 .nav59{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;position:sticky;top:0;z-index:5;margin:0 -10px 16px;padding:calc(env(safe-area-inset-top) + 6px) 0 8px;background:var(--sideBg59);box-shadow:0 1px 0 #8882}
+ dialog.sidePage59 .nav59 strong{text-align:center;font-weight:650;font-size:17px;line-height:1.2}
+ dialog.sidePage59 .nav59 button{display:grid;place-items:center;width:44px;height:44px;min-height:44px;margin:0;padding:0;border:0;background:transparent;color:inherit;font-size:24px}
+ dialog.sidePage59 .nav59 svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+ dialog.sidePage59>.old59{display:none!important}
+ dialog.sidePage59 :is(input,textarea,select,video,iframe,pre,img){box-sizing:border-box;max-width:100%;min-width:0}
+ dialog.sidePage59 :is(input,textarea,select):not([type=checkbox],[type=radio],[type=range]){font-size:16px;min-height:44px;border-radius:12px}
+ dialog.sidePage59 :is(button,summary){min-height:44px;white-space:normal;overflow-wrap:anywhere}
+ dialog.sidePage59>button:not(.old59,[hidden]),#moreMobile59 #flyItems21 button{background:var(--sideSurface59);color:inherit;border-radius:14px;margin:4px 0;padding:10px 14px;width:100%;text-align:left}
+ dialog.sidePage59>button.primary{text-align:center}
+ #moreMobile59 #flyItems21 button{display:flex;align-items:center;gap:12px}
+ #moreMobile59 svg:not(.nav59 svg){width:20px;height:20px}
+ #moreMobile59 hr{border:0;border-top:1px solid #8884;margin:12px 0}
+ html body #actions23:popover-open{
+  position:fixed!important;inset:var(--phoneY,0px) 0 auto!important;box-sizing:border-box!important;width:100%!important;max-width:none!important;
+  height:var(--phoneH,100dvh)!important;max-height:none!important;margin:0!important;border:0!important;border-radius:0!important;
+  padding:0 max(18px,env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))!important;
+  background:#101011;color:#f7f7fa;overflow:auto!important;
+ }
+ html body.light #actions23:popover-open{background:#f4f4f8;color:#171719}
+ #actions23>button{width:100%;min-height:48px;padding:12px 14px;font-size:16px;border-radius:14px;margin:4px 0;background:#8882}
+ #actions23 .chatNav59{position:sticky;top:0;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center;padding:calc(6px + env(safe-area-inset-top)) 0 8px;background:inherit;z-index:2}
+ #actions23 .chatNav59 button{display:grid;place-items:center;min-width:44px;width:44px;height:44px;font-size:25px;padding:0;background:transparent;color:inherit}
+
+}
+</style>
+<script>
+;(()=>{
+ const more=$('more21'),fly=$('fly21'),originalMore=more.onclick
+ const sheet=document.createElement('dialog');sheet.id='moreMobile59';sheet.setAttribute('aria-label','More shortcuts');document.body.append(sheet)
+ const originalChildren=Array.from(fly.children)
+ const parents=new WeakMap(),headers=new WeakMap()
+ let source=null
+ const protectedIds=new Set(['account','end22','quick45','codePreview33','viewer38','editor36','chatMenu'])
+ function isPhone(){return matchMedia('(max-width:700px)').matches}
+ function closeOne(d){if(d?.open)d.close()}
+ function returnTo(d){
+  const parent=parents.get(d)
+  closeOne(d)
+  if(parent?.isConnected){
+   if(!parent.open){if(parent===sheet)openMore();else{source=parents.get(parent)||$('side');parent.showModal();source=null}}
+   return
+  }
+  sidebar(false)
+ }
+ function exit(d){
+  let item=d
+  while(item instanceof HTMLDialogElement){const parent=parents.get(item);closeOne(item);item=parent}
+  sidebar(true)
+ }
+ function setup(d){
+  if(headers.has(d))return
+  const heading=d.querySelector('h2'),old=Array.from(d.children).find(n=>n.tagName==='BUTTON'&&n.textContent.trim()==='Close')
+  const title=heading?.textContent.trim()||d.getAttribute('aria-label')||({options:'All tools',box:'Memory & language',moreMobile59:'More'}[d.id])||'Nox'
+  const bar=document.createElement('div');bar.className='nav59'
+  const button=(label,path)=>{const b=document.createElement('button');b.type='button';b.setAttribute('aria-label',label);b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>';return b}
+  const back=button('Back','M15 5l-7 7 7 7'),x=button('Close screen','M6 6l12 12M18 6L6 18'),name=document.createElement('strong')
+  name.textContent=title;bar.append(back,name,x);d.prepend(bar)
+  heading?.classList.add('old59');old?.classList.add('old59')
+  back.onclick=()=>returnTo(d);x.onclick=()=>exit(d)
+  const cancellation=e=>{if(isPhone()&&d.classList.contains('sidePage59')){e.preventDefault();returnTo(d)}}
+  d.addEventListener('cancel',cancellation)
+  function cleanup(){
+   if(d.open)return
+   d.classList.remove('sidePage59');bar.remove();heading?.classList.remove('old59');old?.classList.remove('old59')
+   d.removeEventListener('cancel',cancellation);d.removeEventListener('close',cleanup);headers.delete(d)
+  }
+  d.addEventListener('close',cleanup)
+  headers.set(d,{bar,name,back})
+ }
+ // Scope navigation to clicks originating from sidebar or a sidebar screen; settings has its own hierarchy.
+ document.addEventListener('click',e=>{
+  if(!isPhone())return
+  const target=e.target.closest('button,a')
+  if(!target||target.closest('.nav59')||target.closest('#settings'))return
+  const owner=target.closest('dialog.sidePage59')||target.closest('#actions23')||target.closest('#side')
+  if(!owner)return
+  source=owner
+  setTimeout(()=>{if(source===owner)source=null},0)
+  if(owner===sheet)closeOne(sheet)
+ },true)
+ for(const d of document.querySelectorAll('dialog')){
+  if(protectedIds.has(d.id))continue
+  const show=d.showModal.bind(d)
+  d.showModal=function(){
+   if(isPhone()&&source&&!d.open){
+    parents.set(d,source instanceof HTMLDialogElement?source:null)
+    setup(d);d.classList.add('sidePage59')
+    show();headers.get(d)?.back.focus({preventScroll:true});return
+   }
+   return show()
+  }
+ }
+ function openMore(){
+  if(sheet.open)return
+  for(const child of originalChildren)sheet.append(child)
+  source=$('side');sheet.showModal();source=null
+  more.setAttribute('aria-expanded','true')
+ }
+ sheet.addEventListener('close',()=>{
+  if(sheet.open)return
+  for(const child of originalChildren)fly.append(child)
+  more.setAttribute('aria-expanded','false')
+ })
+ more.onclick=e=>{if(!isPhone())return originalMore.call(more,e);if(fly.matches(':popover-open'))fly.hidePopover();openMore()}
+ matchMedia('(max-width:700px)').addEventListener('change',()=>{
+  more.setAttribute('aria-haspopup',isPhone()?'dialog':'true')
+  more.setAttribute('aria-controls',isPhone()?sheet.id:fly.id)
+  if(!isPhone()&&sheet.open)closeOne(sheet)
+ })
+ more.setAttribute('aria-haspopup',isPhone()?'dialog':'true')
+ more.setAttribute('aria-controls',isPhone()?sheet.id:fly.id)
+ // The per-chat action list is rebuilt whenever opened. Keep its existing
+ // popover handlers, but give the phone a full-page action screen.
+ const actions=$('actions23')
+ if(actions){
+  const showActions=actions.showPopover.bind(actions)
+  actions.showPopover=function(){
+   if(isPhone()){
+    const bar=document.createElement('div');bar.className='chatNav59'
+    const back=document.createElement('button');back.type='button';back.textContent='‹';back.setAttribute('aria-label','Back to sidebar')
+    const name=document.createElement('strong');name.textContent='Chat actions'
+    const close=document.createElement('button');close.type='button';close.textContent='×';close.setAttribute('aria-label','Close screen')
+    back.onclick=()=>actions.hidePopover();close.onclick=()=>{actions.hidePopover();sidebar(true)}
+    bar.append(back,name,close);actions.prepend(bar)
+   }
+   return showActions()
+  }
+ }
+})()
+</script>
