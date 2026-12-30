@@ -82,3 +82,20 @@ The separate Image Studio is removed. Image prompts and optional attached refere
 Developed by [Aayush Barot](https://github.com/ayush-barot).
 
 Copyright © 2026 Aayush Barot. All rights reserved for original project material. Public visibility does not grant permission for commercial use, redistribution or derivative works, except as permitted by applicable law or GitHub's terms. Third-party components and assets retain their respective rights and licenses. See [COPYRIGHT.md](COPYRIGHT.md).
+
+### Model profiles (v53)
+
+Open the composer model selector, choose a Nox preset, then choose **Model features & tools**. The profiles organize existing tools and response routing, rather than pretending that each preset is a separately trained model.
+
+- **Stormbreaker** — advanced coding, research, documents, CSV, app previews, images, video inspection, voice and bounded background jobs. Deep cloud route by default.
+- **Default** — automatic routing with manual Fast / Deep selection.
+- **Mjolnir Fast** — quick answers, translation and short summaries. Fast cloud route.
+- **Iron Man** — engineering, debugging, canvas, Python and private previews. Deep route by default.
+- **Doctor Strange** — reasoning, source-based research, evidence and comparisons. Deep route by default.
+- **Captain America** — plans, tasks, bounded jobs and shared projects. Adaptive cloud route.
+- **Black Widow** — brief summaries, rewrites and translations. Fast route.
+- **Hawkeye** — local file excerpts only; no generative chat model.
+
+Cloud Fast/Deep selects the existing configured provider routes; local presets continue to use Qwen 2.5 or SmolLM2. Provider availability and fallback remain unchanged. Cloud/image capabilities depend on the configured service and existing free limits. No OpenAI Astra API, native video generation, or multi-day persistent agent was added. Model tool buttons prepare a draft or open an existing tool; they do not submit work automatically.
+
+QA: `CHROMIUM=/path/to/chromium python tests/model-profiles60.py` covers phone-size and desktop profile menus, local file evidence, draft safety, app preview navigation and synthetic streamed Fast/Deep routing. Physical iPhone and actual provider quality/speed are separate checks.

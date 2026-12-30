@@ -763,7 +763,7 @@ async function cloudGenerate(messages,out,retryingDocument=false){
    if((document52&&encodedDocument52(pair[1].content))||pair[0].role!=='user'||pair[1].role!=='assistant'||used+n>38000||pair.some(m=>m.content.length>16000))continue;
    context.splice(1,0,...pair);used+=n;
   }
-  const resp=await fetch('/api/chat',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({messages:context,deep:multi44||['strange','iron','storm'].includes(mode24[0])||deep40(messages.at(-1).content),maxTokens:instruction41||deep40(latest44)||messages.at(-1).content.startsWith('Write a concise research brief about ')?3000:[512,2048,2304,2600,3000][Number(range24.value)]||1024}),signal:ctrl.signal});
+  const resp=await fetch('/api/chat',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({messages:context,deep:window.NoxModeProfiles60?window.NoxModeProfiles60.deep(mode24[0],messages.at(-1).content,multi44):multi44||['strange','iron','storm'].includes(mode24[0])||deep40(messages.at(-1).content),maxTokens:instruction41||deep40(latest44)||messages.at(-1).content.startsWith('Write a concise research brief about ')?3000:[512,2048,2304,2600,3000][Number(range24.value)]||1024}),signal:ctrl.signal});
   if(resp.status===401){cloudAccess=false;cloudConsent=false;updateCloudMode();showCloudSetup('Session expired. Sign in again.');throw Error('Session expired. Your draft is retained.');}
   if(!resp.ok||!resp.body)throw Error('Cloud AI unavailable ('+resp.status+').');
   const reader=resp.body.getReader(),decoder=new TextDecoder();let buffer='';
@@ -1778,10 +1778,10 @@ window.addEventListener('resize',hideActions23)
 
 const modes24=[
  ['auto','Default','auto','',''],
- ['storm','Stormbreaker Medium','qwen','Qwen 2.5 · General chat','Give a direct answer, then explain the key details.'],
+ ['storm','Stormbreaker','qwen','Advanced work · Qwen 2.5 locally','For complex work, identify constraints, break the task into concrete steps, verify calculations or code with available tools, and report limitations honestly. Never claim you ran a tool you did not run.'],
  ['hammer','Mjolnir Fast','mini','SmolLM2 360M · Everyday chat','Answer simply and directly.'],
- ['iron','Iron Man','qwen','Qwen 2.5 · Coding','Focus on practical engineering. For code requests include working code and a small test.'],
- ['strange','Doctor Strange','qwen','Qwen 2.5 · Analysis','Compare alternatives, assumptions and trade-offs. End with a recommendation.'],
+ ['iron','Iron Man','qwen','Engineering · Qwen 2.5 locally','Focus on practical engineering. Trace root cause, propose working code, identify edge cases, and include a regression test.'],
+ ['strange','Doctor Strange','qwen','Reasoning & research · Qwen 2.5 locally','Separate known facts from assumptions, compare options, verify calculations, and give a concrete recommendation with uncertainty.'],
  ['cap','Captain America','mini','SmolLM2 360M · Planning','Organize the answer as an ordered action plan with clear priorities.'],
  ['widow','Black Widow','mini','SmolLM2 360M · Brief answers','Give a compact summary in at most three bullets.'],
  ['hawk','Hawkeye','', 'File search · Excerpts only','']
@@ -1793,6 +1793,7 @@ function deep40(q){
 }
 function engine24(mode,query,warmModel=''){
  if(mode[2]!=='auto')return mode[2]
+ const explicit=window.NoxModeProfiles60?.engine(mode[0],query,warmModel);if(explicit)return explicit
  const deep=query.trim()&&deep40(query.trim())
  return deep||warmModel==='qwen'?'qwen':'mini'
 }
@@ -1808,7 +1809,7 @@ function select24(id,announce=true){
  if(!temporary)try{sessionStorage.setItem(pref24,mode24[0])}catch{}
  if(announce){
  $('model').onchange()
- notice(mode24[2]==='auto'?'':mode24[1]+' · '+mode24[3]+(mode24[2]==='auto'?'':mode24[2]==='qwen'?' · 512 MB on first use':mode24[2]?' · 388 MB on first use':''))
+ notice(mode24[2]==='auto'?'':mode24[1]+' · '+mode24[3]+(cloudEligible()&&mode24[2]?' · Cloud route':mode24[2]==='qwen'?' · 512 MB on first use':mode24[2]?' · 388 MB on first use':''))
  }
 }
 function init24(){
@@ -1818,7 +1819,7 @@ function init24(){
  if(!active.length&&!$('q').value&&sessionStorage.getItem(dotKey25)!=='1')notice(mode24[3])
 }
 function source24(){
- const name=$('model').value==='mini'?'Mjolnir Fast':'Stormbreaker Medium'
+ const name=$('model').value==='mini'?'Mjolnir Fast':'Stormbreaker'
  return mode24[0]==='auto'?name+' · Auto':mode24[1]
 }
 icons.chevron24='M7 4l8 8-8 8';trigger24.insertAdjacentHTML('beforeend',icon('chevron24'))
@@ -2088,7 +2089,7 @@ if(business&&location.hash==='#business-example'){
  const text=$('rtPrompt').value.trim()
  if(!text)return $('rtOut').textContent='Enter a question.'
  let mode=NoxV18.route(text,$('rtMode').value),model=mode==='fast'?'mini':'qwen'
- run(router,model,[{role:'system',content:'You are Nox. Answer the question directly.'},{role:'user',content:text}],'rtOut',answer=>$('rtOut').textContent=(model==='mini'?'Mjolnir Fast':'Stormbreaker Medium')+'\n'+answer)
+ run(router,model,[{role:'system',content:'You are Nox. Answer the question directly.'},{role:'user',content:text}],'rtOut',answer=>$('rtOut').textContent=(model==='mini'?'Mjolnir Fast':'Stormbreaker')+'\n'+answer)
  })
  intercept('wbDraft',()=>{
  const goal=$('wbGoal').value.trim()
@@ -3492,7 +3493,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='52.5.2',account=$('account')
+ const build='53.0',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
@@ -4238,3 +4239,31 @@ form #mode45:not([hidden]){display:flex;align-items:center;width:fit-content;bor
  }
 })()
 </script>
+
+<style>
+#profileButton60{display:block;width:100%;min-height:36px;margin:8px 0 3px;border:1px solid #8884;border-radius:10px;text-align:center}
+#profileHint60{display:block;margin-top:8px;text-align:left;color:var(--muted);font-size:11px}
+#profile60{margin:auto;width:min(520px,calc(100vw - 24px));max-height:88dvh;box-sizing:border-box;padding:0;border:1px solid var(--line);border-radius:20px;background:var(--panel);color:inherit;overflow:auto}
+#profile60 header{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;position:sticky;top:0;z-index:2;background:var(--panel);border-bottom:1px solid var(--line)}
+#profile60 header h2{font-size:18px;margin:0}#profile60 header button{font-size:24px;width:44px;height:44px;min-height:44px;margin:0;padding:0}
+#profile60 .profileContent60{padding:18px}#profile60 .hero60{padding:16px;background:var(--card);border:1px solid var(--line);border-radius:18px}
+#profile60 h3{margin:8px 0;font-size:17px}#profile60 p{margin:8px 0}
+#profile60 .hero60>small{font-size:10px;letter-spacing:.12em;color:var(--muted)}
+#profile60 .muted60{font-size:13px;color:var(--muted);line-height:1.5}
+#profile60 .tags60{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+#profile60 .tags60 span{background:#8882;border:1px solid #8883;border-radius:999px;padding:5px 9px;font-size:11px}
+#profile60 .route60{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0}
+#profile60 select{min-height:44px;font-size:16px;border-radius:12px;max-width:55%}
+#profile60 .actions60{display:grid;gap:6px}
+#profile60 .actions60 button{background:var(--card);border:1px solid var(--line);border-radius:13px;text-align:left;display:grid;grid-template-columns:1fr 20px;gap:3px 8px;padding:12px;min-height:52px;width:100%;white-space:normal}
+#profile60 .actions60 button strong{grid-column:1;font-size:15px}
+#profile60 .actions60 button small{grid-column:1;color:var(--muted);font-size:12px;line-height:1.4}
+#profile60 .actions60 button span{grid-column:2;grid-row:1 / 3;align-self:center;font-size:21px;color:var(--muted)}
+@media(max-width:700px){
+ #profile60[open]{position:fixed!important;inset:var(--phoneY,0px) 0 auto!important;width:100%!important;height:var(--phoneH,100dvh)!important;max-width:none!important;max-height:none!important;margin:0!important;border:0!important;border-radius:0!important}
+ #profile60 header{padding-top:calc(8px + env(safe-area-inset-top));}
+ #profile60 .profileContent60{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+ #speed24{max-height:calc(100dvh - 16px);overflow:auto}
+}
+</style>
+<script src="model-profiles60.js?v=53"></script>
