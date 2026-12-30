@@ -166,7 +166,7 @@
   const target=viewport76.value==='auto'?available:Number(viewport76.value),scale=Math.min(1,available/target)
   f.style.width=target+'px';f.style.height=Math.round(height/scale)+'px';f.style.transform='scale('+scale+')';f.style.transformOrigin='top left'
   f.style.marginLeft=Math.max(0,(available-target*scale)/2)+'px';f.style.marginRight='0'
-  if(previewInfo76){setStatus((current?.original89?'Edited local draft · not saved or published':'Local interactive preview · not published')+(previewInfo76.total?' · '+previewInfo76.ready+' / '+previewInfo76.total+' photos ready':'')+' · '+f.clientWidth+'px viewport'+(scale<1?' (scaled to fit)':'')+(photoController75?' · generating…':''))}
+  if(previewInfo76){setStatus((current?.original89?(current.saved90?'Saved local draft · not published':'Edited local draft · not saved or published'):'Local interactive preview · not published')+(previewInfo76.total?' · '+previewInfo76.ready+' / '+previewInfo76.total+' photos ready':'')+' · '+f.clientWidth+'px viewport'+(scale<1?' (scaled to fit)':'')+(photoController75?' · generating…':''))}
  }
  function studio76(item=null){
   if(item?.kind!=='html')item=null
@@ -275,8 +275,11 @@
   reset();previewButton.setAttribute('aria-pressed','false');codeButton.setAttribute('aria-pressed','true')
   const pre=make('pre'),code=make('code',current.code);pre.append(code)
   const options=make('div');button('Edit source',()=>editSource89(),options)
-  if(current.original89)button('Restore generated source',()=>restoreSource89(),options)
-  host.append(options,pre);setStatus(current.original89?'Edited draft source · original chat unchanged':'Generated source · edit a separate local draft')
+  if(current.original89){
+   if(!current.saved90&&!temporary&&!business)button('Save local draft',()=>saveDraft90(),options)
+   button('Restore generated source',()=>restoreSource89(),options)
+  }
+  host.append(options,pre);setStatus(current.original89?(current.saved90?'Saved draft source · original chat unchanged':'Edited draft source · original chat unchanged'):'Generated source · edit a separate local draft')
  }
  function updateDraftControls89(){
   if(!current)return
@@ -285,9 +288,37 @@
   refineButton.hidden=designButton.hidden=draft
   title.textContent=current.title+(draft?' · edited draft':'')
  }
+ function restoreSaved90(item){
+  const saved=item.reply?.siteDraft90
+  if(!saved||typeof saved.code!=='string'||saved.code.length>100000)return item
+  const parsed=html(saved.code);if(!parsed||parsed.code!==saved.code)return item
+  const photos={}
+  for(const slot of NoxSite75.slots(parsed.code)){
+   const value=saved.photos?.[slot.index]
+   if(value&&typeof value.id==='string'&&/^[a-f0-9-]{36}$/i.test(value.id)&&['AI-generated','Upload'].includes(value.source))photos[slot.index]={id:value.id,source:value.source}
+  }
+  return {...parsed,query:item.query,original89:item,reply:{sitePhotos75:photos},saved90:true}
+ }
+ function storeDraft90(base,record){
+  if(temporary||business||owner!==active||!active.includes(base.reply)||!chats.includes(active))throw Error('Open a saved personal website chat to save a local draft.')
+  const previous=base.reply.siteDraft90
+  if(record===null)delete base.reply.siteDraft90
+  else base.reply.siteDraft90=record
+  try{localStorage[ns+'nox']=JSON.stringify(chats)}
+  catch{if(previous===undefined)delete base.reply.siteDraft90;else base.reply.siteDraft90=previous;throw Error('Browser storage is full. Original and previous saved draft are unchanged.')}
+ }
+ function saveDraft90(){
+  const item=current;if(!item?.original89||item.saved90)return
+  try{
+   storeDraft90(item.original89,{code:item.code,photos:item.reply?.sitePhotos75||{},updated:Date.now()})
+   item.saved90=true;showCode();setStatus('Draft saved with this chat on this browser. Original AI response unchanged.')
+  }catch(e){setStatus(e.message)}
+ }
  function restoreSource89(){
-  if(!current?.original89||!confirm('Discard this edited local draft and restore the original generated website?'))return
-  current=current.original89
+  if(!current?.original89||!confirm('Discard this edited draft, including any saved draft, and restore the original generated website?'))return
+  const base=current.original89
+  if(base.reply?.siteDraft90)try{storeDraft90(base,null)}catch(e){setStatus(e.message);return}
+  current=base
   if(current.reply)localDrafts89.delete(current.reply)
   updateDraftControls89();showPreview()
  }
@@ -296,7 +327,7 @@
   if(photoController75){setStatus('Stop photo generation before editing source.');return}
   const item=current;reset()
   setStatus('Edit a local draft. Apply changes to run inside the private sandbox; original chat stays unchanged.')
-  const help=make('p','Drafts stay in this tab until reload. Download HTML or Project ZIP after applying to keep your edits. Changed photo descriptions may need new photos; draft photo generation is disabled.')
+  const help=make('p','Unsaved drafts stay in this tab until reload. After applying, choose Code → Save local draft to retain edits in a saved personal chat, or download HTML/Project ZIP. Changed photo descriptions may need new photos; draft photo generation is disabled.')
   const input=make('textarea');input.setAttribute('aria-label','Website source editor');input.spellcheck=false;input.value=item.code;input.maxLength=100000;input.rows=18;input.style.cssText='display:block;width:100%;max-width:100%;min-height:240px;box-sizing:border-box;font-family:monospace;font-size:13px;resize:vertical;'
   const actions=make('div');host.append(help,input,actions)
   button('Apply edited source',()=>{
@@ -316,7 +347,7 @@
   input.focus()
  }
  function open(item){
-  if(current!==item)photoController75?.abort();item=item.reply&&localDrafts89.get(item.reply)||item;current=item;owner=active;title.textContent=item.title||'Work preview'
+  if(current!==item)photoController75?.abort();item=item.reply&&localDrafts89.get(item.reply)||restoreSaved90(item);current=item;owner=active;title.textContent=item.title||'Work preview'
   controls.hidden=false;previewButton.hidden=codeButton.hidden=downloadButton.hidden=zipButton.hidden=item.kind!=='html'
   photosButton.hidden=item.kind!=='html'||!NoxSite75.slots(item.code).length;fullButton.hidden=refineButton.hidden=checksButton.hidden=viewport76.hidden=designButton.hidden=gitButton.hidden=item.kind!=='html';viewport76.value='auto';surface.classList.remove('full75');exitFull75.hidden=true;close.hidden=false
   if(item.kind==='html')updateDraftControls89()

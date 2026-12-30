@@ -108,6 +108,6 @@
   const unnamed=[...d.querySelectorAll('button')].filter(x=>!x.textContent.trim()&&!x.getAttribute('aria-label')&&!x.getAttribute('title')).length;if(unnamed)issues.push(unnamed+' button(s) need an accessible name.')
   return issues
  }
- function ids(message){return Object.values(message?.sitePhotos75||{}).map(x=>x?.id).filter(x=>typeof x==='string'&&/^[a-f0-9-]{36}$/i.test(x))}
+ function ids(message){return [...Object.values(message?.sitePhotos75||{}),...Object.values(message?.siteDraft90?.photos||{})].map(x=>x?.id).filter(x=>typeof x==='string'&&/^[a-f0-9-]{36}$/i.test(x))}
  window.NoxSite75={slots,inline,projectZip,jpeg,generate,ids,audit,max}
 })()
