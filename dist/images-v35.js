@@ -34,7 +34,13 @@ function imageIntent35(query){
  if(!direct&&!attached&&!/^\/(?:ocr|vision)\b/i.test(q)&&(/\b(?:prompt|tutorial|how to|kaise|kaisa|code|explain|website|component|css|javascript|python|lyrics|essay|article|email|poem)\b/i.test(q)||/^(?:how (?:can|do)|what is|why|write|describe|tell me about)\b/i.test(q)))return null;
  if(/^\/(?:vision|ocr)\b/i.test(q)||(has&&/^(?:describe (?:this|the) (?:image|photo|picture)|what (?:is|can you see) in (?:this|the) (?:image|photo)|read (?:the )?text|extract text|ocr\b)|^(?:is|iss|yeh) (?:photo|image).*(?:likha|dikh)/i.test(q)))return {op:'vision',count:1,prompt:q.replace(/^\/vision\s*/i,'').replace(/^\/ocr\b/i,'Transcribe all visible text exactly. ')||'Describe this image.'}
  if(attached&&/^(?:describe|analyze|analyse|what (?:is|are|do you see)|read|extract text|ocr)\b|(?:kya hai|ky hai|kya dikh)/i.test(q))return {op:'vision',count:1,prompt:q};
- const create=direct||visual&&/\b(?:create|generate|draw|render|make|design|paint|bana(?:o|do|na|ke|de)?|bna(?:o|do|de)?|chahiye|chaiye)\b|बना/i.test(q)
+ const wallpaper=/\b(?:wall\s*papers?|lock\s*screen (?:image|background)|home\s*screen background)\b/i.test(q)
+ const phone=/\b(?:i\s*phone\s*\d*|mobile|phone|android|samsung|pixel\s*\d*|lock\s*screen)\b/i.test(q)
+ const asking=/\b(?:i\s+(?:need|want|would like)|i['’]d like|give me|send me|can i get|looking for|please make|mujhei?|chahiye|chaiye|bna do|bana do|banao|dedo|de do)\b/i.test(q)
+ const about=/\b(?:setting[s]?|set up|how|why|what size|where|which|explain|tutorial|instructions?|guide|steps?|prompt[s]?|links?|urls?|sites?|ideas?|tips?|size|dimensions?|kaise|kaha|kyu|meaning|recommendations?|not working|nahi|nhi|instead of|don't|do not|not a)\b/i.test(q)
+ if(!direct&&!attached&&wallpaper&&about&&!/\b(?:generate|draw|design|banao|banado)\b/i.test(q))return null
+ const wantsVisual=!about&&((visual||wallpaper)&&asking||wallpaper&&(phone||/^(?:\w+ ){0,4}wallpapers?[.!]?$/i.test(q)))
+ const create=direct||wantsVisual||visual&&/\b(?:create|generate|draw|render|make|design|paint|bana(?:o|do|na|ke|de)?|bna(?:o|do|de)?|chahiye|chaiye)\b|बना/i.test(q)
   ||/^(?:(?:please|can you|could you) )?(?:draw|paint|sketch|render)\s+(?!a?\s*(?:conclusion|comparison|attention|table|graph|chart|diagram)\b)/i.test(q)
   ||/^(?:generate|create|make) (?:a |an )?(?:cat|dog|car|city|landscape|mountain|character|house|robot)\b/i.test(q);
  const refers=/\b(?:this|it|same|previous|last|uska|iska|iski|isko|ise|isme|ismein|usme|yeh|background|colou?r|rang)\b/i.test(q);
@@ -57,8 +63,11 @@ function imageIntent35(query){
  if(!op)return null;
  const n=q.match(/\b([1-3])\s*(?:(?:portrait|landscape|square|wide|vertical)\s+)?(?:images?|photos?|pictures?|variations?|versions?|variants?|wallpapers?|posters?|logos?)\b/i);
  const count=['create','edit','variations','expand','merge'].includes(op)?Number(n?.[1]||(op==='variations'?2:1)):1;
- const aspect=/\b(?:landscape|16:9|4:3|wide)\b/i.test(q)?'landscape':/\b(?:portrait|9:16|3:4|vertical|phone wallpaper)\b/i.test(q)?'portrait':'square';
- return {op,prompt:q.replace(/^\/image\s*/i,''),count,aspect};
+ const mobileWall=wallpaper&&phone&&!/\b(?:16:9|desktop|laptop|horizontal|wide screen)\b/i.test(q)
+ const aspect=mobileWall?'portrait':/\b(?:landscape|16:9|4:3|wide)\b/i.test(q)?'landscape':/\b(?:portrait|9:16|3:4|vertical|phone wallpaper)\b/i.test(q)?'portrait':'square';
+ const fit=mobileWall&&['create','edit','variations'].includes(op)&&!/\b(?:9:16|3:4|4:3)\b/.test(q)
+ const size=fit?(/\bi\s*phone\s*17\b(?!\s*(?:pro|max|air|e)\b)/i.test(q)?[1206,2622]:[1080,2340]):null
+ return {op,prompt:q.replace(/^\/image\s*/i,''),count,aspect,size};
 }
 function canvas35(w,h){const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c}
 function blob35(c,type='image/png',quality=.9){return new Promise((resolve,reject)=>c.toBlob(b=>b?resolve(b):reject(Error('Image encoding failed.')),type,quality))}
@@ -485,15 +494,23 @@ async function runImage35(query,request){
    if(request.op==='merge'&&refs.length<2)throw Error('Attach at least two references for AI merging.');
    if(request.op==='expand'&&refs.length){const c=await bitmap35(refs[0].blob,1024);const padded=expandCanvas35(c,'transparent '+query);refs=[{blob:await blob35(padded)},...refs.slice(1)]}
    const references=await Promise.all(refs.slice(0,4).map(r=>reference35(r.blob)));
-   const prompt=(request.op==='expand'?'Extend the original scene into the added borders; preserve the center subject. ':request.op==='variations'?'Create a distinct variation of the reference, maintaining its subject. ':request.op==='merge'?'Blend the reference images into a single coherent composition. ':'')+request.prompt;
+   const prompt=(request.size?'Create a full-bleed vertical phone wallpaper. Keep the subject within the central narrow column, with uncluttered space at the top for a clock. Render only the artwork, no phone mockup, frame, UI, icons, clock or watermark. If the user gives no subject, use flowing luminous blue and teal glass ribbons on deep midnight black. ':'')+(request.op==='expand'?'Extend the original scene into the added borders; preserve the center subject. ':request.op==='variations'?'Create a distinct variation of the reference, maintaining its subject. ':request.op==='merge'?'Blend the reference images into a single coherent composition. ':'')+request.prompt;
    for(let k=0;k<request.count;k++){
     loader.step(k+1,request.count);
     const res=await fetch('/api/chat',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json','x-nox-session-action':'image'},body:JSON.stringify({prompt:prompt.slice(0,2048),references,aspect:request.aspect}),signal:ctrl.signal});
     if(res.status===401){cloudAccess=false;cloudConsent=false;updateCloudMode();throw Error('Session expired. Retry to sign in again.')}
     if(!res.ok){const v=await res.json().catch(()=>({}));throw Error(v.error||'Image request failed.')}
     const blob=await res.blob();if(!['image/jpeg','image/png','image/webp'].includes(blob.type)||!blob.size||blob.size>3000000)throw Error('Invalid image response.');
-    const decoded=await createImageBitmap(blob);decoded.close();
-    results.push({blob,label:'AI-generated image · FLUX.2 Klein'})
+    const decoded=await createImageBitmap(blob)
+    try{
+     if(request.size){
+      const [w,h]=request.size,out=canvas35(w,h),ctx=out.getContext('2d')
+      const scale=Math.max(w/decoded.width,h/decoded.height)
+      ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high'
+      ctx.drawImage(decoded,(w-decoded.width*scale)/2,(h-decoded.height*scale)/2,decoded.width*scale,decoded.height*scale)
+      results.push({blob:await blob35(out,'image/jpeg',.96),label:'Phone wallpaper · '+w+' × '+h+' · fitted to screen'})
+     }else results.push({blob,label:'AI-generated image · FLUX.2 Klein'})
+    }finally{decoded.close()}
    }
   }
   if(cancelled||ctrl.signal.aborted)throw Error('Stopped');
