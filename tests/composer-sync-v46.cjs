@@ -9,13 +9,15 @@ async function rpc(op,id,v){
  data=v.data;etag=String(++writes);return {etag}
 }
 const noop=()=>{},turn=(id,txt)=>[{role:'user',content:txt,chatId:id},{role:'assistant',content:'answer'}]
-function device(key,chats){
+function device(key,chats,pages){
  const map=new Map([['nox',JSON.stringify(chats)]])
+ if(pages)map.set('space.pages66',JSON.stringify(pages))
  const localStorage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)}
  const c={NoxBackup,structuredClone,crypto,atob,btoa,TextDecoder,TextEncoder,localStorage,ns:'',space:'Personal',chats,active:[],temporary:false,reading:false,busy:false,cloudAccess:true,cloudEligible:()=>true,document:{hidden:false,querySelector:()=>null},$:()=>({value:''}),rpc,render:noop,buttons:noop,renderMemories:noop,notice:noop,autoNote:{},auto:{key,id:'test',etag:''},s:{}}
  vm.createContext(c)
- vm.runInContext(between('function merge46','window.Nox41=')+between(' const utf=new TextEncoder(),bytes=', ' async function identity(pass)')+between(' function usable46',' async function tick42'),c)
- return {c,run:()=>c.exchange46(c.auto),save:()=>map.set('nox',JSON.stringify(c.chats))}
+ vm.runInContext(between('function merge46','window.Nox41=')+between(' const utf=new TextEncoder(),bytes=', ' async function identity(')+between(' function usable46',' async function tick42'),c)
+ if(pages)c.useProfile68(true)
+ return {c,map,run:()=>c.exchange46(c.auto),save:()=>map.set('nox',JSON.stringify(c.chats)),restart:()=>{c.auto={key,id:'test',etag:'',base:undefined}}}
 }
 ;(async()=>{
  const key=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt'])
@@ -38,6 +40,41 @@ function device(key,chats){
  const empty=device(key,[]);await empty.run();assert.equal(empty.c.chats.length,2)
  const bad=device(await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']),[]);await assert.rejects(bad.run);assert.equal(bad.c.chats.length,0)
  console.log('PASS encrypted roundtrip, two-way, idle, extension, conflict, empty device, wrong key')
+ // Pages are a separate opt-in encrypted profile; two simulated devices.
+ data='';etag='';writes=0
+ const page=(id,parent=null)=>({id,parent,title:id,content:'private '+id,favorite:true,trash:false,updated:2,versions:[{title:id,content:'previous',updated:1}]})
+ const parent=page('parent'),child=page('child','parent')
+ const x=device(key,[],[parent,child]),y=device(key,[],[])
+ await x.run();await y.run()
+ assert.deepEqual(JSON.parse(y.map.get('space.pages66')),[parent,child])
+ assert(!data.includes('private parent'))
+ // A saved edit with a known common ancestor syncs, with revision history intact.
+ const edited={...parent,content:'edited parent',updated:3,versions:[...parent.versions,{title:parent.title,content:parent.content,updated:2}]}
+ y.map.set('space.pages66',JSON.stringify([edited,child]));await y.run();await x.run()
+ assert.deepEqual(JSON.parse(x.map.get('space.pages66')),[edited,child])
+ // A restarted device remembers a hashed ID manifest and stops on missing known items.
+ x.restart();x.map.set('space.pages66',JSON.stringify([edited]));const before=data
+ await assert.rejects(x.run,/previously synced item is missing/)
+ assert.equal(data,before);assert.deepEqual(JSON.parse(x.map.get('space.pages66')),[edited])
+ // An older or non-opted-in client must not strip the new categories.
+ const old=device(key,[]);await assert.rejects(old.run,/unsupported categories/);assert.equal(data,before)
+ x.map.set('space.pages66',JSON.stringify([edited,child]))
+ await x.run();await y.run()
+ // Simulate another client removing the child remotely between sessions.
+ const iv2=crypto.getRandomValues(new Uint8Array(12)),cipher2=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv:iv2},key,new TextEncoder().encode(JSON.stringify({format:'nox-workspace',version:1,space:'Personal',data:{nox:[],'space.pages66':[edited]}}))))
+ const payload2=new Uint8Array(iv2.length+cipher2.length);payload2.set(iv2);payload2.set(cipher2,iv2.length)
+ data=btoa(String.fromCharCode(...payload2));etag=String(++writes);x.restart()
+ await assert.rejects(x.run,/previously synced item is missing/)
+ assert.deepEqual(JSON.parse(x.map.get('space.pages66')),[edited,child])
+ console.log('PASS encrypted Space Pages sync, edit and revisions, restart deletion guard, old profile safety')
+ // Derivation domain separation: old clients cannot address the v2 snapshot.
+ const deriv={crypto,TextEncoder,space:'Personal'}
+ vm.createContext(deriv)
+ vm.runInContext(between(' const utf=new TextEncoder(),bytes=', ' const pagesOpt68=field')+';this.derive=identity',deriv)
+ const oldKey=await deriv.derive('synthetic passphrase',false),newKey=await deriv.derive('synthetic passphrase',true)
+ assert.notEqual(oldKey.id,newKey.id)
+ console.log('PASS v1/v2 snapshot domains differ')
+
  const elements={},$=id=>elements[id]??={open:true,value:'',checked:true}
  let plays=[],listens=0,submits=0
  const speechSynthesis={speak:u=>plays.push(u),cancel:noop,pause:noop,resume:noop}

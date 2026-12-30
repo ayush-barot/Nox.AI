@@ -2588,7 +2588,7 @@ async function archive40(files){
 function merge46(local,remote,base={}){
  const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b)
  const merged={}
- for(const k of ['projects','nox','memories','v11.canvasFiles','canvas']){
+ for(const k of ['projects','nox','memories','v11.canvasFiles','canvas','space.pages66']){
   const a=local[k],b=remote[k],prev=base[k]
   if(a===undefined&&b===undefined)continue
   if(k==='canvas'){
@@ -2653,11 +2653,20 @@ window.Nox41=(()=>{
  const utf=new TextEncoder(),bytes=n=>crypto.getRandomValues(new Uint8Array(n))
  const encode=a=>{let v='';for(let i=0;i<a.length;i+=16384)v+=String.fromCharCode(...a.subarray(i,i+16384));return btoa(v)}
  const decode=s=>Uint8Array.from(atob(s),v=>v.charCodeAt(0))
- const keys=['projects','nox','memories','v11.canvasFiles','canvas']
- async function identity(pass){
+ const baseKeys68=['projects','nox','memories','v11.canvasFiles','canvas']
+ let keys=[...baseKeys68]
+ function useProfile68(withPages){keys=withPages?[...baseKeys68,'space.pages66']:[...baseKeys68]}
+ async function identity(pass,withPages=false){
   const material=await crypto.subtle.importKey('raw',utf.encode(pass),'PBKDF2',false,['deriveBits'])
-  const bits=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt:utf.encode('Nox sync v1 '+space),iterations:600000,hash:'SHA-256'},material,512))
+  const bits=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt:utf.encode('Nox sync '+(withPages?'v2 pages ':'v1 ')+space),iterations:600000,hash:'SHA-256'},material,512))
   return {id:Array.from(bits.slice(0,32),v=>v.toString(16).padStart(2,'0')).join(''),key:await crypto.subtle.importKey('raw',bits.slice(32),'AES-GCM',false,['encrypt','decrypt'])}
+ }
+ const pagesOpt68=field(s,'Include saved Space Pages (separate encrypted v2 workspace)','checkbox')
+ pagesOpt68.style.width='auto';pagesOpt68.checked=false
+ el(s,'small','Enable on both devices to sync pages, hierarchy and revisions. The existing v1 snapshot remains separate; older versions cannot overwrite the v2 snapshot. Unsaved edits, temporary chats, images and original uploads are excluded.')
+ pagesOpt68.onchange=()=>{
+  if(working||auto){pagesOpt68.checked=keys.includes('space.pages66');sync.status.textContent='Stop sync before changing the workspace profile.';return}
+  useProfile68(pagesOpt68.checked)
  }
  async function rpc(op,id,extra={}){
   const r=await fetch('/api/chat',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json','x-nox-session-action':'sync'},body:JSON.stringify({op,id,...extra}),signal:AbortSignal.timeout(35000)})
@@ -2674,13 +2683,15 @@ window.Nox41=(()=>{
   try{
    const pass=secret.value
    sync.status.textContent='Reading private storage…'
-   const {id,key}=await identity(pass),remote=await rpc('read',id)
+   const withPages=pagesOpt68.checked;useProfile68(withPages);const {id,key}=await identity(pass,withPages),remote=await rpc('read',id)
    if(!s.open||secret.value!==pass)return
    let plan=[]
    if(!remote.empty){
     const raw=decode(remote.data)
     const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:raw.slice(0,12)},key,raw.slice(12))
-    plan=NoxBackup.plan(localStorage,space,JSON.parse(new TextDecoder().decode(plain)),keys)
+    const snapshot=NoxBackup.validate(JSON.parse(new TextDecoder().decode(plain)),space)
+    if(Object.keys(snapshot.data).some(k=>!keys.includes(k)))throw Error('Snapshot uses a different workspace profile. Nothing changed.')
+    plan=NoxBackup.plan(localStorage,space,snapshot,keys)
    }
    if(!s.open||secret.value!==pass)return
    if(!write){
@@ -2692,7 +2703,7 @@ window.Nox41=(()=>{
    }
    if(plan.some(v=>v.added))throw Error('Cloud has items missing here. Merge before uploading.')
    const snapshot=NoxBackup.capture(localStorage,space,keys)
-   if(!confirm('Upload encrypted '+space+' text data to private storage? '+(remote.empty?'Creates a new snapshot.':'Replaces the snapshot for this passphrase with current local versions.')))return
+   if(!confirm('Upload encrypted '+space+(withPages?' text data and saved Space Pages':' text data')+' to private storage? '+(remote.empty?'Creates a new snapshot.':'Replaces the snapshot for this passphrase with current local versions.')))return
    const iv=bytes(12),cipher=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,utf.encode(JSON.stringify(snapshot))))
    if(cipher.length>2249900)throw Error('Snapshot exceeds 2.24 MB. Use ZIP export.')
    await rpc('write',id,{data:encode(new Uint8Array([...iv,...cipher])),etag:remote.etag||''})
@@ -3194,6 +3205,35 @@ window.Nox41=(()=>{
  function signature46(data){
   return JSON.stringify(keys.map(k=>data[k]))
  }
+ // A device-local manifest prevents known deletions from silently resurrecting after a restart.
+ // It contains hashed record identities only, not message text or page titles.
+ async function syncHash68(value){
+  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',utf.encode(value))),v=>v.toString(16).padStart(2,'0')).join('')
+ }
+ async function syncManifest68(data){
+  const result={}
+  for(const k of keys){
+   if(k==='canvas')continue
+   const rows=data[k]||[]
+   const ids=await Promise.all(rows.map(v=>syncHash68(k+'|'+(k==='nox'?(v[0].chatId||JSON.stringify(v)):k==='projects'?v:v.id))))
+   result[k]=[...new Set(ids)].sort()
+  }
+  return result
+ }
+ async function guardKey68(state){return ns+'sync.guard68.'+await syncHash68(state.id)}
+ async function checkResume68(state,local,remote){
+  if(state.base)return
+  const raw=localStorage.getItem(await guardKey68(state))
+  if(!raw)return
+  const prior=JSON.parse(raw)
+  if(!prior||typeof prior!=='object'||Array.isArray(prior)||Object.values(prior).some(v=>!Array.isArray(v)||v.some(x=>typeof x!=='string'||!/^([a-f0-9]{64})$/.test(x))))throw Error('Saved sync checkpoint is unreadable. Use manual backup to review both copies.')
+  const a=await syncManifest68(local),b=await syncManifest68(remote)
+  for(const k of keys){
+   if(k==='canvas')continue
+   const left=new Set(a[k]),right=new Set(b[k])
+   if((prior[k]||[]).some(id=>left.has(id)!==right.has(id)))throw Error('A previously synced item is missing on one device. Sync stopped to prevent restoring deleted data. Review both copies with Backup & restore.')
+  }
+ }
  async function exchange46(state){
   const remote=await rpc('read',state.id,{etag:state.etag||''})
   if(!usable46(state))return
@@ -3207,7 +3247,9 @@ window.Nox41=(()=>{
    if(Object.keys(source).some(k=>!keys.includes(k)))throw Error('Snapshot contains unsupported categories.')
   }
   if(!usable46(state))return
-  const local=local46(),merged=merge46(local,source,state.base)
+  const local=local46();await checkResume68(state,local,source)
+  if(!usable46(state)||signature46(local46())!==signature46(local))return
+  const merged=merge46(local,source,state.base)
   if(!Object.keys(merged).length){autoNote.textContent='Sync on · waiting for saved data';return}
   const snapshot=NoxBackup.validate({format:'nox-workspace',version:1,space,created:new Date().toISOString(),data:merged},space)
   const changed=keys.filter(k=>JSON.stringify(local[k])!==JSON.stringify(merged[k]))
@@ -3228,7 +3270,8 @@ window.Nox41=(()=>{
    etag=result.etag
   }
   if(!usable46(state)||signature46(local46())!==signature46(local))return
-  const baseline=structuredClone(merged)
+  const baseline=structuredClone(merged),manifest=await syncManifest68(merged),guardKey=await guardKey68(state)
+  if(!usable46(state)||signature46(local46())!==signature46(local))return
   if(entries.length){
    NoxBackup.commit(localStorage,entries)
    if(changed.includes('nox')){
@@ -3240,7 +3283,9 @@ window.Nox41=(()=>{
    if(changed.includes('nox')||changed.includes('projects')){buttons();render()}
    if(changed.includes('memories'))renderMemories()
    if(changed.includes('canvas')||changed.includes('v11.canvasFiles'))notice('Canvas updated. Reopen Nox before editing synced files.')
+   if(changed.includes('space.pages66'))notice('Space Pages updated. Open Space to view changes.')
   }
+  localStorage.setItem(guardKey,JSON.stringify(manifest))
   state.base=baseline;state.etag=etag
   autoNote.textContent='Two-way sync on · checked '+new Date().toLocaleTimeString()
  }
@@ -3257,7 +3302,7 @@ window.Nox41=(()=>{
   }}finally{working=false}
  }
  
- const keyInfo47=el(s,'p','Passkey workspace · Create once, then open with the same synced passkey on each device. This is separate from passphrase backups. Sync runs every 30 seconds while active. Only merge your own local data. Deleted items can reappear.')
+ const keyInfo47=el(s,'p','Passkey workspace · Create once, then open with the same synced passkey on each device. This is separate from passphrase backups. Sync runs every 30 seconds while active. Only merge your own local data. Known deletions pause sync, even after restart on this device; deletions on an unseen device may still be restored.')
  const trust47=field(s,'Resume passkey sync on this trusted device during this Cloud AI session','checkbox')
  trust47.style.width='auto'
  let resumeId47=''
@@ -3288,8 +3333,8 @@ window.Nox41=(()=>{
    const entry=await trusted47('get')
    if(!entry||entry.session!==expected||expected!==resumeId47||!cloudAccess||!cloudEligible()||run!==epoch||auto||working)return
    if(!entry.key||entry.key.extractable!==false)return
-   trust47.checked=true
-   auto={key:entry.key,id:entry.id,etag:'',base:undefined}
+   trust47.checked=true;pagesOpt68.checked=entry.withPages===true;useProfile68(pagesOpt68.checked)
+   auto={key:entry.key,id:entry.id,etag:'',base:undefined,withPages:pagesOpt68.checked}
    auto.timer=setInterval(tick42,30000)
    autoNote.textContent='Trusted passkey workspace · sync on'
    await tick42()
@@ -3305,15 +3350,15 @@ window.Nox41=(()=>{
   if(!result||epoch!==run||!s.open)return
   const seed=result.getClientExtensionResults().prf?.results?.first
   if(!seed){sync.status.textContent='Open the saved passkey to unlock. If this device lacks passkey PRF support, use passphrase sync.';return}
-  const auth=await identity(encode(new Uint8Array(seed)))
+  const withPages=pagesOpt68.checked;useProfile68(withPages);const auth=await identity(encode(new Uint8Array(seed)),withPages)
   if(epoch!==run||!s.open||!cloudAccess||!cloudEligible())return
-  if(!confirm('Sync local '+space+' chats, project names, memories and Canvas with passkey workspace '+auth.id.slice(0,8)+' on this device? Use only your own workspace.'))return
+  if(!confirm('Sync local '+space+' chats, project names, memories, Canvas'+(withPages?' and saved Space Pages':'')+' with passkey workspace '+auth.id.slice(0,8)+' on this device? Use only your own workspace.'))return
   if(trust47.checked){
    if(!resumeId47)throw Error('Refresh the signed-in app before trusting this device.')
-   await trusted47('save',{session:resumeId47,id:auth.id,key:auth.key})
+   await trusted47('save',{session:resumeId47,id:auth.id,key:auth.key,withPages})
   }else await forget47().catch(()=>{})
   if(run!==epoch||!s.open||!cloudAccess)return
-  auto={...auth,etag:'',base:undefined}
+  auto={...auth,etag:'',base:undefined,withPages}
   auto.timer=setInterval(tick42,30000)
   autoNote.textContent='Passkey workspace '+auth.id.slice(0,8)+' · checking changes'
   await tick42()
@@ -3334,13 +3379,14 @@ window.Nox41=(()=>{
  control(s,'Enable two-way sync for this tab',async()=>{
   if(working||temporary||busy||reading||!cloudEligible()||!cloudAccess||$('q').value)throw Error('Start from an idle signed-in cloud chat without a draft or attachment.')
   if(secret.value.trim().length<16)throw Error('Use a unique passphrase of at least 16 characters.')
-  if(!confirm('Merge encrypted chats, projects, memories and Canvas with this private cloud snapshot every 30 seconds while active? Deleted items may return. Images and uploads stay on this device.'))return
+  const withPages=pagesOpt68.checked;useProfile68(withPages)
+  if(!confirm('Merge encrypted chats, projects, memories, Canvas'+(withPages?' and saved Space Pages':'')+' every 30 seconds while active? Known deletions pause sync; unseen changes may restore deleted items. Images and uploads stay on this device.'))return
   stopAuto();const run=epoch
   working=true
   try{
-   const auth=await identity(secret.value);secret.value='';await forget47().catch(()=>{})
+   const auth=await identity(secret.value,withPages);secret.value='';await forget47().catch(()=>{})
    if(epoch!==run||!s.open)return
-   auto={...auth,etag:'',base:undefined}
+   auto={...auth,etag:'',base:undefined,withPages}
    autoNote.textContent='Checking private storage…'
    auto.timer=setInterval(tick42,30000)
   }finally{working=false}
@@ -3570,7 +3616,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='59.1',account=$('account')
+ const build='60.0',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)

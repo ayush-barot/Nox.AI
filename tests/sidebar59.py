@@ -57,7 +57,12 @@ with sync_playwright() as p:
  page.locator('#actions23').get_by_role('button',name='Rename',exact=False).click()
  d=check('renameBox23');back(d);expect(page.locator('#side')).to_be_visible()
  print('PASS mobile saved-chat actions and rename navigation',flush=True)
- side();page.locator('#settings').click();expect(page.locator('#settings57')).to_be_visible();expect(page.locator('#account')).not_to_have_class(re.compile('sidePage59'));page.locator('#account .bar57 button').last.click()
+ side();page.locator('#settings').click();expect(page.locator('#settings57')).to_be_visible();expect(page.locator('#account')).not_to_have_class(re.compile('sidePage59'));page.get_by_role('button',name='Cloud & Storage',exact=True).click();page.get_by_role('button',name='Private cloud sync',exact=True).click()
+ expect(page.locator('#sync46')).to_be_visible();option=page.get_by_role('checkbox',name='Include saved Space Pages (separate encrypted v2 workspace)')
+ expect(option).not_to_be_checked();option.check();expect(option).to_be_checked();option.uncheck()
+ page.locator('#sync46').evaluate('(d)=>d.close()')
+ print('PASS opt-in Pages sync profile control')
+
  print('PASS settings hierarchy unaffected',flush=True)
  page.set_viewport_size({'width':1280,'height':800});page.reload();page.locator('#spaceBtn21').click();expect(page.locator('#space21')).to_be_visible();assert 'sidePage59' not in (page.locator('#space21').get_attribute('class') or '');print('PASS desktop unchanged')
  assert not [e for e in errors if 'Service worker is disabled' not in e],errors
