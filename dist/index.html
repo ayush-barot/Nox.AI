@@ -646,7 +646,7 @@ async function initCloud30(){
  try{
   const r=await fetch('/api/chat',{cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(8000)});
   if(!r.ok)throw Error('Cloud service unavailable.');
-  const state=await r.json();if(!state.cloud)throw Error('Cloud AI is not configured.');
+  const state=await r.json();window.dispatchEvent(new CustomEvent('nox:server',{detail:state}));if(!state.cloud)throw Error('Cloud AI is not configured.');
   cloudAccess=state.authenticated===true;cloudConsent=cloudAccess;
  }catch(e){error=e.message||'Could not connect. Try signing in.'}
  finally{cloudChecking=false;updateCloudMode()}
@@ -2885,7 +2885,8 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 #thread .stream44:empty{display:none}
 #thread .thinking44{display:block;margin:14px 0;color:var(--muted);font-size:15px}
 #thread .thinking44:empty{display:none}
-#update44{margin:auto;max-width:90%;padding:8px 14px;border:1px solid #8886;border-radius:20px}
+#update44[hidden],#account button[data-stay44][hidden]{display:none!important}
+#update44{margin:4px auto;max-width:90%;padding:8px 14px;border:1px solid #8886;border-radius:20px}
 @media(max-width:700px){
  main>article{min-width:0;overflow-x:hidden;overscroll-behavior-y:contain}
  #thread,#thread>div{max-width:100%;min-width:0}
@@ -2894,34 +2895,57 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
  #thread nav button{min-height:36px;min-width:32px}
  main:not(.dot25) form #q{max-height:min(135px,26dvh)!important;font-size:17px!important}
  main.empty:not(.dot25):not(.business34) #footnote{display:block!important;order:6;font-size:11px;margin:0 0 6px}
- html.phoneTyping main.empty:not(.dot25):not(.business34) #footnote{display:none!important}
+ html:has(#q:focus) body{padding-bottom:0}
+ html:has(#q:focus) main.empty:not(.dot25):not(.business34) #footnote{display:none!important}
  dialog input:not([type=checkbox]),dialog textarea{font-size:16px}
 }
 </style>
 <script>
 ;(()=>{
- const build='44.3',account=$('account')
- const status=add('small','Nox '+build,account)
+ const build='44.4',account=$('account')
+ const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
+ const label='Nox '+build+(installed?' · Home Screen':'')
+ const status=add('small',label,account)
  status.style.display='block'
- const update=action(main,'Update Nox',()=>{
-  if(busy||reading||$('q').value.trim()||doc||imageRefs35.length||temporary||document.querySelector('dialog[open]'))return notice('Finish your current task and save your draft before updating.')
+ status.setAttribute('role','status')
+ function refresh(){
+  if(busy||reading||cloudSigning||$('q').value||doc||imageRefs35.length||temporary||document.querySelector('dialog[open]:not(#account)')){
+   const msg='Finish your current task and save your draft before updating.'
+   if(account.open)status.textContent=msg
+   else notice(msg)
+   return
+  }
   location.reload()
- })
+ }
+ const update=action(main,'Update Nox',refresh)
  update.id='update44';update.hidden=true
- let last=0
- async function check(manual=false){
-  if(!cloudHost||cloudChecking||cloudSigning||(!manual&&(document.hidden||Date.now()-last<90000)))return
+ const install=action(account,'Update Nox',refresh)
+ install.dataset.stay44='yes';install.hidden=true
+ let last=0,checking=false
+ function show(info){
   last=Date.now()
+  const newer=!!info.version&&String(info.version).localeCompare(build,'en',{numeric:true})>0
+  update.hidden=install.hidden=!newer
+  status.textContent=label+(newer?' · Update available':info.version?' · Up to date':'')+(cloudMode?(info.authenticated?' · Cloud connected':' · Sign in to cloud'):' · Local AI')
+ }
+ window.addEventListener('nox:server',e=>show(e.detail))
+ async function check(manual=false){
+  if(!cloudHost||cloudChecking||cloudSigning||checking||(!manual&&(document.hidden||Date.now()-last<30000)))return
+  checking=true
   try{
    const r=await fetch('/api/chat',{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(7000)})
    if(!r.ok)throw Error()
    const info=await r.json()
-   update.hidden=!info.version||info.version===build
-   status.textContent='Nox '+build+(update.hidden?' · Up to date':' · Update available')+(cloudMode?(info.authenticated?' · Cloud connected':' · Sign in to cloud'):' · Local AI')
+   show(info)
    if(!busy&&!reading&&!cloudSigning&&cloudMode&&!info.authenticated){cloudConsent=cloudAccess=false;updateCloudMode()}
-  }catch{status.textContent='Nox '+build+' · Could not check connection'}
+  }catch{status.textContent=label+' · Could not check connection'}
+  finally{checking=false}
  }
  action(account,'Check for updates',()=>check(true)).dataset.stay44='yes'
+ window.addEventListener('load',()=>check(),{once:true})
+ main.addEventListener('click',e=>{
+  if(mobile()&&document.activeElement===$('q')&&!e.target.closest('form,button,a,input,select,textarea,[contenteditable]')&&!window.getSelection()?.toString())$('q').blur()
+ })
  if(cloudHost)action(account,'Connect Cloud AI',async()=>{
   if(busy||reading)return
   if(temporary||doc||business){status.textContent='Open a regular chat without attachments first.';return}
