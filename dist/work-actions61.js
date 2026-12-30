@@ -106,6 +106,7 @@
   const b=make('button',label);b.type='button';b.onclick=handler;parent.append(b);return b
  }
  const previewButton=button('Preview',()=>showPreview()),codeButton=button('Code',()=>showCode()),downloadButton=button('Download HTML',()=>downloadSite75(current))
+ const zipButton=button('Project ZIP',()=>downloadProject88(current));zipButton.hidden=true
  const photosButton=button('Photos',()=>showPhotos75());photosButton.hidden=true
  const stopPhotoButton=button('Stop photo',()=>photoController75?.abort());stopPhotoButton.hidden=true
  const viewport76=make('select');viewport76.setAttribute('aria-label','Website viewport');for(const [v,label] of [['auto','Fit'],['390','Phone 390px'],['768','Tablet 768px'],['1280','Desktop 1280px']])viewport76.add(new Option(label,v));viewport76.hidden=true;controls.append(viewport76);viewport76.onchange=()=>resizeView76()
@@ -119,6 +120,16 @@
  const host=make('div','','workBody61');const exitFull75=make('button','Exit full view');exitFull75.type='button';exitFull75.className='exitFull75';exitFull75.hidden=true;exitFull75.onclick=()=>{surface.classList.remove('full75');exitFull75.hidden=true;fullButton.focus()};surface.append(top,status,host,exitFull75);document.body.append(surface)
  let current=null,owner=null,loadCount=0,frameGeneration=0,photoController75=null,observer76=null,previewInfo76=null
  async function downloadSite75(item){if(!item?.code)return;try{save40('Nox-website.html',(await NoxSite75.inline(item.code,item.reply?.sitePhotos75)).html,'text/html;charset=utf-8')}catch{notice('Unable to prepare website download.')}}
+ async function downloadProject88(item){
+  if(!item?.code||zipButton.disabled)return
+  zipButton.disabled=true;setStatus('Packaging website files and locally saved photos…')
+  try{
+   const result=await NoxSite75.projectZip(item.code,item.reply?.sitePhotos75)
+   if(current!==item||!surface.open)return
+   save40('Nox-website-project.zip',result.archive,'application/zip')
+   setStatus('Project ZIP downloaded · '+result.count+' separate photo asset(s). Review generated code before running or hosting.')
+  }catch(e){if(current===item&&surface.open)setStatus(e.message||'Unable to package project. Use Download HTML instead.')}finally{zipButton.disabled=false}
+ }
  function setStatus(t){status.textContent=t}
  function reset(){frameGeneration++;loadCount=0;observer76?.disconnect();observer76=null;previewInfo76=null;host.replaceChildren();host.classList.remove('viewport76')}
  function safeHtml(code){
@@ -163,7 +174,7 @@
   if(!surface.open){
    current=null;owner=active;if(mobile())surface.showModal();else{surface.show();document.body.classList.add('workPreview61')}
   }
-  reset();title.textContent='Design studio';previewButton.hidden=codeButton.hidden=downloadButton.hidden=photosButton.hidden=fullButton.hidden=refineButton.hidden=checksButton.hidden=viewport76.hidden=designButton.hidden=gitButton.hidden=true
+  reset();title.textContent='Design studio';previewButton.hidden=codeButton.hidden=downloadButton.hidden=zipButton.hidden=photosButton.hidden=fullButton.hidden=refineButton.hidden=checksButton.hidden=viewport76.hidden=designButton.hidden=gitButton.hidden=true
   setStatus('Choose an art direction · review the brief before generating')
   host.append(make('p','Choose a visual direction instead of a generic layout. These palette and wireframe examples are design briefs, not generated websites. Your actual content, colors and requirements take priority.'))
   const subject=make('textarea');subject.placeholder='Describe the website or app you want';subject.maxLength=1500;subject.rows=3;subject.setAttribute('aria-label','Website brief')
@@ -265,7 +276,7 @@
  }
  function open(item){
   if(current!==item)photoController75?.abort();current=item;owner=active;title.textContent=item.title||'Work preview'
-  controls.hidden=false;previewButton.hidden=codeButton.hidden=downloadButton.hidden=item.kind!=='html'
+  controls.hidden=false;previewButton.hidden=codeButton.hidden=downloadButton.hidden=zipButton.hidden=item.kind!=='html'
   photosButton.hidden=item.kind!=='html'||!NoxSite75.slots(item.code).length;fullButton.hidden=refineButton.hidden=checksButton.hidden=viewport76.hidden=designButton.hidden=gitButton.hidden=item.kind!=='html';viewport76.value='auto';surface.classList.remove('full75');exitFull75.hidden=true;close.hidden=false
   if(surface.open)surface.close()
   // close events are asynchronous; show the new content only after cleanup.
@@ -275,7 +286,7 @@
  }
  function hub(){
   current=null;owner=active;reset();title.textContent='Nox work panel'
-  previewButton.hidden=codeButton.hidden=downloadButton.hidden=photosButton.hidden=fullButton.hidden=refineButton.hidden=checksButton.hidden=viewport76.hidden=designButton.hidden=gitButton.hidden=true;surface.classList.remove('full75');exitFull75.hidden=true
+  previewButton.hidden=codeButton.hidden=downloadButton.hidden=zipButton.hidden=photosButton.hidden=fullButton.hidden=refineButton.hidden=checksButton.hidden=viewport76.hidden=designButton.hidden=gitButton.hidden=true;surface.classList.remove('full75');exitFull75.hidden=true
   setStatus('Choose a task, or ask Nox to build something in chat.')
   const entries=[
    ['Create a website','Build a responsive website for ',null],

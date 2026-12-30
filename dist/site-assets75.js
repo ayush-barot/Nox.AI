@@ -58,6 +58,32 @@
   }
   return {html:'<!doctype html><html><head><meta charset="utf-8"></head><body>'+d.innerHTML+'</body></html',ready,total:Math.min(all.length,max)}
  }
+ // Export a portable site folder without contacting external hosts. Keep
+ // inline code intact (externalizing scripts can change their load order).
+ async function projectZip(code,assets={}){
+  const rendered=await inline(code,assets),t=doc(rendered.html),files=[],seen=new Map()
+  let size=0
+  for(const node of t.content.querySelectorAll('img[src]')){
+   const uri=node.getAttribute('src'),match=/^data:image\/(png|jpeg|webp|gif);base64,([A-Za-z0-9+/=]+)$/i.exec(uri)
+   if(!match)continue
+   if(!seen.has(uri)){
+    if(seen.size>=48||match[2].length>4000000)throw Error('Too many or too-large embedded photos for project ZIP. Use Download HTML instead.')
+    let raw;try{raw=atob(match[2])}catch{throw Error('Invalid embedded image. Replace it or use Download HTML.')}
+    size+=raw.length;if(size>16000000)throw Error('Project photos exceed 16 MB. Use Download HTML instead.')
+    const type=match[1].toLowerCase(),path='assets/photo-'+String(files.length+1).padStart(2,'0')+'.'+(type==='jpeg'?'jpg':type)
+    const bytes=Uint8Array.from(raw,x=>x.charCodeAt(0))
+    seen.set(uri,path);files.push([path,new Blob([bytes],{type:'image/'+type})])
+   }
+   node.setAttribute('src',seen.get(uri))
+  }
+  const heading=t.content.querySelector('title'),title=document.createElement('title')
+  title.textContent=heading?.textContent||'Nox website'
+  t.content.querySelectorAll('title,meta[charset],meta[name="viewport" i]').forEach(n=>n.remove())
+  const html='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'+title.outerHTML+'</head><body>'+t.innerHTML+'</body></html>'
+  if(new TextEncoder().encode(html).length>4000000)throw Error('Website source is too large for project ZIP. Use Download HTML instead.')
+  const readme=['NOX WEBSITE PROJECT','', 'Extract the ZIP and keep index.html alongside the assets folder.', 'Open index.html, or serve this folder with a local static HTTP server.', 'There are '+files.length+' separate embedded raster photo asset(s). Inline styles and scripts remain in index.html to preserve their original load order.', 'Photos without a saved asset may still show placeholders.', 'Review generated HTML and JavaScript before running or publishing. The downloaded site is not sandboxed by Nox. External scripts, forms, links or APIs in the generated code may require network access. No hosting or backend is included.'].join('\n')
+  return {archive:await archive40([['index.html',html],['README.txt',readme],...files]),count:files.length}
+ }
  async function jpeg(blob){
   if(!(blob instanceof Blob)||!['image/jpeg','image/png','image/webp'].includes(blob.type)||!blob.size||blob.size>12000000)throw Error('Use a JPG, PNG or WebP photo up to 12 MB.')
   const c=await bitmap35(blob,1200);const out=await blob35(c,'image/jpeg',.86)
@@ -83,5 +109,5 @@
   return issues
  }
  function ids(message){return Object.values(message?.sitePhotos75||{}).map(x=>x?.id).filter(x=>typeof x==='string'&&/^[a-f0-9-]{36}$/i.test(x))}
- window.NoxSite75={slots,inline,jpeg,generate,ids,audit,max}
+ window.NoxSite75={slots,inline,projectZip,jpeg,generate,ids,audit,max}
 })()
