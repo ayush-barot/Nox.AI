@@ -5,9 +5,9 @@ import {randomBytes} from 'node:crypto'
 import chat,* as common from '../dist/api/chat.mjs'
 const source=readFileSync(new URL('../dist/api/previews.mjs',import.meta.url),'utf8').replace(/^import .*$/gm,'').replace('export default {async fetch','return {async fetch')
 const blobs=new Map(),tasks=[]
-const deps={...common,randomBytes,waitUntil:p=>tasks.push(p),async get(name){
+const deps={...common,randomBytes,waitUntil:p=>tasks.push(p),async head(name){return {etag:blobs.get(name)?.etag}},async get(name){
  const b=blobs.get(name)
- return b?{statusCode:200,blob:{etag:b.etag,url:name},stream:new Response(b.data).body}:null
+ return b?{statusCode:200,blob:{etag:`"${b.etag}"`,url:name},stream:new Response(b.data).body}:null
 },async put(name,data,options){
  assert.equal(options.ifMatch,blobs.get(name)?.etag)
  const etag=randomBytes(16).toString('hex')

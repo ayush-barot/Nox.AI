@@ -1,4 +1,4 @@
-import {get,put,del} from '@vercel/blob'
+import {get,put,del,head} from '@vercel/blob'
 import {randomBytes} from 'node:crypto'
 import {authenticated,owner47,seal47,unseal47} from './chat.mjs'
 
@@ -27,14 +27,19 @@ export default {async fetch(req){
    if(!valid(body.files))return reply({error:'Use a browser project with index.html. Custom server code requires the Vercel runner.'},400)
    value={files:body.files,data:{},exp:Date.now()+86400000,revision:1}
   }else{
+   // Use the storage API's canonical write token. A download may have a
+   // representation-specific ETag. Bracket the read to detect concurrent edits.
+   const changing=body.op!=='load'
+   const before=changing?await head(path):null
    const existing=await get(path,{access:'private',useCache:false})
    if(!existing)return reply({error:'Preview expired or belongs to a different session.'},404)
    if(existing.statusCode!==200||!existing.blob.etag)throw Error('Read failed')
-   expected=existing.blob.etag
+
    value=unseal47(secret,path,await new Response(existing.stream).text())
    if(!value){return reply({error:'Preview expired.'},410)}
    if(body.op==='load')return reply({id,...value})
-   if(body.revision!==value.revision)return reply({error:'A newer version exists. Reopen this preview.'},409)
+   expected=(await head(path)).etag
+   if(!expected||expected!==before.etag||body.revision!==value.revision)return reply({error:'A newer version exists. Reopen this preview.'},409)
    if(body.op==='remove'){
     await del(existing.blob.url,{ifMatch:expected})
     return reply({removed:true})
@@ -44,5 +49,6 @@ export default {async fetch(req){
   }
   await put(path,seal47(secret,path,value),{access:'private',contentType:'text/plain',addRandomSuffix:false,allowOverwrite:!fresh,...(expected?{ifMatch:expected}:{})})
   return reply({id,revision:value.revision,exp:value.exp},fresh?201:200)
- }catch(e){return /precondition/i.test(String(e))?reply({error:'Changed in another tab. Reopen your preview.'},409):reply({error:'Private preview storage unavailable.'},503)}
+ }catch(e){if(/BlobNotFound/i.test(String(e)))return reply({error:'Preview unavailable.'},404)
+  return /precondition/i.test(String(e))?reply({error:'Changed in another tab. Reopen your preview.'},409):reply({error:'Private preview storage unavailable.'},503)}
 }}
