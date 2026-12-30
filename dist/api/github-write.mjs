@@ -146,6 +146,35 @@ export default {async fetch(req){
   }
   if(!session)return reply({error:'Connect GitHub write session first.'},401)
   const get=api(session.token)
+  if(b.op==='browseFiles'||b.op==='readFile'){
+   const scope='gitfiles95/'+owner(req)
+   if(b.confirm!==true)throw fail('Confirm the intended repository and source branch.')
+   const selected=branch(b.branch)
+   if(b.op==='browseFiles'){
+    const filter=typeof b.filter==='string'?b.filter.trim().toLowerCase():''
+    if(filter.length>120||/[\u0000-\u001f]/.test(filter))throw fail('Use a short path filter.')
+    const expected=await head(get,session.repo,selected),commit=await get('/repos/'+session.repo+'/git/commits/'+expected)
+    if(!sha(commit?.tree?.sha))throw fail('Cannot read branch tree.',409)
+    const tree=await get('/repos/'+session.repo+'/git/trees/'+commit.tree.sha+'?recursive=1')
+    if(tree?.truncated||!Array.isArray(tree?.tree))throw fail('Repository tree too large. Use GitHub directly.',409)
+    const files=tree.tree.filter(f=>{
+     if(f?.type!=='blob'||!['100644','100755'].includes(f.mode)||!sha(f.sha)||!Number.isSafeInteger(f.size)||f.size<1||f.size>150000)return false
+     try{path(f.path);return f.path.toLowerCase().includes(filter)}catch{return false}
+    }).sort((a,b)=>a.path.localeCompare(b.path))
+    const exp=Math.min(session.exp,Date.now()+300000)
+    return reply({repo:session.repo,branch:selected,expected,limited:files.length>60,files:files.slice(0,60).map(f=>({path:f.path,size:f.size,selection:seal47(secret,scope,{connection:session.connection,repo:session.repo,branch:selected,expected,path:f.path,sha:f.sha,size:f.size,exp})}))})
+   }
+   const selectedFile=typeof b.selection==='string'&&b.selection.length<=2000?unseal47(secret,scope,b.selection):null
+   if(!selectedFile||selectedFile.connection!==session.connection||selectedFile.repo!==session.repo||selectedFile.branch!==selected)throw fail('File selection expired or changed. Browse again.',409)
+   if(await head(get,session.repo,selected)!==selectedFile.expected)throw fail('Branch has changed. Browse again before reading files.',409)
+   const filename=path(selectedFile.path),blob=await get('/repos/'+session.repo+'/git/blobs/'+selectedFile.sha)
+   if(blob?.encoding!=='base64'||typeof blob.content!=='string')throw fail('Cannot read selected file.',409)
+   const bytes=Buffer.from(blob.content,'base64')
+   if(blobHash(bytes)!==selectedFile.sha||bytes.length!==selectedFile.size||bytes.length>150000||bytes.includes(0))throw fail('Selected source is binary, too large or failed verification.',409)
+   let content;try{content=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes)}catch{throw fail('Selected source is not UTF-8 text.',409)}
+   if(secretPattern.test(content))throw fail('Selected file may contain a secret. Inspect it directly in GitHub.',409)
+   return reply({path:filename,content,sha:selectedFile.sha,expected:selectedFile.expected})
+  }
   if(b.op==='reviewPR'||b.op==='createPR'){
    const p=prPayload(b),scope='gitpr86/'+owner(req)
    if(b.op==='reviewPR'){

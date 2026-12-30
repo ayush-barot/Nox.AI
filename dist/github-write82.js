@@ -24,6 +24,10 @@
  const importLabel=el('label','',editor);el('span','Import local text files (up to four)',importLabel)
  const importer=el('input','',importLabel);importer.type='file';importer.multiple=true;importer.accept='.html,.htm,.css,.js,.mjs,.cjs,.ts,.tsx,.jsx,.md,.txt,.json,.py,.java,.sql,.svg,.yaml,.yml,.toml,.xml,.csv';importer.setAttribute('aria-label','Import local text files');importer.onchange=import82
  el('p','Selected source files stay in this editor until you request review. Review sends them to the GitHub write endpoint only. Imported line endings are normalized to LF; edit the destination paths as needed.',editor)
+ const browsePanel=el('details','',editor);el('summary','Browse connected repository source files',browsePanel)
+ el('p','Search paths in the selected source branch. Open only the text files you explicitly choose; Nox keeps them in the editor, not in AI chat. Changes still require separate review and confirmation.',browsePanel)
+ const browseFilter=el('input','',browsePanel);browseFilter.placeholder='Filter paths e.g. src/';browseFilter.maxLength=120;browseFilter.setAttribute('aria-label','Filter repository paths')
+ const browseButton=button(browsePanel,'Browse branch files',()=>browse95()),browseResults=el('div','',browsePanel)
  const reviewButton=button(editor,'Review changes',()=>review82())
  const reviewBox=el('section','',d);reviewBox.hidden=true;reviewBox.className='gitCard82'
  const prPanel=el('details','',d);prPanel.className='gitCard82';prPanel.hidden=true;el('summary','Create a pull request (optional)',prPanel)
@@ -95,15 +99,16 @@
   button(row,'Remove file',()=>{if(busy82)return;rows.splice(rows.indexOf(record),1);row.remove();clearReview();if(!rows.length)appendFile82();addFile.disabled=rows.length>=4})
   addFile.disabled=rows.length>=4
  }
- target.oninput=message.oninput=branchSource.oninput=clearReview
- newBranch.onchange=()=>{branchSource.hidden=!newBranch.checked;clearReview();if(newBranch.checked&&session82&&!branchSource.value)branchSource.value=session82.defaultBranch||''}
+ function clearBrowse95(){browseResults.replaceChildren()}
+ target.oninput=branchSource.oninput=()=>{clearReview();clearBrowse95()};message.oninput=clearReview;browseFilter.oninput=clearBrowse95
+ newBranch.onchange=()=>{branchSource.hidden=!newBranch.checked;clearReview();clearBrowse95();if(newBranch.checked&&session82&&!branchSource.value)branchSource.value=session82.defaultBranch||''}
  async function api(b){
   const r=await fetch('/api/github-write',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json','x-nox-github-write':'82'},body:JSON.stringify(b),signal:AbortSignal.timeout(65000)})
   let v;try{v=await r.json()}catch{throw Error('GitHub write endpoint unavailable.')}
   if(!r.ok)throw Error(v.error||'GitHub request failed.')
   return v
  }
- function lock(value){busy82=value;for(const b of [connect,disconnect,reviewButton,reviewPRButton,addFile,closeButton])b.disabled=value||(b===addFile&&rows.length>=4);for(const x of [repo,token,target,message,newBranch,branchSource,importer,prHead,prBase,prTitle,prBody,prDraft,...rows.flatMap(r=>[r.name,r.text])])x.disabled=value}
+ function lock(value){busy82=value;for(const b of [connect,disconnect,reviewButton,reviewPRButton,addFile,closeButton,browseButton])b.disabled=value||(b===addFile&&rows.length>=4);for(const x of [repo,token,target,message,newBranch,branchSource,importer,browseFilter,prHead,prBase,prTitle,prBody,prDraft,...rows.flatMap(r=>[r.name,r.text])])x.disabled=value}
  function showSession(v){
   session82=v.connected?v:null
   setup.hidden=!!session82;editor.hidden=!session82;disconnect.hidden=!session82;prPanel.hidden=!session82
@@ -124,10 +129,46 @@
  }
  async function disconnect82(){
   if(busy82||!confirm('Disconnect the temporary GitHub session? To revoke the token, use GitHub settings.'))return
-  lock(true);clearReview();clearPR()
+  lock(true);clearReview();clearPR();clearBrowse95()
   try{await api({op:'disconnect'});showSession({connected:false});status.textContent='Disconnected locally. Token revocation is managed in GitHub.'}catch(e){status.textContent=e.message}finally{lock(false)}
  }
  function request82(){return {branch:target.value.trim(),...(newBranch.checked?{newBranch:true,baseBranch:branchSource.value.trim()}:{}),message:message.value.trim(),files:rows.map(r=>({path:r.name.value.trim(),content:r.text.value,...(r.image?{encoding:'base64'}:{})}))}}
+ function sourceBranch95(){return (newBranch.checked?branchSource.value:target.value).trim()}
+ async function browse95(){
+  if(busy82||!session82)return
+  const branch=sourceBranch95(),filter=browseFilter.value.trim()
+  if(!branch){status.textContent='Enter a branch to browse.';return}
+  if(!confirm('List supported source paths in '+session82.repo+' on '+branch+'? No file contents read yet.'))return
+  lock(true);clearBrowse95();status.textContent='Reading branch file names…';const epoch=epoch82
+  try{
+   const v=await api({op:'browseFiles',branch,filter,confirm:true})
+   if(!d.open||epoch!==epoch82)return
+   el('p',v.repo+' · '+v.branch+' · HEAD '+v.expected.slice(0,12),browseResults)
+   if(v.limited)el('p','Showing first 60 matching paths. Narrow the filter for other files.',browseResults)
+   if(!v.files.length)el('p','No supported source files match.',browseResults)
+   for(const file of v.files){
+    const row=el('div','',browseResults);el('small',file.path+' · '+file.size+' bytes',row)
+    button(row,'Load '+file.path,()=>loadRepo95(file,branch,v.expected))
+   }
+   status.textContent='Choose a file to read. Listing expires in five minutes.'
+  }catch(e){status.textContent=e.message}finally{lock(false)}
+ }
+ async function loadRepo95(file,branch,expected){
+  if(busy82||!session82||branch!==sourceBranch95())return
+  const filled=rows.filter(r=>r.name.value||r.text.value)
+  if(filled.length>=4||filled.some(r=>r.name.value.trim()===file.path)){status.textContent='Remove a staged file or duplicate path before loading.';return}
+  if(!confirm('Load '+file.path+' from '+session82.repo+' at '+expected.slice(0,12)+'? File content stays in this editor, not AI chat.'))return
+  lock(true);status.textContent='Reading exact selected source…';const epoch=epoch82
+  try{
+   const v=await api({op:'readFile',branch,selection:file.selection,confirm:true})
+   if(!d.open||epoch!==epoch82)return
+   if(v.path!==file.path||v.expected!==expected)throw Error('Selected file response changed. Browse again.')
+   const content=v.content.replace(/\r\n?/g,'\n')
+   if(new TextEncoder().encode(JSON.stringify([...filled.filter(r=>!r.image).map(r=>({path:r.name.value,content:r.text.value})),{path:v.path,content}])).length>260000)throw Error('Staged source exceeds 260 KB text limit.')
+   for(const r of rows.slice())if(!r.name.value&&!r.text.value){r.row.remove();rows.splice(rows.indexOf(r),1)}
+   appendFile82(v.path,content);clearReview();status.textContent='Loaded '+v.path+' for editing. Line endings normalize to LF. Nothing committed.'
+  }catch(e){status.textContent=e.message+' No file staged.'}finally{lock(false)}
+ }
  async function review82(){
   if(busy82||!session82)return
   clearReview();lock(true);status.textContent='Reading selected files and current branch head…';const epoch=epoch82
@@ -196,7 +237,7 @@
   }catch(e){clearPR();status.textContent=e.message+' Check GitHub and review again before retrying.'}finally{lock(false)}
  }
  d.addEventListener('cancel',e=>{if(busy82)e.preventDefault()})
- d.addEventListener('close',()=>{epoch82++;token.value='';clearReview();clearPR();prPanel.open=false;prHead.value=prBase.value=prTitle.value=prBody.value='';prDraft.checked=false;newBranch.checked=false;branchSource.hidden=true;branchSource.value='';status.textContent='';repo.value='';target.value='';message.value='';filesBox.replaceChildren();rows.length=0;appendFile82()})
+ d.addEventListener('close',()=>{epoch82++;token.value='';clearReview();clearPR();clearBrowse95();browsePanel.open=false;browseFilter.value='';prPanel.open=false;prHead.value=prBase.value=prTitle.value=prBody.value='';prDraft.checked=false;newBranch.checked=false;branchSource.hidden=true;branchSource.value='';status.textContent='';repo.value='';target.value='';message.value='';filesBox.replaceChildren();rows.length=0;appendFile82()})
  appendFile82()
  async function open82(item){
   if(temporary||business||busy||reading)return notice('Open an idle regular chat to use GitHub commit and push.')
