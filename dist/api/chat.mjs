@@ -1,3 +1,4 @@
+import {account52} from '../auth52.mjs'
 import {createCipheriv,createDecipheriv,createHash,createHmac,randomBytes,timingSafeEqual} from 'node:crypto';
 // Never log prompts, provider keys, access codes or upstream error bodies.
 const headers={'cache-control':'no-store','x-content-type-options':'nosniff'};
@@ -7,13 +8,22 @@ let windowStart=0,requests=0,active=0,loginWindow=0,loginAttempts=0;
 const cookieName='__Host-nox_session',sessionSeconds=30*24*60*60;
 const signature=payload=>createHmac('sha256',process.env.NOX_ACCESS_CODE).update('nox-session-v30:'+payload).digest('base64url');
 const same=(a,b)=>timingSafeEqual(digest(a),digest(b));
-function authenticated(req){
+function identity52(req){
  if((process.env.NOX_ACCESS_CODE||'').length<16)return false;
  const token=(req.headers.get('cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookieName+'='))?.slice(cookieName.length+1)||'';
- if(!/^[0-9]{10}\.[A-Za-z0-9_-]{32}\.[A-Za-z0-9_-]{43}$/.test(token))return false;
+ if(!/^[0-9]{10}\.[A-Za-z0-9_-]{32}(?:[a-f0-9]{64})?\.[A-Za-z0-9_-]{43}$/.test(token))return false;
  const [expiry,nonce,mac]=token.split('.');
  const now=Math.floor(Date.now()/1000);
- return Number(expiry)>now&&Number(expiry)<=now+sessionSeconds&&same(mac,signature(expiry+'.'+nonce));
+ return Number(expiry)>now&&Number(expiry)<=now+sessionSeconds&&same(mac,signature(expiry+'.'+nonce))&&(nonce.slice(32)||'legacy');
+}
+function authenticated(req){return !!identity52(req)}
+function issue52(user,h,expires){
+ if((process.env.NOX_ACCESS_CODE||'').length<16)return reply({error:'Service unavailable'},503)
+ const id=digest('nox52/'+user.id).toString('hex')
+ const seconds=Math.min(3600,Math.floor((expires-Date.now())/1000))
+ const payload=(Math.floor(Date.now()/1000)+seconds)+'.'+randomBytes(24).toString('base64url')+id
+ h.append('set-cookie',cookieName+'='+payload+'.'+signature(payload)+'; Path=/; Max-Age='+seconds+'; HttpOnly; Secure; SameSite=Strict')
+ return Response.json({authenticated:true,account:id,name:String(user.name||'').slice(0,55)}, {headers:h})
 }
 function sessionReply(clear=false){
  const expiry=Math.floor(Date.now()/1000)+sessionSeconds;
@@ -114,8 +124,9 @@ async function* lines(body){
 }
 export default {async fetch(req){
  const parsed47=new URL(req.url)
+ if(parsed47.pathname.startsWith('/api/auth/')||parsed47.searchParams.has('auth52'))return account52(req,issue52)
  if(req.method==='GET'&&parsed47.searchParams.has('state'))return callbackHandler47(req,parsed47)
- if(req.method==='GET')return reply({cloud:enabled(),authenticated:authenticated(req),syncSession:authenticated(req)?owner47(req):null,accessRequired:true,imageAvailable:imageEnabled(),imageEditing:imageEnabled(),version:'51.0',setup:enabled()?'ready':(process.env.NOX_ACCESS_CODE||'').length<16?'access-code-missing-or-too-short':'provider-configuration-missing'});
+ if(req.method==='GET')return reply({cloud:enabled(),authenticated:authenticated(req),syncSession:authenticated(req)?owner47(req):null,account:identity52(req)||null,accessRequired:false,imageAvailable:imageEnabled(),imageEditing:imageEnabled(),version:'51.0',setup:enabled()?'ready':(process.env.NOX_ACCESS_CODE||'').length<16?'access-code-missing-or-too-short':'provider-configuration-missing'});
  if(req.method!=='POST')return reply({error:'Method not allowed'},405);
  if(req.headers.get('origin')!==new URL(req.url).origin)return reply({error:'Origin denied'},403);
  if(req.headers.get('x-nox-session-action')==='logout'){

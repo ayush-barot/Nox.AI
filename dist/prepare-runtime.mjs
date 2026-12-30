@@ -25,6 +25,8 @@ try{
  if(process.argv.includes('--publish')){
   const out=join(root,'public')
   await mkdir(out,{recursive:true})
+  const {build}=await import('esbuild')
+  await build({stdin:{contents:"import {createAuthClient} from '@neon/auth';window.noxAuthClient=createAuthClient(location.origin+'/api/auth')",resolveDir:root},bundle:true,minify:true,platform:'browser',outfile:join(out,'identity52.js')})
   for(const f of await readdir(root,{withFileTypes:true})){
    if(f.isFile()&&/^[a-zA-Z0-9.-]+\.(?:html|js|png|webp|webmanifest|txt)$/.test(f.name))await copyFile(join(root,f.name),join(out,f.name))
   }

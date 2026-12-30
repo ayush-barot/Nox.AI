@@ -47,5 +47,11 @@
     }
   ],
   "buildCommand": "node prepare-runtime.mjs --required --publish",
-  "outputDirectory": "public"
+  "outputDirectory": "public",
+  "rewrites": [
+    {
+      "source": "/api/auth/:path*",
+      "destination": "/api/chat?auth52=:path*"
+    }
+  ]
 }
