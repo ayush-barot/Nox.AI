@@ -1,6 +1,6 @@
 /* Cache only shipped public app assets. Never cache API requests, documents, or remote models. */
-const CACHE='nox-shell-v71';
-const SHELL=['index.html','images-v35.js?v=52.1','previews49.js','projects51.js','model-profiles60.js?v=54.1','work-actions61.js?v=68','design76.js?v=68','site-assets75.js?v=67.2','workspace62.js?v=69','mobile63.js?v=56','usage65.js?v=57','pages66.js?v=59.1','privacy69.js?v=63','branches70.js?v=62','performance71.js?v=63','signedout.html','thor.webp','advanced-ui.js?v=71','repo73.js?v=65','v14.js','v15-core.js','v15.js','v16-core.js','v16.js','v17-core.js','v17.js','v18-core.js','v18.js','advanced.js?v=70','backup.js?v=70','context.js?v=66','context.js','data.js','math.js','model.js','office.js','rag.js','session.js','transfer.js','vector.js','manifest.webmanifest','icon-192.png','icon-512.png'];
+const CACHE='nox-shell-v72';
+const SHELL=['index.html','images-v35.js?v=52.1','previews49.js','projects51.js','model-profiles60.js?v=54.1','work-actions61.js?v=72','compare80.js?v=72','design76.js?v=68','site-assets75.js?v=67.2','workspace62.js?v=69','mobile63.js?v=56','usage65.js?v=57','pages66.js?v=59.1','privacy69.js?v=63','branches70.js?v=62','performance71.js?v=63','signedout.html','thor.webp','advanced-ui.js?v=71','repo73.js?v=65','v14.js','v15-core.js','v15.js','v16-core.js','v16.js','v17-core.js','v17.js','v18-core.js','v18.js','advanced.js?v=70','backup.js?v=70','context.js?v=66','context.js','data.js','math.js','model.js','office.js','rag.js','session.js','transfer.js','vector.js','manifest.webmanifest','icon-192.png','icon-512.png'];
 const base=self.registration.scope;
 const urls=SHELL.map(x=>new URL(x,base).href);
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(urls))));

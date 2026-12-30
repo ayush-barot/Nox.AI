@@ -281,6 +281,7 @@
    ['Design studio',null,()=>studio76()],
    ['Create a document','Create a PDF report about ',null],
    ['Humanize writing','Humanize this text: ',null],
+   ['Compare AI answers',null,()=>window.NoxCompare80?.open()],
    ['Deep research','Deep research about ',null],
    ['Create / edit an image','Create an image of ',null],
    ['Analyze data',null,()=>by('attach').click()],
@@ -336,6 +337,7 @@
  function consume(){by('q').value='';by('q').oninput();remember()}
  function command(q){
   const s=normalized(q)
+  if(s==='/compare models'||s==='/compare answers'){consume();window.NoxCompare80?.open();return true}
   if(s==='/design'||s==='open design studio'){consume();studio76();return true}
   if(s==='/humanize'||s==='humanize text'){draft('Humanize this text: ');return true}
   if(temporary&&classify(q)==='page'){notice('Leave temporary chat before saving a Space page. Draft retained.');return true}
