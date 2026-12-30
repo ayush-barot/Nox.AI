@@ -9,15 +9,17 @@ function screen(next){
  mode=next
  const login=mode==='login',signup=mode==='signup',verify=mode==='verify',reset=mode==='reset',basic=login||signup
  const [heading,intro,submit]={
- login:['Welcome back','Log in to continue to Nox.','Log in'],
+ code:['Continue with email','We’ll send a sign-in code. New here? Verifying your email creates your Nox account.','Send code'],
+ signinOtp:['Check your email','Enter the sign-in code for '+email()+'.','Continue'],
+ login:['Welcome back','New to Nox? Create an account or use an email code.','Log in'],
  signup:['Create your account','Get started with Nox.','Create account'],
  verify:['Check your email','Enter the code sent to '+email()+'.','Verify email'],
  forgot:['Forgot password?','Enter your email to request a reset code.','Send code'],
  reset:['Reset password','Enter the reset code for '+email()+'.','Update password']
  }[mode]
  el('heading').textContent=heading;el('intro').textContent=intro;el('submit').textContent=submit
- show('panel',true);show('social',basic);show('forgot',login);show('resend',verify||reset)
- for(const [wrap,id,on] of [['names','name',signup],['emails','email',basic||mode==='forgot'],['codes','otp',verify||reset],['passwords','password',basic||reset]]){
+ show('panel',true);show('social',basic);show('forgot',login);show('resend',verify||reset||mode==='signinOtp')
+ for(const [wrap,id,on] of [['names','name',signup],['emails','email',basic||mode==='forgot'||mode==='code'],['codes','otp',verify||reset||mode==='signinOtp'],['passwords','password',basic||reset]]){
   show(wrap,on);el(id).disabled=!on;el(id).required=on
  }
  el('password').autocomplete=login?'current-password':'new-password'
@@ -25,7 +27,7 @@ function screen(next){
  el('passlabel').textContent=reset?'New password':'Password'
  el('password').placeholder=login?'Enter password':'At least 8 characters'
  el('hint').textContent=login?'New to Nox?':signup?'Already have an account?':''
- el('toggle').textContent=login?'Sign up':signup?'Log in':'Back to login'
+ el('toggle').textContent=login?'Create account':signup?'Log in':'Back to login'
  setStatus('')
 }
 async function run(fn){
@@ -38,12 +40,15 @@ async function run(fn){
  el('submit').textContent='Please wait…'
  try{await fn()}catch(e){
   if(e.code==='EMAIL_NOT_VERIFIED')screen('verify')
+  else if(mode==='login'&&(e.status===401||e.code==='INVALID_EMAIL_OR_PASSWORD'||/invalid (email|password|credentials)/i.test(e.message||''))){
+   setStatus('Email or Nox password not recognised. Use an email code, create an account or reset your password. For Gmail, choose Continue with Google.')
+  }
   else setStatus(e.status===429?'Too many attempts. Please try again later.':e.message||'Please try again.')
  }finally{
   busy=false
   buttons.forEach(b=>b.disabled=false)
   el('form').removeAttribute('aria-busy')
-  if(mode===initial)el('submit').textContent={login:'Log in',signup:'Create account',verify:'Verify email',forgot:'Send code',reset:'Update password'}[mode]
+  if(mode===initial)el('submit').textContent={code:'Send code',signinOtp:'Continue',login:'Log in',signup:'Create account',verify:'Verify email',forgot:'Send code',reset:'Update password'}[mode]
  }
 }
 async function check(p){
@@ -75,10 +80,13 @@ async function finish(){
 }
 const sendReset=()=>check(client.emailOtp.requestPasswordReset({email:email()}))
 el('toggle').onclick=()=>screen(mode==='login'?'signup':'login')
+el('useCode').onclick=()=>screen('code')
+const sendCode=()=>check(client.emailOtp.sendVerificationOtp({email:email(),type:'sign-in'}))
 el('forgot').onclick=()=>screen('forgot')
 el('show').onclick=()=>{const hide=el('password').type==='text';el('password').type=hide?'password':'text';el('show').textContent=hide?'Show':'Hide'}
 el('resend').onclick=()=>run(async()=>{
  if(mode==='verify')await check(client.emailOtp.sendVerificationOtp({email:email(),type:'email-verification'}))
+ else if(mode==='signinOtp')await sendCode()
  else await sendReset()
  setStatus('Check your inbox for a new code.')
 })
@@ -87,12 +95,14 @@ for(const provider of ['google','apple'])el(provider).onclick=()=>run(async()=>{
  const data=await check(client.signIn.social({provider,callbackURL:location.origin+'/',disableRedirect:true}))
  if(!data?.url)throw Error('Sign-in unavailable. Please try email.')
  const url=new URL(data.url)
- if(url.protocol!=='https:'||!['accounts.google.com','appleid.apple.com'].includes(url.hostname))throw Error('Unexpected sign-in address.')
+ if(url.protocol!=='https:'||url.username||url.password||url.port)throw Error('Unexpected sign-in address.')
  location.assign(url.href)
 })
 el('form').onsubmit=e=>{
  e.preventDefault()
  run(async()=>{
+  if(mode==='code'){await sendCode();return screen('signinOtp')}
+  if(mode==='signinOtp'){await check(client.signIn.emailOtp({email:email(),otp:otp()}));return finish()}
   if(mode==='forgot'){await sendReset();return screen('reset')}
   if(mode==='reset'){
    await check(client.emailOtp.resetPassword({email:email(),otp:otp(),password:pass()}))

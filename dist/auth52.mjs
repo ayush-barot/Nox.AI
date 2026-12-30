@@ -1,7 +1,7 @@
 // Keep the managed session first-party for Home Screen and Safari users.
 const base='https://ep-frosty-poetry-bs5pjjxi.neonauth.c-7.ap-southeast-1.aws.neon.tech/neondb/auth'
 const origin='https://nox.devs.surf'
-const routes=new Set(['sign-in/email','sign-up/email','sign-in/social','sign-out','email-otp/verify-email','email-otp/send-verification-otp','email-otp/request-password-reset','email-otp/reset-password','forget-password/email-otp','get-session','token','list-accounts'])
+const routes=new Set(['sign-in/email-otp','sign-in/email','sign-up/email','sign-in/social','sign-out','email-otp/verify-email','email-otp/send-verification-otp','email-otp/request-password-reset','email-otp/reset-password','forget-password/email-otp','get-session','token','list-accounts'])
 const prefix='__Host-noxid-'
 const fail=(status,message)=>Response.json({message},{status,headers:{'cache-control':'no-store'}})
 function cookies(req){
@@ -31,6 +31,9 @@ export async function account52(req,issue){
   try{body=await req.text();if(body.length>8192)return fail(413,'Too large');data=JSON.parse(body||'{}')}catch{return fail(400,'Invalid form')}
   if(path==='sign-in/social'&&!['google','apple'].includes(data?.provider))return fail(400,'Unknown provider')
   if(path==='sign-in/social'&&data.callbackURL!==origin+'/')return fail(400,'Invalid return address')
+  // Only the managed auth service may choose the OAuth entry URL.
+  // Don't relay caller-controlled redirect, scope or account-linking options.
+  if(path==='sign-in/social')data={provider:data.provider,callbackURL:origin+'/',disableRedirect:true}
   headers['content-type']='application/json'
   body=JSON.stringify(data)
  }
@@ -38,6 +41,12 @@ export async function account52(req,issue){
   const r=await fetch(target,{headers,method:read||exchange?'GET':'POST',body,redirect:'manual',cache:'no-store',signal:AbortSignal.timeout(14000)})
   const h=new Headers({'cache-control':'private, no-store','content-type':'application/json','x-content-type-options':'nosniff'})
   copyCookies(r,h)
+  if(path==='sign-in/social'&&r.ok){
+   const result=await r.json()
+   const next=new URL(result.url)
+   if(next.protocol!=='https:'||next.username||next.password||next.port)return fail(502,'Invalid provider URL')
+   return Response.json({url:next.href,redirect:false},{headers:h})
+  }
   if(exchange){
    const account=await r.json()
    if(!r.ok||!account?.user?.id||account.session?.userId!==account.user.id||account.user.emailVerified!==true||!(Date.parse(account.session.expiresAt)>Date.now()))return fail(401,'Sign in with a verified email.')

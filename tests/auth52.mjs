@@ -31,3 +31,18 @@ user='bob'
 const b=await (await exchange()).json()
 assert.notEqual(a.account,b.account)
 console.log('PASS origin, provider cookie isolation, verified email, signature, stable session, separate account IDs')
+const social=(callbackURL=base+'/')=>chat.fetch(new Request(base+'/api/auth/sign-in/social',{method:'POST',headers:{origin:base,'content-type':'application/json'},body:JSON.stringify({provider:'google',callbackURL,errorCallbackURL:'https://example.invalid/',scope:'extra'})}))
+let redirect='https://managed.example.test/start'
+globalThis.fetch=async(url,opts)=>{
+ assert.equal(url.pathname,'/neondb/auth/sign-in/social')
+ assert.deepEqual(JSON.parse(opts.body),{provider:'google',callbackURL:base+'/',disableRedirect:true})
+ return Response.json({url:redirect})
+}
+assert.equal((await social('https://example.invalid/')).status,400)
+assert.equal((await (await social()).json()).url,redirect)
+redirect='javascript:void(0)'
+assert.equal((await social()).status,502)
+globalThis.fetch=async url=>Response.json({path:url.pathname})
+const otp=await chat.fetch(new Request(base+'/api/auth/sign-in/email-otp',{method:'POST',headers:{origin:base},body:'{}'}))
+assert.equal((await otp.json()).path,'/neondb/auth/sign-in/email-otp')
+console.log('PASS managed OAuth URL, fixed callback, unsafe scheme rejection and email OTP routing')
