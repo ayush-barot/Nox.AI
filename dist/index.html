@@ -299,7 +299,10 @@ main.dot25 .hello25 p{color:var(--muted);font-size:14px}
 @media(max-width:480px){#wiki{display:none}footer button{font-size:13px}#model{max-width:43vw}}
 </style>
 <dialog id=research><button class=close>Close</button><h2>Research papers</h2><small>Search published work on Crossref. Only your search terms are sent. Selected titles and abstracts are used as chat context.</small><input id=topic placeholder="Search papers by topic"><button id=lookup class=primary>Search</button><button id=usePapers disabled>Use selected sources</button><div id=papers></div></dialog>
-<dialog id=voice><button class=close>Close</button><h2>Voice chat</h2><p>Take turns speaking with Nox. Your browser may send audio to its speech service. Responses are spoken aloud.</p><select id=language><option value=en-IN>English (India)</option><option value=hi-IN>Hindi</option><option value=gu-IN>Gujarati</option><option value=mr-IN>Marathi</option><option value=en-US>English (US)</option></select><div id=voiceState role=status>Ready</div><div id=transcript></div><button id=listen class=primary>Start conversation</button><button id=quiet>End conversation</button></dialog>
+<dialog id=voice><button class=close>Close</button><h2>Voice chat</h2><p>Take turns speaking with Nox. Your browser may send audio to its speech service. Responses are spoken aloud.</p><select id=language><option value=en-IN>English (India)</option><option value=hi-IN>Hindi</option><option value=gu-IN>Gujarati</option><option value=mr-IN>Marathi</option><option value=en-US>English (US)</option></select><label> Speed <select id=rate46><option value="0.8">0.8×</option><option selected value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select></label>
+<label style="display:block;margin:12px"><input type="checkbox" checked id="handsFree46"> Listen after each reply</label>
+<button id=pause46 hidden>Pause</button><button id=interrupt46 hidden>Interrupt and speak</button>
+<div id=voiceState role=status>Ready</div><div id=transcript></div><button id=listen class=primary>Start conversation</button><button id=quiet>End conversation</button></dialog>
 <dialog id=dataDesk style="width:min(800px,96vw)"><button class=close>Close</button><h2>Data analysis</h2><p>Local CSV analysis · blanks are excluded from numeric calculations. No AI model required.</p><small id=dataInfo></small><div id=dataSummary style="overflow:auto"></div><h3>Group totals</h3><label>Group by <select id=dataGroup></select></label> <label>Sum of <select id=dataValue></select></label><div id=dataBars></div><p id=dataWarning></p><button id=dataExport class=primary>Download summary CSV</button><button id=dataInsert>Insert summary in chat</button></dialog><dialog id=runner><button class=close>Close</button><h2>Python</h2><small>Runs locally in a separate browser worker. Review code before running it. Use trusted code only. Standard library, no package installs.</small><textarea id=runCode spellcheck=false aria-label="Python code">revenue = 8000
 cost = 3000
 print("Profit:", revenue - cost)</textarea><button id=execute class=primary>Run Python</button><button id=abortPy disabled>Stop</button><button id=toChat>Insert output</button><pre id=console aria-live=polite></pre></dialog>
@@ -944,7 +947,7 @@ document.querySelector('form').onsubmit=async e=>{
  active.push({role:'user',content:query},{role:'assistant',content:answer,sources:links40.length?links40:citations.filter(v=>!refs||refs.rows.some(r=>r.name===v.name||r.text.includes(v.url))).map(({name,url})=>({name,url})),source:calculation?(arithmetic?'Arithmetic calculator':'Project calculator'):greeting?'Nox · Quick greeting':!model||doc&&!text?'File search':generatedSource||source24(),refs})
  if(dot25)meta(active).dot25=true;if(bot)active[0].bot=bot;if(!temporary){if(!meta(active).project&&active.length===2)meta(active).project=dot25?'':group;chats=[active,...chats.filter(c=>c!==active)];notice(dot25?'':'Aayush can make mistakes.');persist()}else notice('Temporary chat · Not saved')
  render()
- if(!$('q').value)speakTurn(answer)
+ if(!$('q').value)speakTurn(answer);else if(speechOn)quiet('Draft preserved.')
  }catch(e){if(speechOn)quiet('Check chat for details.')
  if(partial.trim()){
  if(refs)delete refs.text
@@ -1028,8 +1031,22 @@ function textPart33(parent,text){
    function row(line,tag){const tr=add('tr','',table);for(const v of cells(line))inline(add(tag,'',tr),v)}
    row(s,'th');i++
    while(lines[i+1]?.includes('|'))row(lines[++i],'td')
-   const btn=action(root,'Copy table',()=>copy(Array.from(table.rows,r=>Array.from(r.cells,c=>c.innerText.trim()).join('\t')).join('\n')))
+   const values=()=>Array.from(table.rows,r=>Array.from(r.cells,c=>{
+    const value=c.innerText.replace(/[\t\r\n]+/g,' ').trim()
+    return /^[=+@-]/.test(value)&&!/^[-+]?\d+(?:\.\d+)?%?$/.test(value)?"'"+value:value
+   }).join('\t')).join('\n')
+   const btn=action(root,'Copy table',async()=>{
+    const data=values()
+    try{await navigator.clipboard.writeText(data);btn.textContent='Copied';setTimeout(()=>btn.textContent='Copy table',1800)}
+    catch{
+     const d=add('dialog','',document.body)
+     add('p','Select the table and copy it manually.',d)
+     const area=add('textarea','',d);area.readOnly=true;area.value=data;area.rows=8;area.style.width='100%'
+     action(d,'Close',()=>d.close());d.onclose=()=>d.remove();d.showModal();area.focus();area.select()
+    }
+   })
    btn.className='copyTable45';btn.title='Copy rows for a spreadsheet'
+   action(root,'Download TSV',()=>save40('Nox-table.tsv','\uFEFF'+values(),'text/tab-separated-values;charset=utf-8')).className='copyTable45'
    kind='';continue
   }
   const head=s.match(/^(#{1,6})\s+(.+)/),list=s.match(/^(?:([-+*])|(\d+)[.)])\s+(.+)/)
@@ -1388,35 +1405,75 @@ function openVoice(){
  $('voice').showModal()
 }
 $('voiceOpen').onclick=openVoice
+let voiceEpoch46=0,paused46=false
+function voiceControls46(speaking=false){
+ $('pause46').hidden=$('interrupt46').hidden=!speaking
+ $('pause46').textContent='Pause'
+ paused46=false
+}
 function quiet(msg='Conversation ended'){
- speechOn=false;ear?.abort();ear=null;window.speechSynthesis?.cancel();$('voiceState').textContent=msg;$('listen').disabled=false
+ voiceEpoch46++;speechOn=false
+ const old=ear;ear=null;old?.abort()
+ window.speechSynthesis?.cancel();voiceControls46()
+ $('voiceState').textContent=msg;$('listen').disabled=false
 }
 $('quiet').onclick=()=>quiet()
 $('voice').onclose=()=>quiet()
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&speechOn)quiet('Voice stopped while Nox is in the background.')})
+$('pause46').onclick=()=>{
+ if(!speechOn||$('pause46').hidden)return
+ if(paused46)speechSynthesis.resume();else speechSynthesis.pause()
+ paused46=!paused46
+ $('pause46').textContent=paused46?'Resume':'Pause'
+ $('voiceState').textContent=paused46?'Paused':'Speaking…'
+}
+$('interrupt46').onclick=()=>{
+ if(!speechOn||$('interrupt46').hidden)return
+ voiceEpoch46++;speechSynthesis.cancel();voiceControls46();listenTurn()
+}
 function listenTurn(){
  if(!speechOn||!$('voice').open)return
- let R=window.SpeechRecognition||window.webkitSpeechRecognition
- if(!R||!window.speechSynthesis)return quiet('Speech not supported in this browser.')
- let r=ear=new R();r.lang=$('language').value
+ if($('q').value||busy||reading)return quiet('Finish your draft or current task before speaking.')
+ const R=window.SpeechRecognition||window.webkitSpeechRecognition
+ if(!R||!window.speechSynthesis)return quiet('Voice unavailable here. Try the microphone on your keyboard.')
+ const r=ear=new R();r.lang=$('language').value;r.interimResults=true;r.continuous=false
  $('voiceState').textContent='Listening…'
- r.onerror=e=>{if(r===ear)quiet('Microphone: '+e.error)}
+ r.onerror=e=>{if(r===ear)quiet(e.error==='not-allowed'?'Allow microphone access for Nox or use keyboard dictation.':'Microphone: '+e.error)}
  r.onend=()=>{if(r===ear)quiet('No speech detected. Try again.')}
  r.onresult=e=>{
- if(r!==ear)return;ear=null
- let t=e.results[0][0].transcript
- $('transcript').textContent=t;$('voiceState').textContent='Thinking…'
- draft(t);document.querySelector('form').requestSubmit()
- if(!busy&&speechOn&&$('voiceState').textContent==='Thinking…')quiet('Select a model before starting.')
+  if(r!==ear)return
+  const results=Array.from(e.results),t=results.map(item=>item[0].transcript).join(' ').trim()
+  $('transcript').textContent=t
+  if(!t||!results.every(item=>item.isFinal))return
+  ear=null
+  if($('q').value||busy||reading)return quiet('Draft preserved. Finish it before resuming voice.')
+  $('voiceState').textContent='Thinking…'
+  draft(t);$('q').form.requestSubmit()
+  if(!busy&&speechOn&&$('voiceState').textContent==='Thinking…')quiet('Check the chat for the next step.')
  }
  try{r.start()}catch{quiet('Could not start microphone.')}
 }
-$('listen').onclick=()=>{if(busy||!$('model').value)return quiet('Wait for chat and select a language model.');speechOn=true;$('listen').disabled=true;listenTurn()}
-function speakTurn(answer){
- if(!speechOn)return
- $('transcript').textContent=answer;$('voiceState').textContent='Speaking…'
- let u=new SpeechSynthesisUtterance(answer);u.lang=$('language').value;u.onend=listenTurn;u.onerror=()=>quiet('Voice playback stopped.');speechSynthesis.speak(u)
+$('listen').onclick=()=>{
+ if(busy||!$('model').value)return quiet('Wait for chat and select a language model.')
+ if(window.composerMode45?.())return quiet('Remove the selected chat tool before starting voice.')
+ speechOn=true;$('listen').disabled=true;listenTurn()
 }
-
+function speakTurn(answer){
+ if(!speechOn||!$('voice').open)return
+ $('transcript').textContent=answer;$('voiceState').textContent='Speaking…'
+ const serial=++voiceEpoch46
+ const parts=answer.replace(/`{3}[\s\S]*?`{3}/g,' Code shown in chat. ').replace(/https?:\/\/\S+/g,' link ').replace(/[*#|`]/g,' ').match(/.{1,180}(?:\s|$)|\S{1,180}/g)||[]
+ voiceControls46(true)
+ function next(){
+  if(serial!==voiceEpoch46||!speechOn)return
+  if(!parts.length){voiceControls46();if($('handsFree46').checked)listenTurn();else quiet('Ready for another turn.');return}
+  const u=new SpeechSynthesisUtterance(parts.shift())
+  u.lang=$('language').value;u.rate=Number($('rate46').value)
+  u.onend=next;u.onerror=()=>{if(serial===voiceEpoch46)quiet('Voice playback stopped.')}
+  speechSynthesis.speak(u)
+ }
+ next()
+}
 $('semantic').onchange=()=>{if($('semantic').checked&&!confirm('Download the multilingual search model (over 100 MB) if not already cached?'))$('semantic').checked=false}
 Object.assign(icons,{
  share20:'M12 15V2m-5 5 5-5 5 5M3 13v6q0 2 2 2h14q2 0 2-2v-6',
@@ -2345,6 +2402,52 @@ async function archive40(files){
 
 <script>
 // Nox workspace extensions
+// Merge only non-destructive changes. Divergent edits stay separate on their devices.
+function merge46(local,remote,base={}){
+ const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b)
+ const merged={}
+ for(const k of ['projects','nox','memories','v11.canvasFiles','canvas']){
+  const a=local[k],b=remote[k],prev=base[k]
+  if(a===undefined&&b===undefined)continue
+  if(k==='canvas'){
+   if(a&&b&&a!==b&&a!==prev&&b!==prev)throw Error('Canvas edits differ. Export both versions and resolve before syncing.')
+   merged[k]=a===prev&&b?b:a||b||''
+   continue
+  }
+  function id(item){
+   if(k==='projects')return item
+   if(k==='nox')return item[0].chatId?'chat:'+item[0].chatId:'legacy:'+JSON.stringify(item)
+   return item.id
+  }
+  const left=new Map((a||[]).map(v=>[id(v),v])),prior=new Map((prev||[]).map(v=>[id(v),v]))
+  if(left.size!==(a||[]).length)throw Error('Duplicate local identifiers. Review your backup before syncing.')
+  const seen=new Set()
+  for(const v of b||[]){
+   const key=id(v),here=left.get(key),before=prior.get(key)
+   if(seen.has(key))throw Error('Duplicate cloud identifiers. Review your backup before syncing.')
+   seen.add(key)
+   if(equal(here,v))continue
+   if(here===undefined){
+    if(before!==undefined)throw Error('Local deletion detected. Automatic sync does not propagate deletions.')
+    left.set(key,v);continue
+   }
+   if(equal(v,before))continue
+   if(k==='nox'){
+    const n=Math.min(here.length,v.length)
+    if(equal(here.slice(0,n),v.slice(0,n))){
+     if(v.length>here.length)left.set(key,v)
+     continue
+    }
+   }
+   if(equal(here,before)){left.set(key,v);continue}
+   throw Error('Conflicting edits in '+(k==='nox'?'a chat':k)+'. Both copies are unchanged. Review them before syncing.')
+  }
+  for(const key of prior.keys())if(!seen.has(key)&&left.has(key))throw Error('Cloud deletion detected. Review both copies before resuming.')
+  merged[k]=[...left.values()]
+ }
+ return merged
+}
+
 window.Nox41=(()=>{
  const el=(p,t,s='')=>add(t,s,p)
  function control(p,label,fn){
@@ -2382,7 +2485,7 @@ window.Nox41=(()=>{
  }
  let working=false
  async function transfer(write){
-  if(auto)throw Error("Stop auto-save before switching snapshots.")
+  if(auto)throw Error("Stop two-way sync before switching snapshots.")
   if(working||temporary||busy||reading)return
   if(secret.value.length<16||!secret.value.trim())throw Error('Use at least 16 characters, ideally a unique random passphrase.')
   working=true
@@ -2681,61 +2784,109 @@ window.Nox41=(()=>{
  }
 
 
- // Session-only automatic uploads. Retain a non-extractable key, never the secret.
- const autoNote=el(s,'p','Auto-save is off. Enable for this tab after signing in. Changes on other devices pause uploads until you merge.')
+ // Authenticated encrypted sync. The derived key is held only for this tab.
+ const autoNote=el(s,'p','Two-way sync is off. Use the same passphrase on both signed-in devices. New items merge. Deletions are not synchronized and may reappear on reconnect.')
  let auto=null,epoch=0
- function stopAuto(message='Auto-save off'){
+ function stopAuto(message='Two-way sync off'){
   epoch++;clearInterval(auto?.timer);auto=null;autoNote.textContent=message
  }
- function snapshot42(){
-  const data=NoxBackup.capture(localStorage,space,keys)
-  return {data,signature:JSON.stringify(data.data)}
+ function usable46(state){
+  return state===auto&&cloudAccess&&cloudEligible()&&!busy&&!temporary&&!reading&&!document.hidden&&!$('q').value&&!document.querySelector('dialog[open]:not(#sync46)')
  }
- async function upload42(state,snapshot){
-  const iv=bytes(12),cipher=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},state.key,utf.encode(JSON.stringify(snapshot.data))))
-  if(cipher.length>2249900)throw Error('Snapshot too large. Export a ZIP instead.')
-  if(auto!==state||temporary||busy||!cloudEligible()||!cloudAccess)return
-  const packed=new Uint8Array(12+cipher.length)
-  packed.set(iv);packed.set(cipher,12)
-  const result=await rpc('write',state.id,{data:encode(packed),etag:state.etag})
-  if(!result.etag)throw Error('Check the cloud copy before resuming.')
-  state.etag=result.etag;state.signature=snapshot.signature
-  if(auto===state)autoNote.textContent='Auto-save on · saved '+new Date().toLocaleTimeString()
+ s.id='sync46'
+ function local46(){
+  const data={}
+  for(const k of keys){
+   const value=localStorage.getItem(ns+k)
+   if(value!==null)data[k]=k==='canvas'?value:JSON.parse(value)
+  }
+  if(Object.keys(data).length)NoxBackup.validate({format:'nox-workspace',version:1,space,data},space)
+  return data
+ }
+ function signature46(data){
+  return JSON.stringify(keys.map(k=>data[k]))
+ }
+ async function exchange46(state){
+  const remote=await rpc('read',state.id,{etag:state.etag||''})
+  if(!usable46(state))return
+  let source=state.base||{}
+  if(remote.empty&&state.etag)throw Error('The remote snapshot was removed. Check storage before resuming.')
+  if(!remote.empty&&!remote.unchanged){
+   if(!remote.etag)throw Error('Missing cloud revision.')
+   const raw=decode(remote.data)
+   const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:raw.slice(0,12)},state.key,raw.slice(12))
+   source=NoxBackup.validate(JSON.parse(new TextDecoder().decode(plain)),space).data
+   if(Object.keys(source).some(k=>!keys.includes(k)))throw Error('Snapshot contains unsupported categories.')
+  }
+  if(!usable46(state))return
+  const local=local46(),merged=merge46(local,source,state.base)
+  if(!Object.keys(merged).length){autoNote.textContent='Sync on · waiting for saved data';return}
+  const snapshot=NoxBackup.validate({format:'nox-workspace',version:1,space,created:new Date().toISOString(),data:merged},space)
+  const changed=keys.filter(k=>JSON.stringify(local[k])!==JSON.stringify(merged[k]))
+  const entries=changed.map(k=>({key:ns+k,old:localStorage.getItem(ns+k),next:k==='canvas'?merged[k]:JSON.stringify(merged[k]),added:1}))
+  if(JSON.stringify(chats)!==JSON.stringify(local.nox||[]))throw Error('Chats changed in another tab. Reopen Nox to review.')
+  if(changed.includes('nox')&&active.length&&chats.includes(active)&&!merged.nox[chats.indexOf(active)])throw Error('Reopen the current chat before syncing.')
+  const comparison=data=>JSON.stringify(keys.map(k=>Array.isArray(data[k])?data[k].map(v=>JSON.stringify(v)).sort():data[k]))
+  const signature=comparison(merged)
+  let etag=remote.etag||state.etag||''
+  if(signature!==comparison(source)){
+   const iv=bytes(12),cipher=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},state.key,utf.encode(JSON.stringify(snapshot))))
+   if(cipher.length>2249900)throw Error('Snapshot too large. Export a ZIP instead.')
+   if(!usable46(state)||signature46(local46())!==signature46(local))return
+   const packed=new Uint8Array(12+cipher.length)
+   packed.set(iv);packed.set(cipher,12)
+   const result=await rpc('write',state.id,{data:encode(packed),etag})
+   if(!result.etag)throw Error('Missing cloud revision.')
+   etag=result.etag
+  }
+  if(!usable46(state)||signature46(local46())!==signature46(local))return
+  const baseline=structuredClone(merged)
+  if(entries.length){
+   NoxBackup.commit(localStorage,entries)
+   if(changed.includes('nox')){
+    const i=chats.indexOf(active)
+    chats=merged.nox
+    if(i>=0)active=chats[i]
+   }
+   if(changed.includes('projects'))projects=merged.projects
+   if(changed.includes('nox')||changed.includes('projects')){buttons();render()}
+   if(changed.includes('memories'))renderMemories()
+   if(changed.includes('canvas')||changed.includes('v11.canvasFiles'))notice('Canvas updated. Reopen Nox before editing synced files.')
+  }
+  state.base=baseline;state.etag=etag
+  autoNote.textContent='Two-way sync on · checked '+new Date().toLocaleTimeString()
  }
  async function tick42(){
-  if(!auto||working||busy||temporary||reading||document.hidden)return
+  if(!auto||working)return
   if(!cloudAccess||!cloudMode){stopAuto();return}
-  if(!cloudEligible())return
+  if(!usable46(auto)||navigator.onLine===false)return
   const state=auto
   working=true
-  try{
-   const snapshot=snapshot42()
-   if(state.signature!==snapshot.signature)await upload42(state,snapshot)
-  }catch(e){if(auto===state){stopAuto('Auto-save paused. '+e.message);notice(autoNote.textContent)}}
-  finally{working=false}
+  try{await exchange46(state)}
+  catch(e){if(auto===state){
+   if(['TimeoutError','AbortError'].includes(e.name)||e instanceof TypeError)autoNote.textContent='Sync interrupted · retrying on the next check'
+   else{stopAuto('Sync paused. '+e.message);notice(autoNote.textContent)}
+  }}finally{working=false}
  }
- control(s,'Enable auto-save for this tab',async()=>{
-  if(working||temporary||busy||!cloudEligible()||!cloudAccess)throw Error('Start from an idle signed-in cloud chat without attached files.')
+ control(s,'Enable two-way sync for this tab',async()=>{
+  if(working||temporary||busy||reading||!cloudEligible()||!cloudAccess||$('q').value)throw Error('Start from an idle signed-in cloud chat without a draft or attachment.')
   if(secret.value.trim().length<16)throw Error('Use a unique passphrase of at least 16 characters.')
-  if(!confirm('Save encrypted chats, project names, memories and Canvas files now and after changes every 30 seconds while this tab is active? Existing cloud copies for this passphrase will be updated.'))return
+  if(!confirm('Merge encrypted chats, projects, memories and Canvas with this private cloud snapshot every 30 seconds while active? Deleted items may return. Images and uploads stay on this device.'))return
   stopAuto();const run=epoch
   working=true
   try{
    const auth=await identity(secret.value);secret.value=''
-   const remote=await rpc('read',auth.id)
-   if(!remote.empty){
-    const raw=decode(remote.data)
-    const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:raw.slice(0,12)},auth.key,raw.slice(12))
-    const data=JSON.parse(new TextDecoder().decode(plain))
-    if(!remote.etag||NoxBackup.plan(localStorage,space,data,keys).some(e=>e.added))throw Error('Merge cloud changes first.')
-   }
    if(epoch!==run||!s.open)return
-   auto={...auth,etag:remote.etag||'',signature:null}
+   auto={...auth,etag:'',base:undefined}
+   autoNote.textContent='Checking private storage…'
    auto.timer=setInterval(tick42,30000)
-   await upload42(auto,snapshot42())
-  }catch(e){if(epoch===run)stopAuto();throw e}finally{working=false}
+  }finally{working=false}
+  await tick42()
  })
- control(s,'Stop auto-save',()=>stopAuto())
+ control(s,'Sync now',async()=>{if(!auto)throw Error('Enable two-way sync first.');await tick42()})
+ control(s,'Stop two-way sync',()=>stopAuto())
+ window.addEventListener('online',tick42)
+ document.addEventListener('visibilitychange',tick42)
  window.addEventListener('pagehide',()=>stopAuto())
  $('logout22').addEventListener('click',()=>stopAuto())
  const clip=panel('Video timeline'),cd=clip.d
@@ -2935,7 +3086,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='45.0',account=$('account')
+ const build='46.0',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
@@ -2975,6 +3126,31 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
   finally{checking=false}
  }
  action(account,'Check for updates',()=>check(true)).dataset.stay44='yes'
+ if(mobile()||installed||navigator.maxTouchPoints>0){
+  action(account,'Test chat keyboard',()=>{
+   const q=$('q'),viewport=window.visualViewport
+   account.close()
+   if(mobile())sidebar(true)
+   if($('keyboardCheck46')){$('keyboardCheck46').remove()}
+   const start=viewport?.height||innerHeight
+   const info=add('small','Tap the message field and type one letter.',q.form)
+   info.id='keyboardCheck46';info.setAttribute('role','status');info.style.cssText='display:block;font-size:13px;padding:6px 10px'
+   q.before(info)
+   const ctrl=new AbortController(),signal=ctrl.signal
+   let typed=false
+   function status(){
+    const changed=start-(viewport?.height||innerHeight)>95
+    info.textContent=(document.activeElement===q?'Focused':'Tap Ask anything')+(changed?' · Keyboard-sized viewport change':'')+(typed?' · Input received':' · Type a letter to test')
+   }
+   function finish(){ctrl.abort();info.remove()}
+   q.addEventListener('input',()=>{typed=true;status();setTimeout(finish,2000)},{signal,once:true})
+   q.form.addEventListener('submit',finish,{signal,once:true})
+   q.addEventListener('focus',status,{signal});q.addEventListener('blur',status,{signal})
+   viewport?.addEventListener('resize',status,{signal})
+   setTimeout(finish,12000)
+   q.focus();status()
+  }).dataset.stay44='yes'
+ }
  window.addEventListener('load',()=>check(),{once:true})
  if(cloudHost)action(account,'Connect Cloud AI',async()=>{
   if(busy||reading)return
