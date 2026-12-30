@@ -16,9 +16,9 @@ with sync_playwright() as p:
  page=context.new_page();page.on('pageerror',lambda e: errors.append(str(e)));page.on('dialog',lambda d:d.accept())
  # Fault injection: real browser Worker whose script crashes; no model download.
  context.route('**/model.js',lambda r:r.fulfill(content_type='application/javascript',body='throw new Error("Injected worker crash")'))
- page.goto(url);expect(page.locator('#refresh')).to_be_visible();page.locator('#refresh').click();expect(page.locator('#manager')).to_be_visible();page.locator('#manager .close').click()
+ page.goto(url);page.locator('#pick24').click();page.locator('#manage50').click();expect(page.locator('#manager')).to_be_visible();page.locator('#manager .close').click()
  page.locator('#q').fill('Crash recovery test');page.locator('#send').click();expect(page.locator('#thread')).to_contain_text('No answer generated',timeout=15000);expect(page.locator('#q')).to_have_value('Crash recovery test');expect(page.locator('#send')).to_be_enabled()
- page.locator('#refresh').click();expect(page.locator('#diagnostics')).to_contain_text('worker error');expect(page.locator('#diagnostics')).not_to_contain_text('Crash recovery test');page.locator('#manager .close').click()
+ page.locator('#pick24').click();page.locator('#manage50').click();expect(page.locator('#diagnostics')).to_contain_text('worker error');expect(page.locator('#diagnostics')).not_to_contain_text('Crash recovery test');page.locator('#manager .close').click()
  page.reload();expect(page.locator('#q')).to_have_value('Crash recovery test')
  print('PASS mobile manager, worker crash, recoverable retry, diagnostics privacy, reload draft')
  # Explicit offline state + worker load blocked; no real model inference.

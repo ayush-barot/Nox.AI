@@ -14,7 +14,7 @@ dialog{width:min(440px,94vw);border:1px solid var(--line);background:var(--card)
 @media(max-height:530px){main.empty article{display:none}main.empty form{margin-top:auto}main.empty #quick{display:none}main.empty #status{position:static}}
 #switcher{border:1px solid var(--line);margin-bottom:8px}#switcher small{margin:0 0 0 auto;color:#54b995}#work{padding:6px 0;border-bottom:1px solid var(--line)}#work small{display:block;margin:4px 10px}#quote label{display:block;padding:0;font-size:14px}#quote output{display:block;padding:12px 0;font-weight:600}#businessHome{margin:auto auto 0;text-align:center;color:var(--muted);font-size:13px}#businessHome button{border:1px solid var(--line);margin:4px}main.empty:has(#businessHome:not([hidden])) article{margin-top:12px}main:not(.empty) #businessHome{display:none}#model{max-width:47vw}#businessHome b{display:block;color:#51ae93;font-weight:550}#businessHome p{margin:2px 0}#businessHome+article h1{overflow-wrap:anywhere}@media(max-height:620px){#businessHome{display:none}}@media(max-width:700px){#model{font-size:15px}#businessHome{max-width:95%}}</style>
 <aside id=side><div class=line><button id=brand>Nox</button><button id=searchToggle title="Search chats" data-i=search></button><button id=collapse title="Close sidebar" data-i=panel></button></div>
-<button id=fresh data-i=write>New chat</button><button id=dot20>Nox assistant</button><label hidden id=searchRow data-i=search><input id=find type=search placeholder="Search chats" aria-label="Search chats"></label>
+<button id=fresh data-i=write>New chat</button><button id=dot20>Nox assistant</button><label hidden id=searchRow data-i=search><input id=find type=search placeholder="Chats, projects, files" aria-label="Search chats, projects and files"></label>
 <button id=spaceBtn21>Space</button><button id=pluginsBtn21>Plugins</button><div id=short21></div><button id=more21 aria-controls=fly21 aria-expanded=false>More</button><button id=studioOpen hidden>All tools</button><div id=sideScroll><div id=work hidden><small>Business workspace</small><button id=company data-i=grid>Company profile</button><button id=estimate data-i=chart>Quote builder</button><button id=profit data-i=chart>Project calculator</button></div><div id=mybots></div><small id=pinLabel21>Pinned</small><div id=pinned20></div>
 <button id=projects title="Manage projects">Projects <span>＋</span></button><div id=projectlist></div>
 <small id=heading>Chats</small><div id=recent></div>
@@ -247,7 +247,7 @@ main.dot25 .hello25 p{color:var(--muted);font-size:14px}
 #speed24 output{display:block;font-size:11px;color:var(--muted);margin-top:6px;text-align:center}
 #speed24 #length24:disabled{cursor:default;opacity:.4}
 </style>
-<div popover=auto id=speed24 aria-label="Model and response length"><div><svg viewBox="0 0 24 24" stroke="currentColor" stroke-linejoin="round" stroke-width="1.6" fill="none"><path d="M14 2 4 14h7l-1 8 10-12h-8z"/></svg><button id=choose24 type=button title="Select model" aria-haspopup=menu></button></div><input id=length24 type=range min=0 max=4 step=1 value=4 aria-label="Response length"><output for=length24 id=size24></output><button type=button id=cloudMode28 hidden>Cloud AI · ON</button></div>
+<div popover=auto id=speed24 aria-label="Model and response length"><div><svg viewBox="0 0 24 24" stroke="currentColor" stroke-linejoin="round" stroke-width="1.6" fill="none"><path d="M14 2 4 14h7l-1 8 10-12h-8z"/></svg><button id=choose24 type=button title="Select model" aria-haspopup=menu></button></div><input id=length24 type=range min=0 max=4 step=1 value=4 aria-label="Response length"><output for=length24 id=size24></output><button id=manage50 type=button>Model manager</button><button type=button id=cloudMode28 hidden>Cloud AI · ON</button></div>
 <div popover=auto id=picker24 role=menu aria-label="Select model"><h3>Select model</h3></div>
 <dialog id=manager><button class=close>Close</button><h2>Model manager</h2><p id=loadState role=status></p><small id=quota></small><p>Load the selected model before chatting. The first load downloads its files. Your browser may clear cached files. Unload releases memory in this tab.</p><button id=preload class=primary>Load model</button><button id=cancelLoad hidden>Cancel load</button><button id=unload>Unload</button><hr><h3>Session diagnostics</h3><p><small>Timings are measured in this tab. No prompts or responses are recorded. Cold means a new worker, not necessarily an empty browser cache.</small></p><pre id=diagnostics aria-live=polite>No model attempts yet.</pre></dialog><style>
 #account22{position:fixed;inset:auto;margin:0;width:min(280px,calc(100vw - 12px));max-height:calc(100dvh - 16px);padding:6px 7px 8px;background:#2a2a2a;color:#f2f2f2;border:1px solid #ffffff0d;border-radius:14px;box-shadow:0 7px 32px #0006;overflow:auto}
@@ -283,7 +283,7 @@ main.dot25 .hello25 p{color:var(--muted);font-size:14px}
 <dialog id=workspace22><button class=close>Close</button><h2>Account</h2><p id=local22></p><button class=item id=switch22></button><button class=item id=manage22>Manage local account</button></dialog>
 <dialog id=edit22><button class=close>Close</button><h2>Profile</h2><b class=face22></b><label for=name22>Display name</label><input id=name22 maxlength=48 autocomplete=off><small>Saved in this browser for the current workspace. Your sign-in name stays the same.</small><p id=profileNote22 role=status></p><button id=save22 class=primary>Save profile</button></dialog>
 <dialog id=help22><button class=close>Close</button><h2>Help</h2>
-<details open><summary>How do I start a chat?</summary><p>Choose New chat, type a question and press Enter. Shift + Enter adds a line. Use Ctrl or ⌘ + K to search chats.</p></details>
+<details open><summary>How do I start a chat?</summary><p>Choose New chat, type a question and press Enter. Shift + Enter adds a line. Use Ctrl or ⌘ + K to search chats, archives, projects and file names. Ctrl or ⌘ + Shift + O opens a new chat.</p></details>
 <details><summary>Why is my answer taking time?</summary><p>First use downloads model files. Check your connection and use Model manager to see progress. Choose Mjolnir Fast for a smaller download.</p></details>
 <details><summary>Where are my chats and files?</summary><p>Chats are stored in this browser. Open Space for saved files. Export a backup before clearing site data or switching devices. Keep backups private.</p></details>
 <details><summary>How do I change shortcuts?</summary><p>Open More, then Customize sidebar. Select the shortcuts you want and save.</p></details>
@@ -455,11 +455,29 @@ function persist(){try{localStorage[ns+'nox']=JSON.stringify(chats)}catch{notice
 function add(tag,s,parent=$('thread')){let e=document.createElement(tag);e.textContent=s;parent.append(e);return e}
 function refreshRows23(){
  $('pinned20').replaceChildren();$('recent').replaceChildren()
- const filter=$('find').value.toLowerCase(),dot=dotThread25()
+ const filter=$('find').value.trim().normalize().toLowerCase(),dot=dotThread25()
+ const matches=text=>String(text||'').normalize().toLowerCase().includes(filter)
+ const results=$('recent')
+ if(filter){
+  for(const name of projects.filter(matches))action(results,'Project · '+name,()=>{
+   if(!allowSwitch50())return
+   group=name;archived=false;buttons();$('find').value='';openChat([])
+  })
+  if(!temporary)for(const file of shelf.filter(f=>matches(f.name)))action(results,'File · '+file.name,()=>{
+   if(doc&&!confirm('Replace the current attachments?'))return
+   attachPages(file.pages||[{name:file.name,text:file.text}])
+   if(mobile())sidebar(true)
+   notice('Attached from Library')
+  })
+ }
  for(let c of [...chats].sort((a,b)=>Number(!!meta(b).pin)-Number(!!meta(a).pin))){
- let m=meta(c);if(m.dot25&&c===dot)continue;if(!!m.archived!==archived||(group&&group!==m.project)||(filter&&![m.title||'',...c.map(x=>x.content)].join(' ').toLowerCase().includes(filter)))continue
- row23(c,m)}
- if(!$('pinned20').children.length&&!$('recent').children.length&&$('find').value)add('small','No chats found',$('recent'))
+  let m=meta(c)
+  if(filter){
+   if(!matches(m.title)&&!matches(m.project)&&!c.some(x=>matches(x.content)))continue
+  }else if((m.dot25&&c===dot)||!!m.archived!==archived||(group&&group!==m.project))continue
+  row23(c,m,filter)
+ }
+ if(!$('pinned20').children.length&&!results.children.length&&filter)add('small','No matches in this workspace',results)
 }
 let workMode34=false;
 try{workMode34=localStorage.getItem('nox.home.mode34')==='work'}catch{}
@@ -518,7 +536,7 @@ function render(){
 let activeSet=''
 function clearFile(){resetImageRefs35();activeSet='';dataReport=null;resetIndex();$('ragOptions').hidden=true;citations=[];$('stats').hidden=true;doc='';$('file').value='';$('label').textContent='';$('remove').hidden=true}
 function openChat(c,isDot=!!meta(c).dot25){if(busy||reading)return;dot25=isDot;if(temporary){init24();restoreLength24()}active=c;bot=meta(c).bot||null;temporary=false;notice('');clearFile();$('q').value='';if(mobile())sidebar(true);render();if(c.at(-1)?.refs)notice('Saved excerpts only. Use saved excerpts or reattach original files for new questions.')}
-$('fresh').onclick=()=>openChat([])
+$('fresh').onclick=()=>{if(allowSwitch50())openChat([])}
 $('menu').onclick=()=>$('side').hidden=!$('side').hidden
 $('del').onclick=()=>{if(meta(active).protected23)return notice('Unlock this chat in the sidebar before deleting.');if(!busy&&active.length&&confirm('Delete this chat and saved excerpts?')){chats=chats.filter(c=>c!==active);persist();openChat([])}}
 function getMemories(){try{let a=JSON.parse(localStorage[ns+'memories']||'[]');return Array.isArray(a)?a.filter(x=>x&&typeof x.text==='string'&&typeof x.id==='string'):[]}catch{return []}}
@@ -1071,7 +1089,7 @@ function assistantContent33(parent,content){
 }
 
 function message(m,i){
- let row=add('div','');if(m.role==='assistant'&&(m.imageId||m.imageIds)){renderImage35(row,m);return}if(m.role==='user'&&m.imageRefs?.length)renderAttached35(row,m.imageRefs);if(m.source&&!/ · Cloud$|^Nox · Quick greeting$/.test(m.source))add('small',m.source,row);else if(m.source)row.title=m.source
+ let row=add('div','');row.dataset.turn=i;if(m.role==='assistant'&&(m.imageId||m.imageIds)){renderImage35(row,m);return}if(m.role==='user'&&m.imageRefs?.length)renderAttached35(row,m.imageRefs);if(m.source&&!/ · Cloud$|^Nox · Quick greeting$/.test(m.source))add('small',m.source,row);else if(m.source)row.title=m.source
  if(m.role==='user')add('p',m.content,row).className='user'
  else if(!window.Nox41?.attach(row,active[i-1]?.content||'',m)){
   assistantContent33(row,m.content)
@@ -1098,8 +1116,8 @@ function fork(i,retry,branch=false){
  if(retry)document.querySelector('form').requestSubmit()
 }
 $('stop').onclick=()=>{cancelled=true;inflight?.();notice('Stopped')}
-$('temp').onclick=()=>{if(busy||reading)return;let was=temporary;openChat([]);if(was)return;temporary=true;render();notice('History and memory off · Leave this chat to discard it')}
-$('find').oninput=()=>{if(!busy)render()}
+$('temp').onclick=()=>{if(busy||reading)return;if(!allowSwitch50())return;let was=temporary;openChat([]);if(was)return;temporary=true;render();notice('History and memory off · Leave this chat to discard it')}
+$('find').oninput=()=>{if(!busy)refreshRows23()}
 $('archive').onclick=()=>{if(!busy&&!reading){archived=!archived;group='';render();sidebar(false)}}
 $('more').onclick=()=>{
  if(!active.length||busy||reading)return notice('Start a conversation first.')
@@ -1507,6 +1525,7 @@ $('searchToggle').onclick=()=>{
 }
 document.addEventListener('keydown',e=>{
  if(document.querySelector('dialog[open]'))return
+ if((e.ctrlKey||e.metaKey)&&e.shiftKey&&e.key.toLowerCase()==='o'){e.preventDefault();$('fresh').click();$('q').focus();return}
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();sidebar(false);$('searchRow').hidden=true;$('searchToggle').click()}
  if(e.key==='Escape'&&!$('searchRow').hidden)$('searchToggle').click()
 })
@@ -1599,13 +1618,26 @@ function change23(c,fn){
  if(title&&!temporary){$('chatTitle').textContent=title.slice(0,65);$('chatTitle').title=title.slice(0,150)}
 }
 function togglePin23(c){change23(c,m=>m.pin=!m.pin)}
-function row23(c,m){
+function allowSwitch50(){
+ if(busy||reading)return false
+ return !($('q').value.trim()||doc||imageRefs35.length||(temporary&&active.length))||confirm('Leave this chat? Any draft, attachments or temporary conversation will close.')
+}
+function row23(c,m,filter){
  const row=add('div','',m.pin?$('pinned20'):$('recent'))
  row.className='row23'+(active===c?' selected':'')
- const name=m.title||m.content
+ const name=(filter&&m.archived?'Archived · ':'')+(m.title||m.content)
  const link=add('button',(m.protected23?'🔒 ':'')+name.slice(0,150),row)
  link.className='title23';link.title=name.slice(0,150)
- link.onclick=()=>{if(active!==c)openChat(c);else if(mobile())sidebar(true)}
+ link.onclick=()=>{if(active!==c){
+  if(!allowSwitch50())return
+  if(filter){group=m.project||'';archived=!!m.archived;buttons();$('find').value='';$('searchRow').hidden=true}
+  openChat(c)
+  if(filter){
+   const i=c.findIndex(v=>v.content?.normalize().toLowerCase().includes(filter))
+   const hit=$('thread').querySelector('[data-turn="'+i+'"]')
+   if(hit){hit.scrollIntoView({block:'center'});hit.animate?.([{backgroundColor:'#4195fa44'},{backgroundColor:'transparent'}],1200)}
+  }
+ }else if(mobile())sidebar(true)}
  const pin=add('button','',row)
  glyph20(pin,'pin23',m.pin?'Unpin chat':'Pin chat')
  pin.className='pin23';pin.setAttribute('aria-pressed',String(!!m.pin));pin.onclick=()=>togglePin23(c)
@@ -1689,6 +1721,9 @@ const modes24=[
 ]
 const pref24=ns+'nox.mode24',picker24=$('picker24'),trigger24=$('pick24')
 let mode24=modes24[0]
+function deep40(q){
+ return NoxV18.route(q.slice(0,6000),'auto')==='deep'||/step.by.step|trade.?offs?|root cause|multi.?step|refactor|security review|compare|फर्क|विश्लेषण|समझाओ|तुलना|વિશ્લેષણ|સરખામણી|detail (mein|mei)|gehra|samjha[ou]|kaise solve|debugging/i.test(q)
+}
 function engine24(mode,query,warmModel=''){
  if(mode[2]!=='auto')return mode[2]
  const deep=query.trim()&&deep40(query.trim())
@@ -1780,6 +1815,7 @@ trigger24.onclick=()=>{
  speed24.style.top=Math.max(6,r.top-speed24.offsetHeight-8)+'px'
  $('choose24').focus({preventScroll:true})
 }
+$("manage50").onclick=()=>{speed24.hidePopover();$("refresh").click()}
 function expanded24(){trigger24.setAttribute('aria-expanded',String([picker24,speed24].some(el=>el.matches(':popover-open'))))}
 speed24.ontoggle=picker24.ontoggle=expanded24
 window.addEventListener('resize',()=>{if(speed24.matches(':popover-open'))speed24.hidePopover()})
@@ -2224,9 +2260,6 @@ $('confirm22').onclick=async()=>{
 
 <script>
 // Browser-only workspace tools. No automatic uploads or persisted cloud consent.
-function deep40(q){
- return NoxV18.route(q.slice(0,6000),'auto')==='deep'||/step.by.step|trade.?offs?|root cause|multi.?step|refactor|security review|compare|फर्क|विश्लेषण|समझाओ|तुलना|વિશ્લેષણ|સરખામણી|detail (mein|mei)|gehra|samjha[ou]|kaise solve|debugging/i.test(q)
-}
 function route40(q){
  if(imageRefs35.length||temporary||dot25||business)return false
  const match=q.match(/^\/(research|github|canvas|memory|site|python|csv|dashboard|tools)(?:\s+([\s\S]+))?$/i)
@@ -3384,7 +3417,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='49.0',account=$('account')
+ const build='50.0',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
@@ -3555,3 +3588,12 @@ form #mode45:not([hidden]){display:flex;align-items:center;width:fit-content;bor
 </script>
 
 <script src="./previews49.js"></script>
+<script>
+;(()=>{
+ const url=new URL(location.href),action=url.searchParams.get('open')
+ if(!['search','library','models'].includes(action))return
+ url.searchParams.delete('open');history.replaceState(null,'',url)
+ if(action==='search'){sidebar(false);$('searchRow').hidden=false;$('find').focus()}
+ else $(action==='models'?'refresh':'library').click()
+})()
+</script>

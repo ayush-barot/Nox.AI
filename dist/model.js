@@ -2,10 +2,12 @@ let generator
 self.onmessage=async({data:{id,model,messages,maxTokens}})=>{
  let send=(type,value)=>postMessage({id,type,value})
  try{
- const {pipeline,env,TextStreamer}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.2/dist/transformers.min.js')
+ const local=await import('./runtime/transformers.min.js').catch(()=>null)
+ const {pipeline,env,TextStreamer}=local||await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.2/dist/transformers.min.js')
  if(!generator){
- env.allowLocalModels=false
+ env.allowLocalModels=['localhost','127.0.0.1'].includes(location.hostname);env.localModelPath=new URL('./models/',self.location.href).href
  env.useBrowserCache=true
+ if(local)env.backends.onnx.wasm.wasmPaths=new URL('./runtime/',self.location.href).href
  env.backends.onnx.wasm.numThreads=self.crossOriginIsolated?Math.max(1,Math.min(4,self.navigator.hardwareConcurrency||1)):1
  let last
  generator=await pipeline('text-generation',model==='qwen'?'onnx-community/Qwen2.5-0.5B-Instruct':'HuggingFaceTB/SmolLM2-360M-Instruct',{dtype:model==='qwen'?'int8':'q4',device:'wasm',progress_callback:p=>{

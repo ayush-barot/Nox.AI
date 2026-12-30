@@ -516,7 +516,7 @@ async function runImage35(query,request){
    }
   }
   if(cancelled||ctrl.signal.aborted)throw Error('Stopped');
- }catch(e){if(!results.length){if(!$('q').value){$('q').value=query;if(explicit45)window.selectImage45?.()}render();if(!cancelled){main.classList.remove('empty');add('p',query).className='user';add('p',e.message||'Image request failed.').className='img35-error';action($('thread'),'Retry',()=>retry45(query,explicit45))}notice(cancelled?'Stopped · Draft retained.':'Image request not completed. Draft retained.')}else notice('Partial batch completed: '+e.message)}
+ }catch(e){if(!results.length||cancelled){if(!$('q').value){$('q').value=query;$('q').oninput();if(explicit45)window.selectImage45?.()}render();if(!cancelled){main.classList.remove('empty');add('p',query).className='user';add('p',e.message||'Image request failed.').className='img35-error';action($('thread'),'Retry',()=>retry45(query,explicit45))}notice(cancelled?'Stopped · Draft retained.':'Image request not completed. Draft retained.')}else notice('Partial batch completed: '+e.message)}
  finally{
   try{if(answer40&&!cancelled&&!ctrl.signal.aborted){
    active.push({role:'user',content:query,imageRefs:refIds},{role:'assistant',content:answer40,source:'Cloud vision'})

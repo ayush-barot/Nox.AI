@@ -23,3 +23,9 @@ android/**/build/
 *.apk
 *.exe
 .openai/
+
+dist/runtime/*.js
+dist/runtime/*.mjs
+dist/runtime/*.wasm
+dist/.runtime-stage/
+dist/models/

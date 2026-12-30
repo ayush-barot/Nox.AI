@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('nod
 const html=fs.readFileSync(__dirname+'/../dist/index.html','utf8')
 const part=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)))
 const ctx={NoxV18:require('../dist/v18-core.js')}
-vm.runInNewContext(part('const modes24=','const pref24=')+part('function engine24','function label24')+part('const limits24=','function syncLength24')+';this.list=modes24',ctx)
+vm.runInNewContext(part('const modes24=','const pref24=')+part('function deep40','function label24')+part('const limits24=','function syncLength24')+';this.list=modes24',ctx)
 assert.equal(ctx.list.length,8)
 assert.ok(ctx.list.every(v=>!v[1].includes('Nox')))
 assert.equal(ctx.engine24(ctx.list[0],'debug this'),'qwen')

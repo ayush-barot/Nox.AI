@@ -9,8 +9,10 @@ async function vector(s){
 self.onmessage=async({data:{query,rows}})=>{
  try{
  if(!embed){
- const {pipeline,env}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.2/dist/transformers.min.js')
- env.backends.onnx.wasm.numThreads=1;env.allowLocalModels=false
+ const local=await import('./runtime/transformers.min.js').catch(()=>null)
+ const {pipeline,env}=local||await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.2/dist/transformers.min.js')
+ if(local)env.backends.onnx.wasm.wasmPaths=new URL('./runtime/',self.location.href).href
+ env.backends.onnx.wasm.numThreads=1;env.allowLocalModels=['localhost','127.0.0.1'].includes(location.hostname);env.localModelPath=new URL('./models/',self.location.href).href
  embed=await pipeline('feature-extraction','Xenova/paraphrase-multilingual-MiniLM-L12-v2',{dtype:'q8',device:'wasm',progress_callback:p=>{if(p.status==='progress')postMessage({status:'Loading search model · '+Math.round(p.progress||0)+'%'})}})
  }
  let q=await vector(query),results=[]

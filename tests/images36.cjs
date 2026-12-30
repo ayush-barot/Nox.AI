@@ -1,10 +1,10 @@
 const assert = require('node:assert/strict')
 const vm = require('node:vm')
 const fs = require('node:fs')
-const controls = {}
+const controls = {q:{value:'',oninput(){}}}
 const requests = []
 const context = vm.createContext({
-  active:[],message(){}, $:id=>controls[id]??={}, AbortController, setTimeout,clearTimeout,
+  window:{},active:[],message(){}, $:id=>controls[id]??={}, AbortController, setTimeout,clearTimeout,
   main:{classList:{remove(){}}},add:()=>({}),notice(){},persist(){},render(){},
   temporary:false,cloudHost:true,business:false,doc:'',cloudMode:true,cloudAccess:true,
   cloudConsent:true,dot25:false,bot:false,meta:()=>({}),group:'',chats:[],crypto,

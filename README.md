@@ -1,12 +1,14 @@
 # Nox.AI
 
+[v50 review and remaining work](QA-v50.md)
+
 **An AI assistant platform in active development by Aayush Barot.**
 
 Nox combines browser-local AI conversations, document retrieval, research and productivity tools in a unified workspace. This is an experimental development snapshot, not a production-ready replacement for hosted AI platforms.
 
-[Live preview (access may be restricted)](https://nox.aayush150706.chatgpt.site)
+[Live preview (access may be restricted)](https://nox.devs.surf)
 
-## v26 — 29 December 2026
+## Earlier v26 snapshot — 29 December 2026
 
 - Browser-based chat with local model downloads, model presets and response-length controls.
 - Dot assistant with workspace-scoped conversations and local task management.
