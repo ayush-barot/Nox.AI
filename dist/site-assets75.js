@@ -30,6 +30,32 @@
    if(!node.style.objectFit)node.style.objectFit='cover'
    if(!node.hasAttribute('height')&&!node.style.height&&!node.style.aspectRatio)node.style.aspectRatio=aspect==='portrait'?'3 / 4':aspect==='square'?'1 / 1':'4 / 3'
   }
+  // A bounded adapter for explicit mobile menu markup, or one unambiguous
+  // generated hamburger/mobile-nav pair. Do not alter other custom controls.
+  const toggles=[...d.content.querySelectorAll('[data-nox-menu-toggle],.hamburger[aria-label]')]
+  const panels=[...d.content.querySelectorAll('[data-nox-menu-panel],.mobile-nav')]
+  if(toggles.length===1&&panels.length===1&&!panels[0].contains(toggles[0])){
+   const toggle=toggles[0],panel=panels[0]
+   toggle.dataset.noxMenuToggle='';panel.dataset.noxMenuPanel='';toggle.setAttribute('aria-expanded','false');panel.hidden=true
+   if(toggle.tagName!=='BUTTON'){toggle.setAttribute('role','button');toggle.setAttribute('tabindex','0')}
+   const style=document.createElement('style');style.textContent='[data-nox-menu-panel][hidden]{display:none!important}[data-nox-menu-toggle]{cursor:pointer}';d.content.append(style)
+   const enhancement=document.createElement('script')
+   enhancement.textContent=`(()=>{
+    const t=document.querySelector('[data-nox-menu-toggle]'),p=document.querySelector('[data-nox-menu-panel]');
+    if(!t||!p)return;
+    function set(open){p.hidden=!open;t.setAttribute('aria-expanded',String(open))}
+    set(false);
+    document.addEventListener('click',e=>{
+     if(t.contains(e.target)){e.preventDefault();e.stopImmediatePropagation();set(p.hidden);return}
+     if(!p.hidden&&(!p.contains(e.target)||e.target.closest?.('a[href]')))set(false)
+    },true);
+    document.addEventListener('keydown',e=>{
+     if(e.key==='Escape'&&!p.hidden){set(false);t.focus();return}
+     if(t.tagName!=='BUTTON'&&(e.key==='Enter'||e.key===' ')&&t===e.target){e.preventDefault();e.stopImmediatePropagation();set(p.hidden)}
+    },true)
+   })();`
+   d.content.append(enhancement)
+  }
   return {html:'<!doctype html><html><head><meta charset="utf-8"></head><body>'+d.innerHTML+'</body></html',ready,total:Math.min(all.length,max)}
  }
  async function jpeg(blob){
@@ -46,6 +72,16 @@
   if(!r.ok){const v=await r.json().catch(()=>({}));throw Error(v.error||'Photo generation failed.')}
   return jpeg(await r.blob())
  }
+ function audit(code){
+  const d=doc(code).content,ids=new Set([...d.querySelectorAll('[id]')].map(x=>x.id)),issues=[]
+  const links=[...d.querySelectorAll('a[href]')].filter(a=>a.getAttribute('href').startsWith('#')&&a.getAttribute('href')!=='#')
+  const missing=links.filter(a=>{try{return !ids.has(decodeURIComponent(a.getAttribute('href').slice(1)))}catch{return true}})
+  if(missing.length)issues.push(missing.length+' internal navigation link(s) have no matching section: '+[...new Set(missing.map(a=>a.textContent.trim().slice(0,40)||a.getAttribute('href')))].slice(0,6).join(', '))
+  const headings=d.querySelectorAll('h1').length;if(headings!==1)issues.push('Use one clear main heading (found '+headings+').')
+  const missingAlt=[...d.querySelectorAll('img')].filter(x=>!x.hasAttribute('alt')).length;if(missingAlt)issues.push(missingAlt+' image(s) lack alternative text.')
+  const unnamed=[...d.querySelectorAll('button')].filter(x=>!x.textContent.trim()&&!x.getAttribute('aria-label')&&!x.getAttribute('title')).length;if(unnamed)issues.push(unnamed+' button(s) need an accessible name.')
+  return issues
+ }
  function ids(message){return Object.values(message?.sitePhotos75||{}).map(x=>x?.id).filter(x=>typeof x==='string'&&/^[a-f0-9-]{36}$/i.test(x))}
- window.NoxSite75={slots,inline,jpeg,generate,ids,max}
+ window.NoxSite75={slots,inline,jpeg,generate,ids,audit,max}
 })()
