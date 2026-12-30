@@ -41,10 +41,14 @@ async function review(){
  const [{default:bin},{chromium}]=await Promise.all([import('@sparticuz/chromium'),import('playwright-core')])
  const executablePath=await bin.executablePath()
  const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>['PATH','HOME','TMPDIR','LD_LIBRARY_PATH','FONTCONFIG_PATH','LANG','TZ'].includes(k)))
- const browser=await chromium.launch({args:bin.args,executablePath,headless:true,env,timeout:16000})
  const checks=[]
- try{
-  for(const width of [402,1280]){
+ let version=''
+ // Serverless Chromium can terminate its single process with the first context.
+ // Use an independent process for each device, and close it even on a failed check.
+ for(const width of [402,1280]){
+  const browser=await chromium.launch({args:bin.args,executablePath,headless:true,env,timeout:12000})
+  version=browser.version()
+  try{
    const phone=width===402
    const ctx=await browser.newContext({viewport:{width,height:phone?874:800},isMobile:phone,hasTouch:phone,serviceWorkers:'block',acceptDownloads:false})
    await ctx.route('**/*',route=>{
@@ -57,6 +61,7 @@ async function review(){
    page.setDefaultTimeout(3800)
    await page.goto(home+'/',{waitUntil:'load',timeout:11000})
    const close=page.locator('#cloudDismiss29')
+   await close.waitFor({state:'visible',timeout:2500}).catch(()=>{})
    if(await close.isVisible())await close.click()
    const q=page.locator('#q')
    if(phone)await q.tap();else await q.click()
@@ -71,11 +76,13 @@ async function review(){
    await page.locator('#mode45').click()
    if(!(await q.inputValue()).startsWith('Keyboard test'))throw Error('Lost draft')
    checks.push(width+' px · '+(phone?'tap, newline, ':'')+'typing, send control, image mode and draft passed')
-   await ctx.close()
-  }
-  return 'Chromium · '+browser.version()+'\n'+checks.join('\n')+'\nNo message was sent. This check does not use an iPhone or physical keyboard.'
- }finally{await browser.close()}
-}
+  }catch(e){
+   const details=String(e.message).split('\n').filter(line=>/error|failed|closed|timeout|denied|missing/i.test(line)).slice(-3).join(' ').slice(0,320)
+   throw Error(width+'px '+checks.length+' completed · '+details)
+  }finally{await browser.close().catch(()=>{})}
+ }
+ return 'Chromium · '+version+'\n'+checks.join('\n')+'\nNo message was sent. This check does not use an iPhone or physical keyboard.'
+ }
 async function execute(id,entry,etag,body){
  try{
   let text
@@ -87,7 +94,7 @@ async function execute(id,entry,etag,body){
   }else text=await answer(body.prompt)
   await save(id,{...entry,state:'done',text:text.slice(0,18000)},etag)
  }catch(e){
-  console.error('Nox background job',entry.kind,entry.kind==='review'?String(e.message).slice(0,160):'provider unavailable')
+  console.error('Nox background job',entry.kind,entry.kind==='review'?String(e.message).slice(0,340):'provider unavailable')
   const message=entry.kind==='review'?'Browser check could not finish.':entry.kind==='video'?'Video analysis failed. Check provider availability and video format.':'AI service unavailable. Try again later.'
   await save(id,{...entry,state:'failed',text:message},etag).catch(()=>{})
  }

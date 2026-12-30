@@ -2455,7 +2455,7 @@ window.Nox41=(()=>{
  const el=(p,t,s='')=>add(t,s,p)
  function control(p,label,fn){
   const b=el(p,'button',label);b.type='button'
-  b.onclick=async()=>{if(b.disabled)return;b.disabled=true;try{await fn()}catch(e){const line=p.closest('dialog')?.querySelector('[role=status]');if(line)line.textContent=e.message;else notice(e.message)}finally{b.disabled=false}}
+  b.onclick=async()=>{if(b.disabled)return;b.disabled=true;try{await fn()}catch(e){const line=p.closest('dialog')?.querySelector('[role=status]');if(line)line.textContent=e.message;else notice(e.message)}finally{b.disabled=b.dataset.running48==='true'}}
   return b
  }
  function panel(title){
@@ -2595,6 +2595,7 @@ window.Nox41=(()=>{
  }
 
  const worker47=panel('Background jobs'),job47=worker47.d
+ job47.id='background48'
  const hosted48=el(job47,'section')
  hosted48.className='jobs48'
  el(hosted48,'h3','Run in the cloud')
@@ -2602,6 +2603,12 @@ window.Nox41=(()=>{
  const prompt48=el(hosted48,'textarea')
  prompt48.placeholder='Write a task for Nox…';prompt48.rows=3;prompt48.maxLength=5000
  prompt48.setAttribute('aria-label','Background task')
+ const useDraft48=control(hosted48,'Copy chat draft here',()=>{
+  if(!$('q').value.trim())throw Error('Write a draft in chat first.')
+  if($('q').value.length>5000)throw Error('Shorten your draft to 5,000 characters first.')
+  if(prompt48.value&&!confirm('Replace the task text with your chat draft?'))return
+  prompt48.value=$('q').value
+ })
  const start48=control(hosted48,'Run task',()=>launch48({kind:'answer',prompt:prompt48.value.trim()}))
  const review48=control(hosted48,'Test Nox in a browser',()=>launch48({kind:'review'}))
  const demo48=control(hosted48,'Test video and audio',async()=>{
@@ -2623,7 +2630,7 @@ window.Nox41=(()=>{
   const running=v.state==='running'
   result48.textContent=running?'Running in the cloud… You can close Nox now.':v.text||'No saved result in this session.'
   save48.hidden=v.state!=='done';clear48.hidden=!v.run||running
-  for(const b of [start48,review48,demo48])b.disabled=running
+  for(const b of [start48,review48,demo48]){b.disabled=running;b.dataset.running48=String(running)}
   if(running&&job47.open&&!document.hidden)poll48=setTimeout(()=>check48().catch(e=>worker47.status.textContent=e.message),4000)
  }
  async function jobRequest48(data){
@@ -2654,7 +2661,7 @@ window.Nox41=(()=>{
   }finally{posting48=false}
  }
  new MutationObserver(()=>{
-  if(job47.open){worker47.status.textContent='Checking job status…';check48().catch(e=>worker47.status.textContent=e.message)}
+  if(job47.open){useDraft48.hidden=!$('q').value.trim();worker47.status.textContent='Checking job status…';check48().catch(e=>worker47.status.textContent=e.message)}
   else{clearTimeout(poll48);seq48++;result48.textContent='';recent48={}}
  }).observe(job47,{attributes:true,attributeFilter:['open']})
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&job47.open)check48().catch(e=>worker47.status.textContent=e.message)})
@@ -3371,7 +3378,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='48.0',account=$('account')
+ const build='48.1',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
@@ -3521,10 +3528,12 @@ form #mode45:not([hidden]){display:flex;align-items:center;width:fit-content;bor
  const research=tool('research','search')
  tool('study','book')
  item('Canvas','write',()=>$('draw').click())
+ const jobs48=item('Background jobs','tools',()=>$('background48').showModal())
  item('More tools','tools',()=>$('tools').click())
  plus.onclick=()=>{
   if(busy||reading)return
   create.disabled=temporary||business||!!doc
+  jobs48.disabled=temporary||business||!!doc
   research.disabled=temporary||business||dot25
   const r=plus.getBoundingClientRect(),v=window.visualViewport
   menu.showModal()
