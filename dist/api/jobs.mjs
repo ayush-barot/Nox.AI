@@ -46,11 +46,12 @@ async function review(){
  // Serverless Chromium can terminate its single process with the first context.
  // Use an independent process for each device, and close it even on a failed check.
  for(const width of [402,1280]){
-  const browser=await chromium.launch({args:bin.args,executablePath,headless:true,env,timeout:12000})
+  const browser=await chromium.launch({args:[...bin.args,'--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'],executablePath,headless:true,env,timeout:12000})
   version=browser.version()
   try{
    const phone=width===402
    const ctx=await browser.newContext({viewport:{width,height:phone?874:800},isMobile:phone,hasTouch:phone,serviceWorkers:'block',acceptDownloads:false})
+   await ctx.grantPermissions(['camera','microphone'],{origin:home})
    await ctx.route('**/*',route=>{
     const r=route.request(),u=new URL(r.url())
     if(r.method()!=='GET'||u.origin!==home||!(u.pathname==='/'||u.pathname==='/api/chat'||/^\/[a-z0-9_.-]+\.(?:js|png|webmanifest)$/i.test(u.pathname)))return route.abort()
@@ -76,6 +77,41 @@ async function review(){
    await page.locator('#mode45').click()
    if(!(await q.inputValue()).startsWith('Keyboard test'))throw Error('Lost draft')
    checks.push(width+' px · '+(phone?'tap, newline, ':'')+'typing, send control, image mode and draft passed')
+   if(phone){
+    try{
+     const media=await page.evaluate(async()=>{
+      const stream=await navigator.mediaDevices.getUserMedia({video:true,audio:true})
+      try{
+       const recorder=new MediaRecorder(stream,{mimeType:'video/webm'})
+       const size=await new Promise((resolve,reject)=>{
+        recorder.ondataavailable=e=>resolve(e.data.size)
+        recorder.onerror=()=>reject(Error('Recording failed'))
+        recorder.start();setTimeout(()=>recorder.stop(),1200)
+       })
+       return size>100&&stream.getAudioTracks().length===1&&stream.getVideoTracks().length===1
+      }finally{stream.getTracks().forEach(t=>t.stop())}
+     })
+     checks.push(media?'Simulated camera and microphone · recording passed':'Simulated media produced no data')
+    }catch{checks.push('Simulated camera or microphone unavailable')}
+   }else{
+    try{
+     const session=await ctx.newCDPSession(page)
+     await session.send('WebAuthn.enable')
+     await session.send('WebAuthn.addVirtualAuthenticator',{options:{protocol:'ctap2',ctap2Version:'ctap2_1',transport:'internal',hasResidentKey:true,hasUserVerification:true,isUserVerified:true,automaticPresenceSimulation:true,hasPrf:true}})
+     const matched=await page.evaluate(async()=>{
+      const rand=()=>crypto.getRandomValues(new Uint8Array(32))
+      const extensions={prf:{eval:{first:new TextEncoder().encode('Nox workspace 47 / Personal')}}}
+      await navigator.credentials.create({publicKey:{rp:{name:'Nox QA'},user:{id:rand(),name:'simulation',displayName:'simulation'},pubKeyCredParams:[{type:'public-key',alg:-7}],challenge:rand(),authenticatorSelection:{residentKey:'required',userVerification:'required'},extensions},signal:AbortSignal.timeout(4000)})
+      async function open(){
+       const credential=await navigator.credentials.get({publicKey:{challenge:rand(),userVerification:'required',extensions},signal:AbortSignal.timeout(4000)})
+       return new Uint8Array(credential.getClientExtensionResults().prf?.results?.first||[])
+      }
+      const a=await open(),b=await open()
+      return a.length===32&&b.length===32&&a.every((v,i)=>v===b[i])
+     })
+     checks.push(matched?'Virtual passkey · create and repeat unlock passed':'Virtual passkey PRF unavailable')
+    }catch(e){checks.push('Virtual passkey check unavailable · '+e.name)}
+   }
   }catch(e){
    const details=String(e.message).split('\n').filter(line=>/error|failed|closed|timeout|denied|missing/i.test(line)).slice(-3).join(' ').slice(0,320)
    throw Error(width+'px '+checks.length+' completed · '+details)

@@ -2785,6 +2785,7 @@ window.Nox41=(()=>{
  }
  function guide(q){
   const kind=intent(q)
+  if(kind==='app'&&/full[- ]?stack|backend|persist|database|save data|cloud storage/i.test(q)&&!/vercel|serverless|express|node\.js/i.test(q))return instructions.app+' For the built-in Nox backend output only index.html, styles.css, and app.js. Use a classic script at the end of body. Load JSON with await fetch("/api/data") then await response.json(). The initial value is {}. Save the entire current JSON object via await fetch("/api/data",{method:"PUT",body:JSON.stringify(state)}). Check response.ok and display errors. Use no localStorage, external resources, frameworks or server files. Limit data to 32 KB.'
   if(kind==='app'&&/full[- ]?stack|backend|serverless/i.test(q))return instructions.app+' Include a Vercel Node.js handler at api/data.js exporting a default request handler and wire the frontend to it with fetch. Validate inputs. No shell commands, credentials or external packages. Do not claim persistence without a real database.'
   return instructions[kind]||''
  }
@@ -2849,6 +2850,10 @@ window.Nox41=(()=>{
    data.forEach(([path],n)=>list.add(new Option(path,n)))
    editor.value=data[0][1];list.onchange=()=>editor.value=data[list.value][1];editor.oninput=()=>data[list.value][1]=editor.value
    control(card,'Download project ZIP',async()=>save40('Nox-app.zip',await archive40(data),'application/zip'))
+   control(card,'Deploy private preview',async()=>{
+    try{await window.NoxPreview49.deploy(data,q.replace(/^\/app\s*/i,'')||'Nox app')}
+    catch(e){const status=$('preview49')?.querySelector('[role=status]');if(status&&$('preview49').open)status.textContent=e.message;else notice(e.message)}
+   })
    control(card,'Plan Vercel preview',()=>{kind47.value='preview';kind47.onchange();job47.showModal()})
    control(card,'Preview app',()=>{
     const f=Object.fromEntries(data),root=document.createElement('template');root.innerHTML=f['index.html']
@@ -3241,6 +3246,7 @@ window.Nox41=(()=>{
  function shortcuts(q){
   if(!temporary&&!business&&/^\/video$/i.test(q)){cd.showModal();return true}
   if(temporary||business)return false
+  if(/^\/previews$/i.test(q)){window.NoxPreview49.list();return true}
   if(/^\/jobs$/i.test(q)){job47.showModal();return true}
   if(/^\/sync$/i.test(q)){s.showModal();return true}
   if(/^\/camera$/i.test(q)){cam.showModal();return true}
@@ -3378,7 +3384,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='48.1',account=$('account')
+ const build='49.0',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
@@ -3529,6 +3535,7 @@ form #mode45:not([hidden]){display:flex;align-items:center;width:fit-content;bor
  tool('study','book')
  item('Canvas','write',()=>$('draw').click())
  const jobs48=item('Background jobs','tools',()=>$('background48').showModal())
+ item('Private app previews','code',()=>window.NoxPreview49.list())
  item('More tools','tools',()=>$('tools').click())
  plus.onclick=()=>{
   if(busy||reading)return
@@ -3546,3 +3553,5 @@ form #mode45:not([hidden]){display:flex;align-items:center;width:fit-content;bor
  new MutationObserver(()=>{if(owner!==active&&!chip.hidden)select('')}).observe($('thread'),{childList:true})
 })()
 </script>
+
+<script src="./previews49.js"></script>
