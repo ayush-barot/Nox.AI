@@ -67,6 +67,18 @@ const NoxAdvanced=(()=>{
  }
  function canvasSave(files,id,name,text){if(!name.trim()||name.length>100||text.length>200000)throw Error('Name or content exceeds limit.');let old=files.find(f=>f.id===id);if(!old&&files.length>=30)throw Error('Maximum 30 Canvas files.');let next={id:old?.id||uid(),name:name.trim(),text,history:old?[{text:old.text,time:new Date().toISOString()},...old.history].slice(0,5):[]};return [...files.filter(f=>f.id!==next.id),next]}
  function diff(a,b){let x=a.split('\n'),y=b.split('\n'),start=0,end=0;while(start<Math.min(x.length,y.length)&&x[start]===y[start])start++;while(end<Math.min(x.length,y.length)-start&&x[x.length-1-end]===y[y.length-1-end])end++;return [...x.slice(start,x.length-end).map(s=>'- '+s),...y.slice(start,y.length-end).map(s=>'+ '+s)].join('\n')||'No changes'}
- function due(tasks,now=Date.now()){return tasks.filter(t=>!t.done&&Number.isFinite(t.at)&&t.at<=now)}
- return {record,save,list,remove,combineSets,knowledgeExport,validateKnowledge,planKnowledge,importKnowledge,cleanSources,openAlexAbstract,report,brief,canvasSave,diff,due,uid}
+ function due(tasks,now=Date.now()){return tasks.filter(t=>!t.done&&!t.paused&&Number.isFinite(t.at)&&t.at<=now)}
+ function taskOccurrence(t){return t.repeat&&t.repeat!=='once'?t.id+'@'+t.at:t.id}
+ function completeTask(t,now=Date.now()){
+  const step=t.repeat==='daily'?1:t.repeat==='weekly'?7:0
+  if(!step)return {...t,done:true,paused:false}
+  const date=new Date(t.at),hours=Number.isInteger(t.hour)?t.hour:date.getHours(),minutes=Number.isInteger(t.minute)?t.minute:date.getMinutes()
+  if(!Number.isFinite(date.getTime()))throw Error('Invalid schedule.')
+  // Coalesce missed occurrences, preserving the local wall-clock time.
+  const jump=Math.max(1,Math.floor((now-t.at)/(step*86400000)))
+  date.setDate(date.getDate()+jump*step);date.setHours(hours,minutes,0,0)
+  while(date.getTime()<=now){date.setDate(date.getDate()+step);date.setHours(hours,minutes,0,0)}
+  return {...t,at:date.getTime(),hour:hours,minute:minutes,done:false,paused:false,lastDone:now}
+ }
+ return {record,save,list,remove,combineSets,knowledgeExport,validateKnowledge,planKnowledge,importKnowledge,cleanSources,openAlexAbstract,report,brief,canvasSave,diff,due,taskOccurrence,completeTask,uid}
 })();if(typeof module!=='undefined')module.exports=NoxAdvanced;

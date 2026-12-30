@@ -1,6 +1,6 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict')
 const html=fs.readFileSync(__dirname+'/../dist/index.html','utf8')
-const env={crypto:require('node:crypto')}
+const env={crypto:require('node:crypto'),NoxAdvanced:require('../dist/advanced.js')}
 vm.runInNewContext(html.slice(html.indexOf('function taskAnswer25'),html.indexOf('function runTask25')),env)
 const run=env.taskAnswer25,now=new Date(2026,11,29,12).getTime()
 let tasks=[{id:'later',title:'tomorrow',at:now+86400000},{id:'old',title:'past',at:now-100000},{id:'closed',title:'closed',done:true,at:now}]

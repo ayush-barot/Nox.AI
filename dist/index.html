@@ -460,7 +460,7 @@ main.empty.work34 #status{position:static;min-height:0;margin:6px auto}main.empt
  main:not(.dot25):not(.business34) article{min-height:0;overscroll-behavior:contain}
 }
 </style>
-<script src="./office.js"></script><script src="./advanced.js?v=66"></script><script src="./context.js?v=66"></script><script src="./math.js"></script><script src="./data.js"></script><script src="./session.js"></script><script src="./backup.js?v=67"></script><script src="./transfer.js"></script><script src="./rag.js"></script><script src="./images-v35.js?v=52.1"></script><script>
+<script src="./office.js"></script><script src="./advanced.js?v=70"></script><script src="./context.js?v=66"></script><script src="./math.js"></script><script src="./data.js"></script><script src="./session.js"></script><script src="./backup.js?v=70"></script><script src="./transfer.js"></script><script src="./rag.js"></script><script src="./images-v35.js?v=52.1"></script><script>
 const $=id=>document.getElementById(id), mobile=()=>innerWidth<=700
 const business=['#business','#business-example'].includes(location.hash),ns=business?'biz.':''
 let company=JSON.parse(localStorage['biz.company']||'{}')
@@ -2023,8 +2023,8 @@ function bubble25(row,m){
 function taskAnswer25(query,list,previous,now){
  const end=new Date(now);end.setHours(23,59,59,999)
  if(/^(?:\/today|today.?s tasks|pending tasks|aaj (?:ka kaam|ke tasks|kya karna hai|ka jo k(?:ar|r)na hai k(?:ar|r)o ab))[?.! ]*$/i.test(query)){
- const rows=list.filter(t=>!t.done&&t.at<=end.getTime()).sort((a,b)=>a.at-b.at)
- return {content:rows.length?'Pending through today\n'+rows.map((t,i)=>(i+1)+'. '+t.title+' · '+new Date(t.at).toLocaleString()).join('\n')+'\n\nUse /done 1 to finish the first item.':'No pending tasks through today. Type /task followed by a task to add one.',ids:rows.map(t=>t.id)}
+ const rows=list.filter(t=>!t.done&&!t.paused&&t.at<=end.getTime()).sort((a,b)=>a.at-b.at)
+ return {content:rows.length?'Pending through today\n'+rows.map((t,i)=>(i+1)+'. '+t.title+' · '+new Date(t.at).toLocaleString()).join('\n')+'\n\nUse /done 1 to finish the first item.':'No pending tasks through today. Type /task followed by a task to add one.',ids:rows.map(t=>NoxAdvanced.taskOccurrence(t))}
  }
  if(/^\/task(?:\s|$)/i.test(query)){
  let title=query.slice(5).trim()
@@ -2033,9 +2033,9 @@ function taskAnswer25(query,list,previous,now){
  }
  if(/^\/done(?:\s|$)/i.test(query)){
  const n=Number(query.slice(5).trim()),id=Number.isInteger(n)&&n>0?previous?.[n-1]:null
- const t=id&&list.find(x=>x.id===id&&!x.done)
+ const t=id&&list.find(x=>NoxAdvanced.taskOccurrence(x)===id&&!x.done&&!x.paused&&x.at<=end.getTime())
  if(!t)return {content:'Type /today for a fresh list, then use /done with a pending number.'}
- return {content:'Completed · '+t.title,save:list.map(x=>x===t?{...x,done:true}:x)}
+ const next=NoxAdvanced.completeTask(t,now);return {content:'Completed · '+t.title+(next.done?'':' · Next '+new Date(next.at).toLocaleString()),save:list.map(x=>x===t?next:x)}
  }
 }
 function runTask25(query){
@@ -2104,7 +2104,7 @@ if(business&&location.hash==='#business-example'){
 </script>
 
 <script src="./repo73.js?v=65"></script>
-<script src="./advanced-ui.js?v=66"></script>
+<script src="./advanced-ui.js?v=70"></script>
 
 <script src="./v14.js"></script>
 <script src="./v15-core.js"></script>
@@ -3646,7 +3646,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='69',account=$('account')
+ const build='70',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
@@ -4626,4 +4626,11 @@ body.workPreview61 main{margin-right:min(51vw,840px)}
 .permCard77 p{font-size:13px;line-height:1.5;color:var(--muted)}
 .permCard77 summary{cursor:pointer;padding:8px 0;font-weight:600}
 .permCard77 button{min-height:40px;margin:5px 4px 0 0}
+</style>
+
+<style>
+.taskRow78{padding:14px;border:1px solid var(--line);border-radius:14px;margin:10px 0;overflow-wrap:anywhere}
+.taskRow78 button{margin:4px 3px 0 0;min-height:40px}
+#tasksDesk textarea{box-sizing:border-box;width:100%;font-size:16px}
+@media(max-width:700px){html body #tasksDesk[open]:not(.sidePage59){position:fixed!important;inset:var(--phoneY,0px) 0 auto!important;width:100%!important;max-width:none!important;height:var(--phoneH,100dvh)!important;max-height:none!important;margin:0!important;border:0!important;border-radius:0!important;overflow:auto!important;padding:16px!important;box-sizing:border-box!important}#tasksDesk button{min-height:44px}}
 </style>
