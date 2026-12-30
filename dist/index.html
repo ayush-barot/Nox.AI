@@ -3616,7 +3616,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='60.0',account=$('account')
+ const build='61.0',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
@@ -4110,7 +4110,7 @@ form #mode45:not([hidden]){display:flex;align-items:center;width:fit-content;bor
    box.onchange=()=>save('reply',box.checked?'on':'off')
    note('Show a short banner when a text reply finishes while Nox is open. This does not enable push notifications.')
   }else if(key==='lock'){
-   link('prefs','Manage memory');existing('Private connections');link('transferButton','Backup & restore')
+   link('privacy69','Local data overview');link('prefs','Manage memory');existing('Private connections');link('transferButton','Backup & restore')
    note('Chat history and preferences are stored in this browser. Cloud chat sends messages and recent context to AI providers.')
   }else if(key==='archive'){
    const saved=chats.filter(c=>meta(c).archived)
@@ -4520,3 +4520,4 @@ body.workPreview61 main{margin-right:min(51vw,840px)}
 <script src="usage65.js?v=57"></script>
 
 <script src="pages66.js?v=59.1"></script>
+<script src="privacy69.js?v=61"></script>
