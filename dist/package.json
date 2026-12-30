@@ -7,6 +7,6 @@
     "playwright-core": "^1.60.0"
   },
   "scripts": {
-    "postinstall": "node prepare-runtime.mjs"
+    "runtime": "node prepare-runtime.mjs --required"
   }
 }

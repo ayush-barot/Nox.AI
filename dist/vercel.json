@@ -45,5 +45,7 @@
         }
       ]
     }
-  ]
+  ],
+  "buildCommand": "node prepare-runtime.mjs --required --publish",
+  "outputDirectory": "public"
 }

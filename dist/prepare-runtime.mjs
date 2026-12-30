@@ -1,6 +1,6 @@
 // Copy the pinned browser distribution alongside the site, without any user data.
 import {createHash} from 'node:crypto'
-import {mkdir,writeFile,rename,rm} from 'node:fs/promises'
+import {mkdir,writeFile,rename,rm,copyFile,readdir} from 'node:fs/promises'
 import {fileURLToPath} from 'node:url'
 import {join} from 'node:path'
 import {execFileSync} from 'node:child_process'
@@ -13,13 +13,24 @@ const files={
 }
 try{
  await mkdir(temp,{recursive:true})
+ const pack=execFileSync('npm',['pack','@huggingface/transformers@3.5.2','--silent','--ignore-scripts'],{cwd:temp,encoding:'utf8',timeout:120000}).trim()
+ if(pack!=='huggingface-transformers-3.5.2.tgz')throw Error('Unexpected runtime package')
  for(const [file,hash] of Object.entries(files)){
-  const data=execFileSync('curl',['-fsSL','--max-time','45','https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.2/dist/'+file],{maxBuffer:26000000})
+  const data=execFileSync('tar',['-xOf',join(temp,pack),'package/dist/'+file],{maxBuffer:26000000})
   if(createHash('sha256').update(data).digest('hex')!==hash)throw Error('Unexpected distribution hash for '+file)
   await writeFile(join(temp,file),data)
  }
  await mkdir(join(root,'runtime'),{recursive:true})
  for(const file of Object.keys(files))await rename(join(temp,file),join(root,'runtime',file))
+ if(process.argv.includes('--publish')){
+  const out=join(root,'public')
+  await mkdir(out,{recursive:true})
+  for(const f of await readdir(root,{withFileTypes:true})){
+   if(f.isFile()&&/^[a-zA-Z0-9.-]+\.(?:html|js|png|webp|webmanifest|txt)$/.test(f.name))await copyFile(join(root,f.name),join(out,f.name))
+  }
+  await mkdir(join(out,'runtime'),{recursive:true})
+  for(const file of [...Object.keys(files),'NOTICE.txt','ONNX-LICENSE.txt','APACHE-LICENSE.txt'])await copyFile(join(root,'runtime',file),join(out,'runtime',file))
+ }
  console.log('Verified Nox local inference runtime')
 }catch(e){
  console.warn('Local runtime unavailable. Browser CDN fallback remains enabled.',e.message)
