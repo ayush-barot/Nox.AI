@@ -2,7 +2,7 @@
 const NoxAdvanced=(()=>{
  const uid=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)
  const request=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})
- async function db(){let r=indexedDB.open('nox-knowledge-v1',1);r.onupgradeneeded=()=>r.result.createObjectStore('documents',{keyPath:'id'});return request(r)}
+ async function db(){let r=indexedDB.open('nox-knowledge-v1'+(window.noxIdentity52?.account&&window.noxIdentity52.account!=='legacy'?'.'+window.noxIdentity52.account:''),1);r.onupgradeneeded=()=>r.result.createObjectStore('documents',{keyPath:'id'});return request(r)}
  async function transaction(mode,fn){let d=await db();try{let t=d.transaction('documents',mode),complete=new Promise((ok,no)=>{t.oncomplete=ok;t.onabort=t.onerror=()=>no(t.error||Error('Storage transaction failed'))});let result=await fn(t.objectStore('documents'));await complete;return result}finally{d.close()}}
  function record(space,pages,index){if(!['Personal','Business'].includes(space)||!pages.length||pages.some(p=>typeof p.text!=='string'||typeof p.name!=='string')||pages.reduce((n,p)=>n+p.text.length,0)>2000000)throw Error('Invalid document set');return {version:1,id:uid(),space,name:[...new Set(pages.map(p=>p.name))].join(', '),created:new Date().toISOString(),pages,index}}
  async function save(space,pages,index){let r=record(space,pages,index);await transaction('readwrite',s=>request(s.add(r)));return r}

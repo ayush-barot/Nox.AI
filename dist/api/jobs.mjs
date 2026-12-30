@@ -56,8 +56,22 @@ async function review(){
    const phone=width===402
    const ctx=await browser.newContext({viewport:{width,height:phone?874:800},isMobile:phone,hasTouch:phone,serviceWorkers:'block',acceptDownloads:false})
    await ctx.grantPermissions(['camera','microphone'],{origin:home})
+   // Synthetic accounts stay inside this isolated browser. Never submit test
+   // passwords or verification requests to the real identity provider.
+   let account=null
    await ctx.route('**/*',route=>{
     const r=route.request(),u=new URL(r.url())
+    if(u.origin===home){
+     if(u.pathname==='/api/chat')return route.fulfill({json:{version:'52.0',cloud:true,authenticated:!!account,...account}})
+     if(u.pathname.startsWith('/api/auth/')){
+      const action=u.pathname.slice(10)
+      if(action==='get-session')return route.fulfill({body:'null',contentType:'application/json'})
+      if(action==='sign-out')account=null
+      if(action==='email-otp/verify-email'||action==='sign-in/email')account={authenticated:true,account:r.postDataJSON().email[0].repeat(64),name:'QA'}
+      return route.fulfill({json:account||{success:true}})
+     }
+     if(u.pathname==='/workspace52.txt'&&r.method()==='GET')return route.continue()
+    }
     if(r.method()!=='GET'||u.origin!==home||!(u.pathname==='/'||u.pathname==='/api/chat'||/^\/[a-z0-9_.-]+\.(?:js|png|webmanifest)$/i.test(u.pathname)))return route.abort()
     return route.continue()
    })
@@ -65,10 +79,28 @@ async function review(){
    const page=await ctx.newPage()
    page.setDefaultTimeout(3800)
    await page.goto(home+'/',{waitUntil:'load',timeout:11000})
-   const close=page.locator('#cloudDismiss29')
-   await close.waitFor({state:'visible',timeout:2500}).catch(()=>{})
-   if(await close.isVisible())await close.click()
    const q=page.locator('#q')
+   await page.locator('#email').waitFor({state:'visible',timeout:9000})
+   if(await q.count())throw Error('Workspace visible before login')
+   if(phone){
+    await page.click('#toggle')
+    await page.fill('#name','QA')
+    await page.fill('#email','alice@example.test')
+    await page.fill('#password','example-only-123')
+    await page.click('#submit')
+    await page.fill('#otp','123456')
+    await page.click('#submit')
+    await q.waitFor({state:'visible',timeout:9000})
+    await page.evaluate(()=>localStorage.setItem('fixture','A'))
+    await page.evaluate(()=>window.noxLogout52())
+    await page.waitForSelector('#email',{timeout:8000})
+   }
+   await page.fill('#email','bob@example.test')
+   await page.fill('#password','example-only-123')
+   await page.click('#submit')
+   await q.waitFor({state:'visible',timeout:9000})
+   if(await page.evaluate(()=>localStorage.getItem('fixture')))throw Error('Account isolation failed')
+   checks.push(width+' px · simulated '+(phone?'signup, email code, logout, account switch':'email login')+' passed')
    if(phone)await q.tap();else await q.click()
    if(!await q.evaluate(node=>node===document.activeElement))throw Error('Focus failed')
    await page.keyboard.type('Keyboard test')

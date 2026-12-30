@@ -31,6 +31,7 @@ try{
    if(f.isFile()&&/^[a-zA-Z0-9.-]+\.(?:html|js|png|webp|webmanifest|txt)$/.test(f.name))await copyFile(join(root,f.name),join(out,f.name))
   }
   await copyFile(join(root,'index.html'),join(out,'workspace52.txt'))
+  await copyFile(join(root,'login.html'),join(out,'index.html'))
   await mkdir(join(out,'runtime'),{recursive:true})
   for(const file of [...Object.keys(files),'NOTICE.txt','ONNX-LICENSE.txt','APACHE-LICENSE.txt'])await copyFile(join(root,'runtime',file),join(out,'runtime',file))
  }

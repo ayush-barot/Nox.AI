@@ -110,9 +110,10 @@ el('form').onsubmit=e=>{
 }
 async function boot(){
  const callback=new URLSearchParams(location.search).has('neon_auth_session_verifier')
+ const explicit=location.pathname==='/login.html'
  const a=await fetch('/api/chat',{cache:'no-store',signal:AbortSignal.timeout(12000)}).then(r=>r.json())
- if(!callback&&a.authenticated&&a.account==='legacy')return enter(a)
- if(!callback&&a.authenticated){
+ if(!explicit&&!callback&&a.authenticated&&a.account==='legacy')return enter(a)
+ if(!explicit&&!callback&&a.authenticated){
   const current=await exchange()
   if(current)return enter(current)
  }
@@ -122,7 +123,7 @@ async function boot(){
  if(callback){
   try{await check(client.getSession());return await finish()}catch{history.replaceState(null,'','/');screen('login');return setStatus('Sign-in did not finish. Please try again.')}
  }
- if(!a.authenticated&&await fetch('/api/auth/get-session',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(x=>x?.user?.emailVerified))return finish()
+ if(!explicit&&!a.authenticated&&await fetch('/api/auth/get-session',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(x=>x?.user?.emailVerified))return finish()
  screen('login')
  if(new URLSearchParams(location.search).has('error'))setStatus('Sign-in cancelled or unavailable.')
 }

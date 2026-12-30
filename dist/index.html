@@ -3,7 +3,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Nox">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Nox</title><script src="./v18-core.js"></script><link rel="manifest" href="./manifest.webmanifest"><meta name="theme-color" content="#212121"><link rel="apple-touch-icon" href="./icon-192.png">
+<title>Nox</title><script src="/scope52.js"></script><script src="./v18-core.js"></script><link rel="manifest" href="./manifest.webmanifest"><meta name="theme-color" content="#212121"><link rel="apple-touch-icon" href="./icon-192.png">
 <style>
 *{box-sizing:border-box}body{margin:0;display:flex;height:100dvh;font:16px/1.5 system-ui,sans-serif;background:#212121;color:#f4f4f4;color-scheme:dark;--hover:#303030;--panel:#181818;--card:#303030;--muted:#b4b4b4;--line:#ffffff1a}
 body.light{color-scheme:light;background:white;color:#171717;--panel:#f8f8f8;--hover:#eaeaea;--card:white;--muted:#616161;--line:#0002}
@@ -25,9 +25,6 @@ dialog{width:min(440px,94vw);border:1px solid var(--line);background:var(--card)
 <dialog id="cloudSetup29" aria-labelledby="cloudHeading29" style="width:min(430px,92vw);max-height:85vh;overflow:auto;padding:24px;border:1px solid var(--line);border-radius:20px;background:var(--card);color:inherit">
 <h2 id="cloudHeading29" style="font-size:22px;margin:0 0 12px">Sign in to Nox</h2>
 <small id="cloudConsent29" style="display:block;line-height:1.5;margin:8px 0 14px">Cloud AI sends your messages and recent chat context to Groq, Gemini or OpenRouter. Image creation and cloud edits send prompts and selected references to Cloudflare Workers AI. Free providers may retain or use prompts. Avoid sensitive information. Signing in enables this processing.</small>
-<label for="cloudCode29" style="padding:0;font-size:13px;margin:8px 0 4px">Private access code</label>
-<input id="cloudCode29" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" maxlength="256" placeholder="Enter your access code" style="width:100%;box-sizing:border-box;border:1px solid var(--line);padding:12px">
-<small style="display:block;margin:8px 0">Stay signed in for up to 30 days on this browser.</small>
 <small id="cloudError29" role="status" style="display:block;color:var(--muted);margin:4px 0"></small>
 <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:14px"><button type="button" id="cloudContinue29" class="primary">Sign in</button><button type="button" id="cloudLocal29">Use local AI instead</button><button type="button" id="cloudDismiss29">Not now</button></div></dialog>
 <style>
@@ -653,18 +650,18 @@ let cloudMode=cloudHost;
 try{cloudMode=cloudHost&&localStorage.getItem(cloudModeKey)!=='local'}catch{}
 function cloudEligible(){return cloudMode&&cloudHost&&!temporary&&!doc&&!business}
 function updateCloudMode(){const b=$('cloudMode28');b.hidden=!cloudHost;b.textContent=cloudMode?(cloudAccess?'Cloud AI · ON':'Sign in to Cloud AI'):'Local AI · ON';b.title='Switch cloud/local processing';}
-function hideCloudSetup(){const d=$('cloudSetup29');if(d.open)d.close();$('cloudCode29').value='';$('cloudError29').textContent=''}
+function hideCloudSetup(){const d=$('cloudSetup29');if(d.open)d.close();$('cloudError29').textContent=''}
 function showCloudSetup(error=''){
  if(!cloudHost||!cloudMode)return;
  const pop=$('speed24');if(pop?.matches(':popover-open'))pop.hidePopover();
  const d=$('cloudSetup29');$('cloudError29').textContent=error;
- if(!d.open)d.showModal();$('cloudCode29').focus();
+ if(!d.open)d.showModal();$('cloudContinue29').focus();
 }
 async function switchLocal29(){
  window.dispatchEvent(new Event('nox:local47'));cloudMode=false;cloudAccess=false;cloudConsent=false;
  try{localStorage.removeItem('nox.cloud.consent.v29');localStorage.setItem(cloudModeKey,'local')}catch{}
  hideCloudSetup();updateCloudMode();notice('Local AI selected. Your draft is unchanged.');
- try{await fetch('/api/chat',{method:'POST',credentials:'same-origin',headers:{'x-nox-session-action':'logout'}})}catch{}
+
 }
 async function initCloud30(){
  if(!cloudEligible()||cloudChecking)return;
@@ -682,26 +679,7 @@ $('cloudMode28').onclick=()=>{if(busy||reading||cloudSigning)return;if(cloudMode
 $('cloudLocal29').onclick=()=>{if(!busy&&!cloudSigning)switchLocal29()};
 $('cloudDismiss29').onclick=()=>{if(!cloudSigning)hideCloudSetup()};
 $('cloudSetup29').addEventListener('cancel',e=>{if(cloudSigning)e.preventDefault()});
-$('cloudContinue29').onclick=async()=>{
- if(busy||reading||cloudSigning)return;
- if(!cloudEligible()){hideCloudSetup();notice('Cloud AI is unavailable for private, attached-file or temporary chats.');return}
- const code=$('cloudCode29').value;
- if(code.length<16){$('cloudError29').textContent='Enter your private access code (at least 16 characters).';return}
- cloudSigning=true;$('cloudContinue29').disabled=true;$('cloudContinue29').textContent='Signing in…';$('cloudError29').textContent='';
- try{
-  const r=await fetch('/api/chat',{method:'POST',credentials:'same-origin',headers:{'x-nox-session-action':'login','x-nox-access':code},signal:AbortSignal.timeout(10000)});
-  if(!r.ok)throw Error(r.status===401?'Incorrect access code.':r.status===429?'Too many attempts. Try again shortly.':'Sign-in unavailable. Try again.');
-  const state=await r.json();if(!state.authenticated)throw Error('Sign-in failed.');
-  const verify=await fetch('/api/chat',{cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(8000)});
-  if(!verify.ok||!(await verify.json()).authenticated)throw Error('Cookies are blocked. Allow cookies for this website.');
-  cloudAccess=true;cloudConsent=true;cloudMode=true;
-  try{localStorage.setItem(cloudModeKey,'cloud')}catch{}
-  hideCloudSetup();updateCloudMode();
-  if($('q').value.trim())document.querySelector('form').requestSubmit();else $('q').focus();
- }catch(e){$('cloudError29').textContent=e.message||'Sign-in failed.'}
- finally{cloudSigning=false;$('cloudContinue29').disabled=false;$('cloudContinue29').textContent='Sign in'}
-};
-$('cloudCode29').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('cloudContinue29').click()}});
+$('cloudContinue29').onclick=()=>location.replace('/')
 updateCloudMode();
 if(cloudHost)window.addEventListener('load',()=>{initCloud30()},{once:true});
 function replyPreference31(){
@@ -2186,7 +2164,7 @@ Object.assign(icons,{
  arrow22:'M7 4l8 8-8 8'
 })
 for(let [id,name] of Object.entries({personal22:'compass22',profile22:'person22',settings22:'gear22',helpBtn22:'help22',logout22:'exit22'}))$(id).insertAdjacentHTML('afterbegin',icon(name))
-let name=localStorage.getItem(key)||'Aayush Barot'
+let name=localStorage.getItem(key)||window.noxIdentity52?.name||(window.noxIdentity52?.account==='legacy'?'Aayush Barot':'Personal')
 function initials(t){let parts=t.trim().split(/\s+/u);return [parts[0],...(parts.length>1?[parts.at(-1)]:[])].map(v=>Array.from(v)[0]).join('').toUpperCase()||'·'}
 function renderProfile(){
  for(let el of [trigger,identity]){
@@ -2230,7 +2208,7 @@ $('save22').onclick=()=>{
  name=v;renderProfile();$('edit22').close()
 }
 launch('logout22',()=>{
- $('endText22').textContent=local?'This also ends the signed-in Python companion session.':'You are using a local browser workspace. No Nox server account is connected.'
+ $('endText22').textContent=window.noxLogout52?'Sign out of your Nox account on this browser?':local?'This also ends the signed-in Python companion session.':'You are using a local browser workspace. No Nox server account is connected.'
  $('endError22').textContent='';$('end22').showModal()
 })
 $('cancel22').onclick=()=>$('end22').close()
@@ -2239,6 +2217,7 @@ $('confirm22').onclick=async()=>{
  if(busy||reading)return $('endError22').textContent='Stop the running task or wait for it to finish.'
  $('confirm22').disabled=$('cancel22').disabled=true
  try{
+ if(window.noxLogout52)return await window.noxLogout52()
  if(local){
  const r=await fetch('/api/logout',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}',signal:AbortSignal.timeout(10000)})
  if(!r.ok||(await r.json()).message!=='Signed out')throw Error()
@@ -3163,7 +3142,7 @@ window.Nox41=(()=>{
  let resumeId47=''
  async function trusted47(action,entry){
   const db=await new Promise((ok,fail)=>{
-   const r=indexedDB.open('nox.passkey.v47',1)
+   const r=indexedDB.open('nox.passkey.v47'+(window.noxIdentity52?.account&&window.noxIdentity52.account!=='legacy'?'.'+window.noxIdentity52.account:''),1)
    r.onupgradeneeded=()=>r.result.createObjectStore('sessions')
    r.onsuccess=()=>ok(r.result);r.onerror=()=>fail(r.error)
   })
@@ -3470,7 +3449,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='51.0',account=$('account')
+ const build='52.0',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
