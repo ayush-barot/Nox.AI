@@ -96,6 +96,32 @@ class Companion(unittest.TestCase):
         with server.conn() as c:c.execute("UPDATE jobs SET state='running' WHERE id=?",(crash,));jobs.recover(c)
         self.assertEqual(next(j for j in call('jobs/list')[1]['jobs'] if j['id']==crash)['state'],'interrupted')
         tid=call('team/create',{'team':'V12'})[1]['id'];self.assertEqual(call('team/members',{'team':tid})[1]['members'],[{'user':'v12owner','role':'owner'}]);self.assertEqual(call('team/members',{'team':tid},bc)[0],403)
+    def test_v71_job_edit_pause_resume(self):
+        import time,jobs
+        owner='jobs71owner';other='jobs71other'
+        ac=self.call('register',{'user':owner,'password':'owner-password-123'})[2]
+        bc=self.call('register',{'user':other,'password':'other-password-123'})[2]
+        now=int(time.time());base={'user':owner,'space':'Personal'}
+        def call(op,extra={},cookie=ac):return self.call('jobs/'+op,{**base,**extra},cookie)
+        j=call('create',{'prompt':'Initial','due':now+120,'interval_seconds':3600,'count':3})[1]
+        jid=j['id'];snapshot=call('list')[1]['jobs'][0];assert snapshot['revision']==0
+        self.assertEqual(call('pause',{'id':jid,'revision':0,'user':other},bc)[0],409)
+        self.assertEqual(call('pause',{'id':jid,'revision':0,'space':'Business'})[0],409)
+        self.assertEqual(call('pause',{'id':jid,'revision':0})[0],200)
+        self.assertFalse(jobs.run_once(server.conn,lambda p:'should not execute',now+130))
+        self.assertEqual(call('resume',{'id':jid,'revision':0,'due':now+200})[0],409)
+        j=call('list')[1]['jobs'][0];self.assertEqual(j['state'],'paused')
+        self.assertEqual(call('edit',{'id':jid,'revision':j['revision'],'due':now+200,'prompt':'Edited','interval_seconds':3600,'count':2})[0],200)
+        j=call('list')[1]['jobs'][0];self.assertEqual((j['state'],j['prompt'],j['remaining']),('paused','Edited',2))
+        self.assertEqual(call('resume',{'id':jid,'revision':j['revision'],'due':now+300})[0],200)
+        j=call('list')[1]['jobs'][0];self.assertEqual(j['state'],'queued')
+        self.assertEqual(call('cancel',{'id':jid,'revision':j['revision']-1})[0],409)
+        self.assertTrue(jobs.run_once(server.conn,lambda p:'done '+p,now+300))
+        j=call('list')[1]['jobs'][0];self.assertEqual((j['runs'],j['remaining'],j['result']),(1,1,'done Edited'))
+        self.assertEqual(call('edit',{'id':jid,'revision':j['revision'],'due':now+500,'prompt':'Too many','interval_seconds':3600,'count':30})[0],409)
+        self.assertTrue(jobs.run_once(server.conn,lambda p:'final',now+4000))
+        j=call('list')[1]['jobs'][0];self.assertEqual(j['state'],'completed')
+        self.assertEqual(call('resume',{'id':jid,'revision':j['revision'],'due':now+500})[0],409)
     def test_v13_recurring_jobs(self):
         import time,jobs
         ac=self.call('register',{'user':'v13repeat','password':'repeat-password-123'})[2]

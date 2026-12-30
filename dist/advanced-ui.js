@@ -181,7 +181,39 @@ gd.addEventListener('close',()=>{controller73?.abort();repo73=null;sha73='';view
 selections73()
 for(const id of ['repo73Open','repo73Stop'])repoUI.insertBefore($(id),repoStatus)
 for(const id of ['repo73Selection','repo73Question','repo73Draft'])repoUI.insertBefore($(id),repoRows)
-const jd=dialog('scheduledJobs','Scheduled model prompts','<p>Runs once or repeats for a bounded number of runs on the optional local companion while it is running, even if this browser tab is closed. Uses the configured Ollama reasoning model. No external actions, web tools or automatic retries. Missed slots are skipped; failure stops the series. Only the latest result is retained. Prompts and results are saved in your local account database.</p><textarea id="jobPrompt" placeholder="Prompt to run later"></textarea><label>Run at <input id="jobAt" type="datetime-local"></label><label>Repeat <select id="jobInterval"><option value="0">Once</option><option value="3600">Hourly</option><option value="86400">Daily (24 hours)</option><option value="604800">Weekly</option></select></label><label>Total runs (repeat only) <input id="jobCount" type="number" min="1" max="30" value="3"></label><button id="jobCreate">Schedule prompt</button><button id="jobRefresh">Refresh jobs</button><div id="jobList"></div><p id="jobStatus" data-result></p>');
-async function jobShow(){let r=await api('jobs/list',{space});if(!jd.open)return;$('jobList').replaceChildren();if(!r.jobs.length)add('p','No scheduled prompts.',$('jobList'));for(let j of r.jobs){let row=add('div','',$('jobList'));add('p',new Date(j.due*1000).toLocaleString()+' · '+j.state+' · '+j.runs+' attempted, '+j.remaining+' remaining',row);add('p',j.prompt,row);if(j.result)add('pre',j.result,row);if(j.state==='queued')action(row,'Cancel queued job',async()=>{try{await api('jobs/cancel',{space,id:j.id});await jobShow()}catch(e){text('jobStatus',e.message)}});else if(j.state!=='running')action(row,'Delete result',async()=>{try{if(confirm('Delete this saved prompt and result?')){await api('jobs/delete',{space,id:j.id});await jobShow()}}catch(e){text('jobStatus',e.message)}})}text('jobStatus','Updated '+new Date().toLocaleTimeString())}
-button('jobRefresh',jobShow);button('jobCreate',async()=>{if(temporary)throw Error('Exit temporary chat first');let prompt=$('jobPrompt').value.trim(),due=Math.floor(new Date($('jobAt').value).getTime()/1000);if(!prompt||!Number.isFinite(due))throw Error('Enter prompt and date/time');let a=await api('account/status',{});if(!a.reason_configured)throw Error('Configure NOX_REASON_MODEL before scheduling.');let interval_seconds=Number($('jobInterval').value),count=interval_seconds?Number($('jobCount').value):1;if(!Number.isInteger(count)||count<1||count>30)throw Error('Choose 1–30 runs');if(!confirm('Save this prompt to local account '+a.user+' for '+count+' scheduled model run(s)?'))return;await api('jobs/create',{space,prompt,due,user:a.user,interval_seconds,count});$('jobPrompt').value='';await jobShow()});tool('Scheduled model prompts','book',()=>{open('scheduledJobs');if(jd.open)jobShow().catch(e=>text('jobStatus',e.message))});jd.addEventListener('close',()=>{$('jobList').replaceChildren();$('jobPrompt').value='';text('jobStatus','')});
+const jd=dialog('scheduledJobs','Scheduled model prompts','<p>Runs on the optional local companion only while its server and configured Ollama model are running, even if this browser tab is closed. No external actions. Missed recurring slots are skipped. Failures stop the series; only the latest result is retained. Pause and edit queued jobs before they start.</p><textarea id="jobPrompt" placeholder="Prompt to run later"></textarea><label>Run at (local device time) <input id="jobAt" type="datetime-local"></label><label>Repeat <select id="jobInterval"><option value="0">Once</option><option value="3600">Hourly</option><option value="86400">Daily (24 hours)</option><option value="604800">Weekly (7 days)</option></select></label><label>Remaining runs (repeat only) <input id="jobCount" type="number" min="1" max="30" value="3"></label><button id="jobCreate">Schedule prompt</button><button id="jobCancelEdit" hidden>Cancel edit</button><button id="jobRefresh">Refresh jobs</button><div id="jobList"></div><p id="jobStatus" data-result role="status"></p>');
+let editJob79=null,jobEpoch79=0
+function clearJob79(){editJob79=null;$('jobPrompt').value='';$('jobAt').value='';$('jobInterval').value='0';$('jobCount').value='3';$('jobCount').max='30';$('jobCreate').textContent='Schedule prompt';$('jobCancelEdit').hidden=true}
+async function jobChange79(j,op,extra={}){try{const a=await api('account/status',{});if(!jd.open)return;await api('jobs/'+op,{space,id:j.id,user:a.user,revision:j.revision,...extra});await jobShow()}catch(e){await jobShow().catch(()=>{});if(jd.open)text('jobStatus',e.message)}}
+async function jobShow(){
+ const turn=++jobEpoch79;let r=await api('jobs/list',{space});if(!jd.open||turn!==jobEpoch79)return
+ $('jobList').replaceChildren();if(!r.jobs.length)add('p','No scheduled prompts.',$('jobList'))
+ for(let j of r.jobs){
+  let row=add('div','',$('jobList'));row.className='taskRow78';add('p',new Date(j.due*1000).toLocaleString()+' · '+j.state+' · '+j.runs+' attempted, '+j.remaining+' remaining',row);add('p',j.prompt,row)
+  if(j.result){add('small','Last attempt result',row);add('pre',j.result,row)}
+  if(['queued','paused'].includes(j.state)){
+   if(Number.isInteger(j.revision)){
+    action(row,'Edit schedule',()=>{editJob79=j;$('jobPrompt').value=j.prompt;$('jobAt').value=localInput78(j.due*1000);$('jobInterval').value=String(j.interval_seconds||0);$('jobCount').value=j.remaining;$('jobCount').max=String(30-j.runs);$('jobCreate').textContent='Save changes';$('jobCancelEdit').hidden=false;$('jobPrompt').focus()})
+    if(j.state==='queued')action(row,'Pause job',()=>jobChange79(j,'pause'))
+    else action(row,'Resume job',()=>{const due=Math.max(j.due,Math.floor(Date.now()/1000)+10);if(confirm('Resume this local model job at '+new Date(due*1000).toLocaleString()+'? It can run while the companion server is open.'))return jobChange79(j,'resume',{due})})
+   }else add('small','Update the local companion to enable schedule editing and pause/resume.',row)
+   action(row,'Cancel job',async()=>{if(confirm('Cancel the remaining runs of this job?'))await jobChange79(j,'cancel')})
+  }else if(j.state!=='running')action(row,'Delete result',async()=>{if(confirm('Delete this saved prompt and result?'))await jobChange79(j,'delete')})
+ }
+ text('jobStatus','Updated '+new Date().toLocaleTimeString())
+}
+button('jobCancelEdit',clearJob79);button('jobRefresh',jobShow)
+button('jobCreate',async()=>{
+ if(temporary)throw Error('Exit temporary chat first')
+ const prompt=$('jobPrompt').value.trim(),due=Math.floor(new Date($('jobAt').value).getTime()/1000),edit=editJob79
+ if(!prompt||!Number.isFinite(due))throw Error('Enter prompt and date/time')
+ if(edit&&due<Date.now()/1000)throw Error('Choose a future run time for the edited schedule.')
+ let a=await api('account/status',{});if(!a.reason_configured&&!edit)throw Error('Configure NOX_REASON_MODEL before scheduling.')
+ let interval_seconds=Number($('jobInterval').value),count=interval_seconds?Number($('jobCount').value):1
+ if(!Number.isInteger(count)||count<1||count>30-(edit?.runs||0))throw Error('Maximum 30 total attempted and remaining runs.')
+ if(!confirm((edit?'Update':'Save')+' this prompt in local account '+a.user+' for '+count+' remaining model run(s)?'))return
+ if(edit)await api('jobs/edit',{space,id:edit.id,revision:edit.revision,user:a.user,prompt,due,interval_seconds,count})
+ else await api('jobs/create',{space,prompt,due,user:a.user,interval_seconds,count})
+ clearJob79();await jobShow()
+});tool('Scheduled model prompts','book',()=>{open('scheduledJobs');if(jd.open)jobShow().catch(e=>text('jobStatus',e.message))});jd.addEventListener('close',()=>{jobEpoch79++;$('jobList').replaceChildren();clearJob79();text('jobStatus','')});
 })();
