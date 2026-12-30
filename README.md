@@ -113,3 +113,8 @@ Model profiles also surface a compact set of contextual quick actions in the com
 Open Space from the sidebar for a new welcome experience and workspace dashboard. Continue opens your existing projects, local files, chats, knowledge, canvas and shared-workspace tools. Plugins provides a searchable directory, Plugins/Skills tabs and a Manage view for account-local pinned tools. It distinguishes built-in Nox features from configured connector integrations and clearly labels unavailable connectors; no new third-party OAuth integrations were added.
 
 Both views occupy the main content area on desktop and open full-screen on phones. QA: `CHROMIUM=/path/to/chromium python tests/workspace62.py` and `tests/sidebar59.py` exercise navigation, search, persistence, disabled unavailable connectors and responsive layouts.
+
+### Mobile navigation and parity roadmap (v56)
+Nox now has a mobile Home, Dot and More navigation bar. More exposes existing projects, Space, plugins, Library and tool routes; pin two shortcuts, replace/unpin them, or switch back to the classic sidebar. Preferences remain local to the signed-in account/workspace. The bar hides when the actual visual viewport keyboard is open; the existing desktop layout is unchanged. The document-intent regression suite also works in the Node test fixture again.
+
+See [the v55 parity audit](QA-v55.md) for a prioritized, bounded comparison against the current documented ChatGPT experience. It is a backlog, not a claim of equivalent model weights, service integrations, billing, or real iPhone testing.

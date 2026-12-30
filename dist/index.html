@@ -2878,7 +2878,7 @@ window.Nox41=(()=>{
  control($('imageStudio'),'Live camera questions',()=>{$('imageStudio').close();cam.showModal()})
 
  function intent(q){
-  const work=window.NoxWork61?.classify(q);if(work==='app')return 'app';if(work==='site')return ''
+  const work=globalThis.NoxWork61?.classify(q);if(work==='app')return 'app';if(work==='site')return ''
   const explicit=q.match(/^\/(pdf|xlsx|docx|pptx)\b/i)
   if(explicit)return explicit[1].toLowerCase()
   if(/^\/app\b|^(?:build|create|make|generate).{0,55}multi[- ]file (?:web|app)/i.test(q))return 'app'
@@ -3504,7 +3504,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='55.0',account=$('account')
+ const build='56.0',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
@@ -4402,3 +4402,5 @@ body.workPreview61 main{margin-right:min(51vw,840px)}
 @media(prefers-reduced-motion:reduce){.spaceFloat62{animation:none}}
 </style>
 <script src="workspace62.js?v=55"></script>
+
+<script src="mobile63.js?v=56"></script>
