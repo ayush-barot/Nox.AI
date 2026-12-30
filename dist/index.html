@@ -458,8 +458,8 @@ function refreshRows23(){
  row23(c,m)}
  if(!$('pinned20').children.length&&!$('recent').children.length&&$('find').value)add('small','No chats found',$('recent'))
 }
-let workMode34=true;
-try{workMode34=localStorage.getItem('nox.home.mode34')!=='chat'}catch{}
+let workMode34=false;
+try{workMode34=localStorage.getItem('nox.home.mode34')==='work'}catch{}
 function phoneGreeting(){
  const hr=new Date().getHours();
  const [title,sub]=hr<5||hr>=22?['Hey, night owl 🥱','What’s keeping you up?']:
@@ -506,7 +506,7 @@ function render(){
  $('temp').classList.toggle('selected',temporary)
  $('mode').textContent=temporary?'Temporary':bot?.name||''
  $('q').oninput()
- if(!active.length&&!dot25&&!business&&!temporary&&!bot&&!group&&mobile())phoneGreeting();
+ if(!active.length&&!dot25&&!business&&!temporary&&!bot&&!group&&mobile()&&workMode34)phoneGreeting();
  else if(!active.length&&!dot25)add('h1',temporary?'Temporary Chat':bot?.name||group||(business||workMode34?'What should we work on?':'What can I help with?'))
 
  for(let [i,m] of active.entries()){message(m,i);if(m.sources)for(let v of m.sources){let a=add('a',v.name);a.target='_blank';a.rel='noopener';a.href=v.url;add('br','')}references(m)}
@@ -696,29 +696,33 @@ async function cloudGenerate(messages,out){
  if(!cloudEligible())return null;
  let ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),55000),paint=0,completed=false;
  inflight=()=>ctrl.abort();
- function draw(){paint=0;out.textContent=partial;const a=document.querySelector('article');if(a.scrollHeight-a.scrollTop-a.clientHeight<180)a.scrollTop=a.scrollHeight}
+ function draw(){paint=0;const a=document.querySelector('article'),follow=a.scrollHeight-a.scrollTop-a.clientHeight<110;out.textContent=partial;if(follow)a.scrollTop=a.scrollHeight}
  try{
   if(!cloudConsent||!cloudAccess)throw Error('Sign in to Cloud AI before sending your message.');
-  const base=[{role:'system',content:(dot25?'You are Dot, the user’s personal assistant. ':'You are Nox, a helpful assistant. ')+'Be accurate, never claim external actions you did not take. '+mode24[4]+(bot?.rules?' '+bot.rules.slice(0,1000):'')+' '+languageRule31()+' Put all code in fenced Markdown code blocks with the correct language identifier. For a complete webpage, put its HTML, CSS and JavaScript in one html block when practical.'},...messages.slice(1,-1).filter(m=>typeof m.content==='string').slice(-8),messages.at(-1)];
+  const base=[{role:'system',content:(dot25?'You are Dot, the user’s personal assistant. ':'You are Nox, a helpful assistant. ')+'Be accurate, never claim external actions you did not take. '+mode24[4]+(bot?.rules?' '+bot.rules.slice(0,1000):'')+' '+languageRule31()+' Put all code in fenced Markdown code blocks with the correct language identifier. For a complete webpage, put its HTML, CSS and JavaScript in one html block when practical.'},...messages.slice(1,-1).filter(m=>typeof m.content==='string').slice(-16),messages.at(-1)];
   const instruction41=Nox41.guide(messages.at(-1).content)
+  const latest44=messages.at(-1).content
+  base[0].content+=' Lead with the answer. Respond naturally to the user’s actual goal. Use the previous turns to resolve follow-ups and keep the user’s constraints. Keep simple answers short. For complex tasks give concrete steps and verify any numbers. Do not invent evidence, dates, task completion, or results. If details are essential ask one clear question. Use Markdown headings, lists or tables only when useful.'
+  if(replyPreference31()==='Auto'&&/\b(?:mujhe?i?|mere|meri|mera|kya|kaise|batao|btao|krdo|karna|krna|karo|kro|nahi|nhi|hai|hain|chahiye|chaiye|kitne|kitna|samjhao|bhi|isme|wala|huva|aap)\b/i.test(latest44)&&!/[ऀ-ॿ]/.test(latest44))base[0].content+=' Unless another language or script was explicitly requested, use casual Roman Hinglish in Latin letters throughout, including headings. Avoid Devanagari.'
   base[0].content+=Nox41.memory(messages.at(-1).content)
   if(instruction41)base[0].content+=' Override previous formatting instructions. '+instruction41
+  if(!instruction41)base[0].content+=' '+['Respond in at most two sentences unless explicitly asked for more.','Keep the answer concise.','Give a balanced answer with relevant detail.','Explain the details with a useful example.','Explain thoroughly, with relevant examples and caveats.'][Number(range24.value)]
   if(!instruction41&&mode24[0]==='auto'&&deep40(messages.at(-1).content))base[0].content+=' Check assumptions and calculations. Give the result, supporting evidence and concrete verification steps. Identify uncertainties.'
   const context=[base[0],base.at(-1)];let used=context.reduce((n,m)=>n+m.content.length,0);
   if(used>16000)throw Error('Cloud message too long. Shorten the prompt.');
   for(let i=base.length-2;i>=2;i-=2){
    const pair=base.slice(i-1,i+1),n=pair.reduce((a,m)=>a+m.content.length,0);
-   if(pair[0].role!=='user'||pair[1].role!=='assistant'||used+n>24000||pair.some(m=>m.content.length>16000))continue;
+   if(pair[0].role!=='user'||pair[1].role!=='assistant'||used+n>38000||pair.some(m=>m.content.length>16000))continue;
    context.splice(1,0,...pair);used+=n;
   }
-  const resp=await fetch('/api/chat',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({messages:context,deep:['strange','iron','storm'].includes(mode24[0])||deep40(messages.at(-1).content),maxTokens:instruction41||messages.at(-1).content.startsWith('Write a concise research brief about ')?3000:[256,1024,1536,2048,3000][Number(range24.value)]||1024}),signal:ctrl.signal});
+  const resp=await fetch('/api/chat',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({messages:context,deep:['strange','iron','storm'].includes(mode24[0])||deep40(messages.at(-1).content),maxTokens:instruction41||deep40(latest44)||messages.at(-1).content.startsWith('Write a concise research brief about ')?3000:[512,2048,2304,2600,3000][Number(range24.value)]||1024}),signal:ctrl.signal});
   if(resp.status===401){cloudAccess=false;cloudConsent=false;updateCloudMode();showCloudSetup('Session expired. Sign in again.');throw Error('Session expired. Your draft is retained.');}
   if(!resp.ok||!resp.body)throw Error('Cloud AI unavailable ('+resp.status+').');
   const reader=resp.body.getReader(),decoder=new TextDecoder();let buffer='';
   function handle(line){if(!line.trim())return;const event=JSON.parse(line);
    if(event.type==='provider'){generatedSource=event.name+' · Cloud';waitLine.textContent='';notice('')}
    if(event.type==='chunk'&&typeof event.text==='string'){const first=!partial;partial+=event.text;if(first)draw();else if(!paint)paint=requestAnimationFrame(draw)}
-   if(event.type==='done')completed=true;
+   if(event.type==='done'){completed=true;if(event.truncated)partial+='\n\n*Reply limit reached. Send “continue” to resume.*'}
    if(event.type==='error')throw Error(event.message||'Cloud error');
   }
   try{while(true){const {done,value}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});let i;while((i=buffer.indexOf('\n'))>=0){handle(buffer.slice(0,i));buffer=buffer.slice(i+1)}if(buffer.length>1000000)throw Error('Cloud stream too large')}buffer+=decoder.decode();if(buffer.trim())handle(buffer)}
@@ -730,8 +734,8 @@ async function cloudGenerate(messages,out){
 
 async function generate(messages){
  let selected=$('model').value
- waitLine=add('small','Thinking…')
- let out=add('p',''),a=document.querySelector('article');a.scrollTop=a.scrollHeight
+ waitLine=add('small','Thinking…');waitLine.className='thinking44'
+ let out=add('p',''),a=document.querySelector('article');out.className='stream44';a.scrollTop=a.scrollHeight
  generatedSource='';const cloudWasEligible=cloudEligible();
  if(cloudWasEligible){try{const answer=await cloudGenerate(messages,out);if(answer)return answer;throw Error('Cloud AI unavailable.')}catch(e){if(cancelled||partial.trim()||!cloudAccess)throw e;throw Error(e.message+' Retry, or switch to Local AI in the model menu.')}}
  for(let attempt=0;attempt<2;attempt++){
@@ -847,7 +851,7 @@ $('ragAll').onclick=()=>{
 }
 initImages35();
 
-$('q').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();document.querySelector('form').requestSubmit()}}
+$('q').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&(!mobile()||e.ctrlKey||e.metaKey)){e.preventDefault();document.querySelector('form').requestSubmit()}}
 document.querySelector('form').onsubmit=async e=>{
  e.preventDefault();let query=$('q').value.trim()
  if(!query||busy||reading)return
@@ -862,13 +866,20 @@ document.querySelector('form').onsubmit=async e=>{
  let calculation=!doc?(arithmetic?(arithmetic.error?'Calculator: '+arithmetic.error:arithmetic.expression+' = '+arithmetic.value):optimize(query)):null
  const greeting=!doc&&!bot&&!business&&model?greeting31(query,replyPreference31()):null;
  if(!model&&!doc&&!calculation)return notice('Attach a file, enter an arithmetic expression, or select a chat model.')
- if(!calculation&&!greeting&&model&&cloudEligible()&&(!cloudConsent||!cloudAccess)){if(cloudChecking){notice('Connecting…');return}showCloudSetup();return}
+ if(!calculation&&!greeting&&model&&cloudEligible()&&(!cloudConsent||!cloudAccess)){if(cloudChecking){
+   notice('Connecting…')
+   for(let n=0;cloudChecking&&n<85;n++)await new Promise(resolve=>setTimeout(resolve,100))
+   if(busy||reading||$('q').value.trim()!==query||!cloudEligible())return
+   if(cloudAccess&&cloudConsent){notice('');document.querySelector('form').requestSubmit();return}
+  }showCloudSetup();return}
  hideCloudSetup();
  if(!calculation&&!greeting&&model&&loadedModel!==model&&!doc&&!cloudEligible()&&!confirm('Load '+source24()+' ('+(model==='qwen'?'Qwen 2.5':'SmolLM2 360M')+')'+' locally? First use may download '+(model==='qwen'?'512':'388')+' MB. Cancel to keep your draft.'))return
 
  remember();partial='';generatedSource='';let refs=null;main.classList.remove('empty');cancelled=false;busy=true;$('stop').hidden=false;$('send').hidden=true
- $('thread').replaceChildren();for(let m of active)add('p',m.content).className=m.role;add('p',query).className='user'
- for(let id of ['q','attach','remove','model','tools','plus','learn','code','write','temp'])$(id).disabled=true;$('send').disabled=true;notice('Working…')
+ if(!active.length||$('thread').querySelector('[data-retry44]')){ $('thread').replaceChildren();active.forEach(message) }
+ add('p',query).className='user'
+ $('q').value='';$('q').oninput()
+ for(let id of ['q','attach','remove','model','tools','plus','learn','code','write','temp'])$(id).disabled=true;$('send').disabled=true;notice('')
  try{
  refs=await retrieve(query);let text=refs?.text||''
  if(cancelled)throw Error()
@@ -908,7 +919,7 @@ document.querySelector('form').onsubmit=async e=>{
  if(dot25)meta(active).dot25=true;if(bot)active[0].bot=bot
  if(!temporary){if(active.length===2)meta(active).project=dot25?'':group;chats=[active,...chats.filter(c=>c!==active)];persist()}
  $('q').value='';render();notice('Partial answer kept. Use Retry to generate a new branch.')
- }else{render();if(!cancelled){main.classList.remove('empty');add('p',query).className='user';add('p','No answer generated. '+e.message);action($('thread'),'Retry',()=>document.querySelector('form').requestSubmit());action($('thread'),'Switch model',()=>{select24(model==='mini'?'storm':'hammer')});let a=document.querySelector('article');a.scrollTop=a.scrollHeight}notice(cancelled?'Stopped · Your draft is still here.':'Your message was kept. Retry or switch model.')}}finally{busy=false;inflight=null;controller=null;$('stop').hidden=true;$('send').hidden=false;for(let id of ['q','attach','remove','model','tools','plus','learn','code','write','temp'])$(id).disabled=false;$('send').disabled=false}
+ }else{$('q').value=query;render();if(!cancelled){main.classList.remove('empty');add('p',query).className='user';add('p','No answer generated. '+e.message);action($('thread'),'Retry',()=>document.querySelector('form').requestSubmit()).dataset.retry44='1';action($('thread'),'Switch model',()=>{select24(model==='mini'?'storm':'hammer')});let a=document.querySelector('article');a.scrollTop=a.scrollHeight}notice(cancelled?'Stopped · Your draft is still here.':'Your message was kept. Retry or switch model.')}}finally{busy=false;inflight=null;controller=null;$('stop').hidden=true;$('send').hidden=false;for(let id of ['q','attach','remove','model','tools','plus','learn','code','write','temp'])$(id).disabled=false;$('send').disabled=false}
 }
 $('export').onclick=()=>{if(!active.length)return notice('Start a conversation to export it.');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([active.map(m=>(m.role==='user'?'You':'Nox')+'\n'+m.content+(m.refs?.rows?.length&&m.source!=='File search'?'\nSources\n'+NoxRAG.context(m.refs.rows):'')+(m.sources?.length?'\n'+m.sources.map(v=>v.url).join('\n'):'')).join('\n\n')],{type:'text/plain'}));a.download='Nox-chat.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 function action(parent,name,fn){let b=add('button',name,parent);b.onclick=()=>{if(!busy&&!reading)fn()};return b}
@@ -959,8 +970,41 @@ function codeCard33(parent,code,rawLang){
  const pre=add('pre','',card);pre.tabIndex=0;const c=add('code','',pre);codeHighlight33(code,lang,c);
 }
 function textPart33(parent,text){
- if(!text.trim())return;
- const p=add('p','',parent);p.className='assistant';text.split('**').forEach((part,j)=>add(j%2?'b':'span',part,p));
+ if(!text.trim())return
+ const root=add('div','',parent);root.className='answer44'
+ function inline(p,s){
+  for(const t of s.split(/(\*\*[^*\n]+\*\*|\x60[^\x60\n]+\x60|\[[^\]\n]+\]\(https?:\/\/[^()\s]+\))/gi)){
+   if(!t)continue
+   if(t.startsWith('**')&&t.endsWith('**')&&t.length>4)add('strong',t.slice(2,-2),p)
+   else if(t.startsWith('\x60')&&t.endsWith('\x60')&&t.length>2)add('code',t.slice(1,-1),p)
+   else{
+    const m=t.match(/^\[([^\]]+)\]\((https?:\/\/[^()\s]+)\)$/i)
+    if(m){const a=add('a',m[1],p);a.href=m[2];a.target='_blank';a.rel='noopener noreferrer'}
+    else p.append(document.createTextNode(t))
+   }
+  }
+ }
+ const lines=text.trim().split(/\r?\n/),cells=line=>line.trim().replace(/^\||\|$/g,'').split('|').map(v=>v.trim())
+ let group,kind
+ for(let i=0;i<lines.length;i++){
+  const line=lines[i],s=line.trim()
+  if(!s){kind='';continue}
+  if(s.includes('|')&&lines[i+1]?.includes('|')&&cells(lines[i+1]).every(c=>/^:?-{3,}:?$/.test(c))){
+   const box=add('div','',root);box.className='table44'
+   const table=add('table','',box)
+   function row(line,tag){const tr=add('tr','',table);for(const v of cells(line))inline(add(tag,'',tr),v)}
+   row(s,'th');i++
+   while(lines[i+1]?.includes('|'))row(lines[++i],'td')
+   kind='';continue
+  }
+  const head=s.match(/^(#{1,6})\s+(.+)/),list=s.match(/^(?:([-+*])|(\d+)[.)])\s+(.+)/)
+  if(head){inline(add(head[1].length<3?'h3':'h4','',root),head[2]);kind='';continue}
+  if(/^(-{3,}|\*{3,})$/.test(s)){add('hr','',root);kind='';continue}
+  const tag=list?(list[1]?'ul':'ol'):s.startsWith('> ')?'blockquote':'p'
+  if(tag!==kind){kind=tag;group=add(tag,'',root);if(tag==='ol')group.start=Number(list[2])}
+  else if(!list)group.append(document.createElement('br'))
+  inline(list?add('li','',group):group,list?list[3]:s.replace(/^> /,''))
+ }
 }
 function assistantContent33(parent,content){
  const parts=String(content).split('\x60\x60\x60');
@@ -1614,7 +1658,7 @@ function tokenLimit24(value){
 }
 function syncLength24(){
  const value=Number(range24.value)
- const msg=['Very short','Short','Medium','Detailed','Extended'][value]+' · Up to '+tokenLimit24(value)+' tokens'
+ const msg=['Very short','Short','Medium','Detailed','Extended'][value]+(cloudEligible()?' · Cloud reply':' · Up to '+tokenLimit24(value)+' local tokens')
  range24.style.setProperty('--fill',(value*25)+'%')
  range24.disabled=mode24[2]===''
  range24.setAttribute('aria-valuetext',msg)
@@ -1622,7 +1666,7 @@ function syncLength24(){
 }
 function restoreLength24(){
  const saved=sessionStorage.getItem(budgetKey24)
- range24.value=/^[0-4]$/.test(saved)?saved:'1'
+ range24.value=/^[0-4]$/.test(saved)?saved:'2'
  syncLength24()
 }
 restoreLength24()
@@ -1801,7 +1845,7 @@ if(business&&location.hash==='#business-example'){
  b.addEventListener('click',e=>{e.stopImmediatePropagation();$('localName').textContent=original[i];$('localHelp').showModal()},true)
  })
  function filter(){
- let n=0;buttons.forEach((b,i)=>{b.hidden=(+category.value!==0&&section[i]!==+category.value)||!original[i].toLowerCase().includes(search.value.toLowerCase().trim());if(!b.hidden)n++})
+ let n=0;buttons.forEach((b,i)=>{b.hidden=(!local&&section[i]===6&&category.value==='0'&&!search.value.trim())||(+category.value!==0&&section[i]!==+category.value)||!original[i].toLowerCase().includes(search.value.toLowerCase().trim());if(!b.hidden)n++})
  count.textContent=n?'Showing '+n+(n===1?' tool':' tools'):'No matching tools'
  }
  search.oninput=filter;filter()
@@ -2391,7 +2435,10 @@ window.Nox41=(()=>{
 
  function intent(q){
   if(/^\/app\b|^(?:build|create|make|generate).{0,55}multi[- ]file (?:web|app)/i.test(q))return 'app'
-  if(!/^\/(?:xlsx|docx|pptx|pdf)\b|(?:create|make|give|generate|download|export|bana|prepare|send|attach|chahiye|chaiye)/i.test(q))return ''
+  if(!/^\/(?:xlsx|docx|pptx|pdf)\b/i.test(q)){
+   if(/^(?:how\b|why\b|what\b|explain\b|tell me\b)|\b(?:kaise|batao|samjhao|tutorial|formula for|shortcut)\b/i.test(q))return ''
+   if(!/\b(?:create|make|generate|download|export|bana(?:o|do|na)?|prepare|send|attach|chahiye|chaiye)\b/i.test(q))return ''
+  }
   if(/\b(xlsx|excel|spreadsheet)\b/i.test(q))return 'xlsx'
   if(/\b(docx|word document)\b/i.test(q))return 'docx'
   if(/\b(pptx|ppt|powerpoint|slide deck)\b/i.test(q))return 'pptx'
@@ -2818,5 +2865,70 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
   await ready;$('account').close();draft43={...current};level.value=current.level;apply.disabled=false;status.textContent='';refresh();d.showModal()
  })
  launch.className='item'
+})()
+</script>
+<style>
+#thread .answer44{white-space:normal;line-height:1.62;font-size:16px;overflow-wrap:anywhere;min-width:0;max-width:100%}
+#thread .answer44 :is(h3,h4){font-size:1.08em;line-height:1.4;margin:1em 0 .35em;letter-spacing:-.015em}
+#thread .answer44 :is(ul,ol){padding-inline-start:1.55em;margin:.55em 0}
+#thread .answer44 li{margin:.28em 0}
+#thread .answer44 blockquote{margin:12px 0;padding:4px 14px;border-inline-start:3px solid #8887}
+#thread .answer44 code{background:#8882;padding:2px 5px;border-radius:5px;font-size:.9em;white-space:pre-wrap}
+#thread .answer44 a{text-decoration:underline;color:inherit;text-underline-offset:3px}
+.table44{max-width:100%;overflow-x:auto;margin:14px auto;overscroll-behavior-x:contain}
+.table44 table{width:100%;border-collapse:collapse;font-size:15px}
+.table44 :is(td,th){min-width:7em;padding:10px;text-align:start;vertical-align:top;border-bottom:1px solid #8885}
+.table44 th{background:#8881}
+#thread .stream44{white-space:pre-wrap;overflow-wrap:anywhere}
+#thread .stream44:empty{display:none}
+#thread .thinking44{display:block;margin:14px 0;color:var(--muted);font-size:15px}
+#thread .thinking44:empty{display:none}
+#update44{margin:auto;max-width:90%;padding:8px 14px;border:1px solid #8886;border-radius:20px}
+@media(max-width:700px){
+ main>article{min-width:0;overflow-x:hidden;overscroll-behavior-y:contain}
+ #thread,#thread>div{max-width:100%;min-width:0}
+ #thread .answer44{font-size:16px;line-height:1.58}
+ #thread .answer44 p{line-height:1.58}
+ #thread nav button{min-height:36px;min-width:32px}
+ main:not(.dot25) form #q{max-height:min(135px,26dvh)!important;font-size:17px!important}
+ main.empty:not(.dot25):not(.business34) #footnote{display:block!important;order:6;font-size:11px;margin:0 0 6px}
+ html.phoneTyping main.empty:not(.dot25):not(.business34) #footnote{display:none!important}
+ dialog input:not([type=checkbox]),dialog textarea{font-size:16px}
+}
+</style>
+<script>
+;(()=>{
+ const build='44.1',account=$('account')
+ const status=add('small','Nox '+build,account)
+ status.style.display='block'
+ const update=action(main,'Update Nox',()=>{
+  if(busy||reading||$('q').value.trim()||doc||imageRefs35.length||temporary||document.querySelector('dialog[open]'))return notice('Finish your current task and save your draft before updating.')
+  location.reload()
+ })
+ update.id='update44';update.hidden=true
+ let last=0
+ async function check(manual=false){
+  if(!cloudHost||cloudChecking||cloudSigning||(!manual&&(document.hidden||Date.now()-last<90000)))return
+  last=Date.now()
+  try{
+   const r=await fetch('/api/chat',{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(7000)})
+   if(!r.ok)throw Error()
+   const info=await r.json()
+   update.hidden=!info.version||info.version===build
+   status.textContent='Nox '+build+(update.hidden?' · Up to date':' · Update available')+(cloudMode?(info.authenticated?' · Cloud connected':' · Sign in to cloud'):' · Local AI')
+   if(!busy&&!reading&&!cloudSigning&&cloudMode&&!info.authenticated){cloudConsent=cloudAccess=false;updateCloudMode()}
+  }catch{status.textContent='Nox '+build+' · Could not check connection'}
+ }
+ action(account,'Check for updates',()=>check(true))
+ if(cloudHost)action(account,'Connect Cloud AI',async()=>{
+  if(busy||reading)return
+  if(temporary||doc||business){status.textContent='Open a regular chat without attachments first.';return}
+  if(cloudMode&&cloudAccess){status.textContent='Nox '+build+' · Cloud connected';return}
+  account.close();cloudMode=true;updateCloudMode();await initCloud30()
+  if(cloudAccess)try{localStorage.setItem(cloudModeKey,'cloud')}catch{}
+ })
+ document.addEventListener('visibilitychange',()=>check())
+ window.addEventListener('pageshow',e=>{if(e.persisted)check()})
+ window.addEventListener('online',()=>check(true))
 })()
 </script>

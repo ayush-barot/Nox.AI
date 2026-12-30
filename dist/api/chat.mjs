@@ -113,7 +113,7 @@ async function* lines(body){
  finally{try{await reader.cancel()}catch{}reader.releaseLock()}
 }
 export default {async fetch(req){
- if(req.method==='GET')return reply({cloud:enabled(),authenticated:authenticated(req),accessRequired:true,imageAvailable:imageEnabled(),imageEditing:imageEnabled(),version:'36.1',setup:enabled()?'ready':(process.env.NOX_ACCESS_CODE||'').length<16?'access-code-missing-or-too-short':'provider-configuration-missing'});
+ if(req.method==='GET')return reply({cloud:enabled(),authenticated:authenticated(req),accessRequired:true,imageAvailable:imageEnabled(),imageEditing:imageEnabled(),version:'44.1',setup:enabled()?'ready':(process.env.NOX_ACCESS_CODE||'').length<16?'access-code-missing-or-too-short':'provider-configuration-missing'});
  if(req.method!=='POST')return reply({error:'Method not allowed'},405);
  if(req.headers.get('origin')!==new URL(req.url).origin)return reply({error:'Origin denied'},403);
  if(req.headers.get('x-nox-session-action')==='logout')return Response.json({authenticated:false},{headers:{...headers,'set-cookie':cookieName+'=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict'}});
@@ -174,7 +174,7 @@ export default {async fetch(req){
       if(p.name==='OpenRouter')payload.provider={allow_fallbacks:true,max_price:{prompt:0,completion:0}};
       const upstream=await fetch(p.url,{method:'POST',headers:{authorization:'Bearer '+p.key,'content-type':'application/json'},body:JSON.stringify(payload),signal:attempt.signal});
       if(!upstream.ok||!upstream.body){await upstream.body?.cancel();continue}
-      let end=false;
+      let end=false,truncated=false;
       for await(const line of lines(upstream.body)){
        if(!line.startsWith('data:'))continue;
        const data=line.slice(5).trim();if(data==='[DONE]'){end=true;break}
@@ -185,9 +185,9 @@ export default {async fetch(req){
         if(!started){started=true;clearTimeout(timeout);send({type:'provider',name:p.name,model:p.model})}
         send({type:'chunk',text:chunk});
        }
-       if(event.choices?.[0]?.finish_reason!=null)end=true;
+       if(event.choices?.[0]?.finish_reason!=null){end=true;truncated=event.choices[0].finish_reason==='length'}
       }
-      if(started&&end){send({type:'done'});finished=true;break}
+      if(started&&end){send({type:'done',truncated});finished=true;break}
       if(started)throw Error('Interrupted stream');
      }catch{if(started)break}
      finally{clearTimeout(timeout);lifetime.signal.removeEventListener('abort',cancel);attempt.abort()}
