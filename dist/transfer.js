@@ -21,7 +21,7 @@ function setupTransfer(){
  let row=add('label','',$('transferList')),c=add('input','',row);c.type='checkbox';c.value=k;c.checked=true;c.style.width='auto';c.onchange=preview
  add('span',B.labels[i],row)
  })
- preview();say('Only saved data is included. Temporary chats, model files and unsaved drafts stay out.')
+ preview();say('Saved Space pages, child links, revision history and Trash can be exported here. Temporary chats, model files and unsaved drafts stay out.')
  }
  function show(){
  if(busy||reading)return notice('Finish the current task before backup.')

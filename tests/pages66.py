@@ -4,7 +4,7 @@ from threading import Thread
 from functools import partial
 from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
 from playwright.sync_api import sync_playwright,expect
-import os
+import os,json
 server=ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,directory=str(Path(__file__).resolve().parents[1]/'dist')))
 Thread(target=server.serve_forever,daemon=True).start()
 with sync_playwright() as p:
@@ -54,6 +54,24 @@ with sync_playwright() as p:
   d.get_by_role('button',name='All',exact=True).click();expect(d.locator('.localPageRow66')).to_have_count(2)
   d.get_by_role('button',name='Back to Space').click();expect(page.locator('#space21')).to_be_visible()
   assert page.evaluate("(()=>{const n=NoxPages66.count();temporary=true;const saved=NoxPages66.createFromReply('Should not save');temporary=false;return !saved&&NoxPages66.count()===n})()")
+  # Export through the actual workspace Backup & restore panel, and import on
+  # a fresh browser context (simulates a newly installed local workspace).
+  saved=page.evaluate("JSON.parse(localStorage.getItem('space.pages66'))")
+  page.goto(f'http://127.0.0.1:{server.server_port}/?fixture=backup#backup')
+  expect(page.locator('#transfer')).to_be_visible()
+  with page.expect_download() as archive:page.locator('#downloadData').click()
+  backup_path=archive.value.path()
+  payload=json.loads(Path(backup_path).read_text())
+  assert payload['data']['space.pages66']==saved
+  fresh=browser.new_page(viewport={'width':width,'height':874},service_workers='block')
+  fresh.goto(f'http://127.0.0.1:{server.server_port}/?fixture=restore#backup')
+  fresh.locator('#backupInput').set_input_files(str(backup_path))
+  expect(fresh.locator('#importInfo')).to_contain_text('Space pages & revisions')
+  fresh.locator('#mergeData').click()
+  expect(fresh.locator('#transferNote')).to_contain_text('Import complete')
+  assert fresh.evaluate("JSON.parse(localStorage.getItem('space.pages66'))")==saved
+  fresh.close()
+  print(width,'PASS Space pages JSON roundtrip: parent links, all revisions, favorite and saved content')
   print(width,'PASS editable pages, local persistence, parent, safe preview, revisions, search, pin, export, trash and return')
   page.close()
  browser.close()

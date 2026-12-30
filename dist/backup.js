@@ -1,6 +1,6 @@
 const NoxBackup=(()=>{
- const keys=['nox','projects','noxBots','noxShelf','profile','canvas','company','memories','v11.canvasFiles','v11.tasks']
- const labels=['Chats','Projects','Custom assistants','Library entries','Memory','Canvas','Company profile','Saved memories','Canvas files & revisions','Local reminders']
+ const keys=['nox','projects','noxBots','noxShelf','profile','canvas','company','memories','v11.canvasFiles','v11.tasks','space.pages66']
+ const labels=['Chats','Projects','Custom assistants','Library entries','Memory','Canvas','Company profile','Saved memories','Canvas files & revisions','Local reminders','Space pages & revisions']
  const str=x=>typeof x==='string',obj=x=>!!x&&typeof x==='object'&&!Array.isArray(x)
  function requireValid(ok){if(!ok)throw Error('Invalid Nox backup. Nothing was imported.')}
  const list=(x,f)=>Array.isArray(x)&&x.every(f)
@@ -12,7 +12,27 @@ const NoxBackup=(()=>{
  ['project','title','source'].every(k=>x[k]==null||str(x[k]))&&
  (x.bot==null||bot(x.bot))&&(x.sources==null||list(x.sources,link))&&
  (x.refs==null||(obj(x.refs)&&str(x.refs.name)&&(x.refs.rows?list(x.refs.rows,page):str(x.refs.text))))
- const validators=[x=>list(x,c=>c.length>0&&c.length%2===0&&list(c,msg)),x=>list(x,str),x=>list(x,bot),x=>list(x,file),str,str,x=>obj(x)&&['name','services','rate'].every(k=>x[k]==null||str(x[k])),x=>list(x,m=>obj(m)&&str(m.id)&&str(m.text)&&m.text.length<=400&&str(m.source)&&str(m.created)&&(m.enabled==null||typeof m.enabled==='boolean')),x=>list(x,f=>obj(f)&&str(f.id)&&str(f.name)&&f.name.length<=100&&str(f.text)&&f.text.length<=200000&&list(f.history,h=>obj(h)&&str(h.text)&&h.text.length<=200000&&str(h.time))&&f.history.length<=5)&&x.length<=30,x=>list(x,t=>obj(t)&&str(t.id)&&str(t.title)&&t.title.length<=6000&&Number.isFinite(t.at)&&typeof t.done==='boolean')&&x.length<=100]
+ const pageTitle66=v=>str(v)&&v.trim().length>0&&v.length<=140
+ const pageText66=v=>str(v)&&v.length<=60000
+ const time66=v=>Number.isSafeInteger(v)&&v>=0
+ function pages66(rows){
+ if(!list(rows,p=>obj(p)&&str(p.id)&&p.id.length>0&&p.id.length<=120&&
+ (p.parent===null||str(p.parent)&&p.parent.length>0&&p.parent.length<=120)&&
+ pageTitle66(p.title)&&pageText66(p.content)&&typeof p.trash==='boolean'&&typeof p.favorite==='boolean'&&time66(p.updated)&&
+ list(p.versions,v=>obj(v)&&pageTitle66(v.title)&&pageText66(v.content)&&time66(v.updated))&&p.versions.length<=5)||rows.length>80)return false
+ const map=new Map(rows.map(p=>[p.id,p]))
+ if(map.size!==rows.length)return false
+ for(const p of rows){
+  if(!p.trash&&p.parent!==null&&(!map.has(p.parent)||map.get(p.parent).trash))return false
+  const visited=new Set([p.id]);let cursor=p
+  while(cursor.parent!==null&&map.has(cursor.parent)){
+   if(visited.has(cursor.parent))return false
+   visited.add(cursor.parent);cursor=map.get(cursor.parent)
+  }
+ }
+ return true
+ }
+ const validators=[x=>list(x,c=>c.length>0&&c.length%2===0&&list(c,msg)),x=>list(x,str),x=>list(x,bot),x=>list(x,file),str,str,x=>obj(x)&&['name','services','rate'].every(k=>x[k]==null||str(x[k])),x=>list(x,m=>obj(m)&&str(m.id)&&str(m.text)&&m.text.length<=400&&str(m.source)&&str(m.created)&&(m.enabled==null||typeof m.enabled==='boolean')),x=>list(x,f=>obj(f)&&str(f.id)&&str(f.name)&&f.name.length<=100&&str(f.text)&&f.text.length<=200000&&list(f.history,h=>obj(h)&&str(h.text)&&h.text.length<=200000&&str(h.time))&&f.history.length<=5)&&x.length<=30,x=>list(x,t=>obj(t)&&str(t.id)&&str(t.title)&&t.title.length<=6000&&Number.isFinite(t.at)&&typeof t.done==='boolean')&&x.length<=100,pages66]
  function validate(b,space){
  requireValid(obj(b)&&b.format==='nox-workspace'&&b.version===1&&obj(b.data))
  if(b.space!==space)throw Error('Wrong workspace. Switch between Personal and Business before importing.')
@@ -43,11 +63,15 @@ const NoxBackup=(()=>{
  if(Array.isArray(v)){
  let merged=old===null?[]:JSON.parse(old)
  requireValid(validators[keys.indexOf(k)](merged))
- const identity=item=>['memories','v11.canvasFiles','v11.tasks'].includes(k)?item.id:JSON.stringify(item)
+ const identity=item=>['memories','v11.canvasFiles','v11.tasks','space.pages66'].includes(k)?item.id:JSON.stringify(item)
  const seen=new Set(merged.map(identity))
  for(let item of v){
  let tag=identity(item)
- if(seen.has(tag)){skipped++;continue}
+ if(seen.has(tag)){
+  if(k==='space.pages66'&&JSON.stringify(merged.find(p=>p.id===tag))!==JSON.stringify(item))
+   throw Error('Space page conflict. An existing page with the same ID has different content or history. No changes were imported; preserve both backups before resolving.')
+  skipped++;continue
+ }
  seen.add(tag);merged.push(item);added++
  }
  requireValid(validators[keys.indexOf(k)](merged));next=JSON.stringify(merged)

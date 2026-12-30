@@ -24,3 +24,22 @@ let rollback=store(),set=rollback.setItem;rollback.setItem=(k,v)=>{if(k==='proje
 assert.throws(()=>B.commit(rollback,B.plan(rollback,'Personal',b,B.keys)))
 assert.equal(rollback.getItem('nox'),null)
 console.log('15 backup checks passed')
+const page=(id,parent=null,trash=false)=>({id,parent,title:id,content:'current',favorite:true,trash,updated:20,versions:[{title:id,content:'first',updated:1},{title:id,content:'second',updated:10}]})
+const pages=[page('p'),page('c','p'),page('trash','gone',true)]
+const s=store({'space.pages66':JSON.stringify(pages),'biz.space.pages66':JSON.stringify([page('business')])}),dst=store({'space.pages66':JSON.stringify([page('existing')])})
+const pb=B.capture(s,'Personal',B.keys),bm=B.capture(s,'Business',B.keys)
+assert.deepEqual(pb.data['space.pages66'],pages)
+assert.deepEqual(bm.data['space.pages66'],[page('business')])
+const pplan=B.plan(dst,'Personal',pb,['space.pages66'])
+B.commit(dst,pplan)
+assert.deepEqual(JSON.parse(dst.getItem('space.pages66')),[page('existing'),...pages])
+assert.ok(B.plan(dst,'Personal',pb,['space.pages66']).every(e=>!e.added))
+const before=dst.getItem('space.pages66')
+const conflict={...pb,data:{'space.pages66':[{...page('p'),content:'different'}]}}
+assert.throws(()=>B.plan(dst,'Personal',conflict,['space.pages66']),/Space page conflict/)
+assert.equal(dst.getItem('space.pages66'),before)
+for(const bad of [[page('x'),page('x')],[page('x','missing')],[page('x','y'),page('y','x')],[page('x','y'),page('y',null,true)],[{...page('x'),versions:[{}]}],[{...page('x'),content:'x'.repeat(60001)}]]){
+ assert.throws(()=>B.validate({...pb,data:{'space.pages66':bad}},'Personal'),/Invalid Nox backup/)
+}
+assert.throws(()=>B.plan(dst,'Business',pb,['space.pages66']),/Wrong workspace/)
+console.log('PASS Space pages backup: hierarchy, revisions, favorites, Trash, merge, collision, validation, workspace scope')

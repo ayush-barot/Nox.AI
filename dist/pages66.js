@@ -27,7 +27,7 @@
   return row
  }
  function list(){
-  id=null;original=null;preview=false;title.textContent='Pages';status.textContent='Saved in this account’s local browser workspace. Not shared or synchronized.'
+  id=null;original=null;preview=false;title.textContent='Pages';status.textContent='Saved in this account’s local browser workspace. Not shared or synchronized. Use Backup & restore to transfer saved pages with their history.'
   body.replaceChildren()
   const header=node('div','','listTop66'),search=node('input');search.type='search';search.placeholder='Search page titles or text';search.value=query;search.setAttribute('aria-label','Search Space pages')
   const select=node('select');select.setAttribute('aria-label','Page template');for(const k of Object.keys(templates)){const o=node('option',k);o.value=k;select.append(o)}
@@ -82,6 +82,7 @@
   if(p.versions?.length){const history=node('details');history.append(node('summary','Version history'));for(const v of p.versions.slice().reverse()){const b=btn('Restore '+new Date(v.updated).toLocaleString(),()=>{if(!confirm('Load this version into the current editor? Save to keep it.'))return;name.value=v.title;textarea.value=v.content;status.textContent='Restored version as unsaved draft.';if(preview)safePreview(textarea.value,view)});history.append(b)}body.append(history)}
   function saveEdit(){
    if(!name.value.trim())return status.textContent='Give this page a title.'
+   if(name.value.trim().length>140||textarea.value.length>maxText)return status.textContent='Page exceeds its title or text limit. Keep a copy using Export Markdown, then shorten before saving.'
    const all=load(),v=all.find(x=>x.id===p.id);if(!v||v.trash||v.updated!==original.updated)return status.textContent='This page changed in another tab. Export your edits and reopen the saved page.'
    if(parent.value){const parentPage=all.find(x=>x.id===parent.value&&!x.trash);if(!parentPage||parentPage.id===v.id||ancestor(all,parentPage,v.id))return status.textContent='Choose a valid parent page.'}
    if(!dirty())return status.textContent='Already saved.'
