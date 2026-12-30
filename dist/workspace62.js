@@ -141,17 +141,23 @@
  const favoriteKey=ns+'nox.plugins62.favorites'
  let favorites=[]
  try{let f=JSON.parse(localStorage.getItem(favoriteKey)||'[]');if(Array.isArray(f))favorites=f}catch{}
- let tab='plugins',query='',showMine=false,addOpen=false
+ let tab='plugins',query='',showMine=false,addOpen=false,states85={},statusEpoch85=0,checking85=false
+ const accountTypes85=new Set(['connector','token'])
+ const statusKeys85=groups.flatMap(g=>g[1]).filter(p=>accountTypes85.has(p[5])||p[0]==='githubwrite').map(p=>p[0])
+ function state85(id){return states85[id]||(checking85?'Checking…':'Not checked')}
+ function updateStates85(){for(const e of catalog.querySelectorAll('[data-connection85]')){const value=state85(e.dataset.connection85);e.textContent=value;e.dataset.state=value}const summary=catalog.querySelector('.pluginOverview85 span');if(summary){const values=statusKeys85.map(state85);const unknown=values.filter(x=>['Unavailable','Sign in required','Not checked'].includes(x)).length;summary.textContent=checking85?'Checking account connections…':unknown===values.length?'Connection status unavailable; sign in or refresh.':values.filter(x=>x==='Connected').length+' / '+values.length+' account connections active · '+values.filter(x=>x==='Setup required').length+' need app setup'+(unknown?' · '+unknown+' unverified':'')}}
+ async function refreshStatus85(){const epoch=++statusEpoch85;checking85=true;states85={};updateStates85();try{const value=await window.NoxPlugin85?.status();if(epoch===statusEpoch85&&plugins.open)states85=value||{}}catch{states85={}}finally{if(epoch===statusEpoch85){checking85=false;updateStates85()}}}
  function connection(){closeDay(plugins);by('connectedApps').showModal()}
  function favorite(id){favorites=favorites.includes(id)?favorites.filter(x=>x!==id):[...favorites,id];if(!temporary)try{localStorage.setItem(favoriteKey,JSON.stringify(favorites))}catch{}renderCatalog()}
  function pluginCard(data){
   const [id,name,desc,logo,color,type,fn]=data,row=el('div','','pluginRow62')
   const icon=el('span',logo,'pluginIcon62');icon.style.background=color
   const body=el('div','','pluginText62');body.append(el('strong',name),el('small',desc))
-  const controls=el('div','','pluginActions62'),status=el('small',type==='planned'?'Coming later':(type==='connector'||type==='token')?'Setup may be required':type==='companion'?'Local companion':favorites.includes(id)?'My tools':'Built in','pluginStatus62')
+  const controls=el('div','','pluginActions62'),status=el('small',type==='planned'?'Coming later':(accountTypes85.has(type)||id==='githubwrite')?state85(id):type==='companion'?'Local companion':favorites.includes(id)?'My tools':'Built in','pluginStatus62')
+  if(accountTypes85.has(type)||id==='githubwrite'){status.dataset.connection85=id;status.dataset.state=state85(id)}
   controls.append(status)
   if(type==='connector'){
-   const b=button('+',connection,'pluginAdd62');b.setAttribute('aria-label','Manage '+name);b.title='Open existing connection controls';controls.append(b)
+   const b=button('+',()=>{closeDay(plugins);window.NoxConnections85?.open(id)},'pluginAdd62');b.setAttribute('aria-label','Manage '+name);b.title='Open existing connection controls';controls.append(b)
   }else if(type==='token'){
    const b=button('+',direct(plugins,()=>window.NoxTokens83?.open(id)),'pluginAdd62');b.setAttribute('aria-label','Manage '+name);controls.append(b)
   }else if(type==='builtin'){
@@ -202,6 +208,7 @@
   }
   tabs.append(button(showMine?'Show all':'Manage',()=>{showMine=!showMine;tab='plugins';query='';renderCatalog()},'manage62'),button('Connections',connection,'minimal62'))
   wrap.append(head,tabs)
+  if(tab==='plugins'){const overview=el('div','','pluginOverview85');const summary=el('span','Checking account connections…');summary.setAttribute('role','status');overview.append(summary,button('Refresh status',refreshStatus85));wrap.append(overview)}
   if(addOpen){
    const options=el('div','','pluginAddMenu62')
    options.append(button('Browse built-in tools',()=>{tab='plugins';query='Nox built-in';showMine=false;addOpen=false;renderCatalog()}),button('Create custom skill',()=>action(plugins,'Explore GPTs')),button('Connect supported app',connection))
@@ -209,7 +216,7 @@
   }
   const results=el('div','','pluginResults62');wrap.append(results);catalog.append(wrap)
   search.oninput=()=>{query=search.value.trim().toLowerCase();renderResults(results)}
-  renderResults(results)
+  renderResults(results);updateStates85()
  }
  function showPage(d){
   if(busy||reading)return notice('Wait for the current task to finish.')
@@ -217,7 +224,7 @@
   const side=by('side');document.documentElement.style.setProperty('--workspaceInset62',side.hidden?'0px':side.getBoundingClientRect().width+'px')
   if(mobile()){if(!d.open)d.showModal()}else if(!d.open)d.show()
   by(d===space?'spaceBtn21':'pluginsBtn21').classList.add('activeWorkspace62')
-  if(d===space){if(shown)spaceDashboard();else spaceWelcome()}else{tab='plugins';query='';showMine=false;addOpen=false;renderCatalog()}
+  if(d===space){if(shown)spaceDashboard();else spaceWelcome()}else{tab='plugins';query='';showMine=false;addOpen=false;renderCatalog();refreshStatus85()}
  }
  by('spaceBtn21').onclick=()=>showPage(space)
  by('pluginsBtn21').onclick=()=>showPage(plugins)

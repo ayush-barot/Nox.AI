@@ -32,7 +32,8 @@ with sync_playwright() as p:
   expect(panel).to_contain_text('Airtable · Connected')
   panel.get_by_role('button',name='View metadata').click();expect(panel).to_contain_text('Test base')
   panel.get_by_role('button',name='Disconnect local session').click();expect(panel).to_contain_text('Airtable · Not connected')
-  assert calls==['status','connect','status','list','disconnect','status'],calls
+  assert [x for x in calls if x!='status']==['connect','list','disconnect'],calls
+  assert calls.count('status')>=3
   assert 'test_token_just_a_fixture' not in page.evaluate('JSON.stringify(localStorage)')
   assert panel.evaluate('(e)=>e.scrollWidth<=e.clientWidth+1')
   assert not errors,errors

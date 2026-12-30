@@ -2760,10 +2760,11 @@ window.Nox41=(()=>{
  control(apps47,'More account plugins',()=>{apps47.close();window.NoxTokens83?.open()})
  const linked47=el(apps47,'section');linked47.id='permissionReview77'
  el(linked47,'h3','Connection permissions')
- el(linked47,'p','Review requested scopes before connecting. Metadata is read only when you choose View metadata; it is not added to chat prompts. Local connection expires within one hour. Disconnect here does not revoke provider consent.')
+ el(linked47,'p','Review requested scopes before connecting. Metadata is read only when you choose View metadata. No automatic addition to chat; you may explicitly select items for a reviewed draft. Local connection expires within one hour. Disconnect here does not revoke provider consent.')
  const appState47=el(linked47,'p');appState47.setAttribute('role','status')
  const buttons47=el(linked47,'div'),out47=el(linked47,'div')
- let epoch47=0,readEpoch47=0
+ let epoch47=0,readEpoch47=0,focusedApp85=null
+ window.NoxConnections85={open(name=null){focusedApp85=name;apps47.showModal()}}
  async function connection47(op,name){
   if(!cloudAccess||!cloudEligible()||!cloudConsent)throw Error('Open a regular Cloud AI chat and sign in first.')
   const r=await fetch('/api/chat',{method:'POST',headers:{'content-type':'application/json','x-nox-session-action':'apps47'},body:JSON.stringify({op,name}),signal:AbortSignal.timeout(22000)})
@@ -2778,7 +2779,9 @@ window.Nox41=(()=>{
    const {apps,permissions={}}=await connection47('status')
    if(turn!==epoch47||!apps47.open)return
    appState47.textContent=''
+   if(focusedApp85)control(buttons47,'Show all account connections',()=>{focusedApp85=null;refresh47()})
    for(const [name,label] of Object.entries({calendar:'Google Calendar',gmail:'Gmail',drive:'Google Drive',outlookcal:'Outlook Calendar',outlook:'Outlook Email',teams:'Microsoft Teams',linkedin:'LinkedIn',github:'GitHub'})){
+    if(focusedApp85&&focusedApp85!==name)continue
     const info=permissions[name]||{},row=el(buttons47,'div');row.className='permCard77'
     el(row,'strong',label+' · '+(apps[name]||'Unavailable'))
     el(row,'p',info.data||'Permission details unavailable; refresh Nox.')
@@ -2804,8 +2807,7 @@ window.Nox41=(()=>{
        const {items}=await connection47('list',name)
        if(!apps47.open||turn!==epoch47||read!==readEpoch47)return
        out47.replaceChildren();el(out47,'h4',label+' · read-only metadata')
-       if(!items.length)el(out47,'p','No results.')
-       for(const value of items)el(out47,'p',String(value).slice(0,480))
+       window.NoxPlugin85?.render(out47,label,items,apps47)
       }catch(e){if(apps47.open&&turn===epoch47&&read===readEpoch47){out47.replaceChildren();el(out47,'p',e.message)}}
      })
      control(row,'Disconnect local session',async()=>{if(!confirm('Disconnect '+label+' from this browser? This does not revoke access at the provider.'))return;readEpoch47++;out47.replaceChildren();await connection47('disconnect',name);await refresh47();appState47.textContent='Disconnected locally. Manage or revoke the grant in the provider’s own account settings.'})
@@ -2817,7 +2819,7 @@ window.Nox41=(()=>{
    }
   }catch(e){if(turn===epoch47&&apps47.open)appState47.textContent=e.message}
  }
- new MutationObserver(()=>{if(apps47.open)refresh47();else{epoch47++;readEpoch47++;buttons47.replaceChildren();out47.replaceChildren()}}).observe(apps47,{attributes:true,attributeFilter:['open']})
+ new MutationObserver(()=>{if(apps47.open)refresh47();else{epoch47++;readEpoch47++;focusedApp85=null;buttons47.replaceChildren();out47.replaceChildren()}}).observe(apps47,{attributes:true,attributeFilter:['open']})
  control($('account'),'Private connections',()=>{$('account').close();apps47.showModal()})
  if(location.hash.startsWith('#connections-')){
   const denied=location.hash==='#connections-failed'
@@ -3657,7 +3659,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='76',account=$('account')
+ const build='77',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
@@ -4556,7 +4558,7 @@ body.workPreview61 main{margin-right:min(51vw,840px)}
 }
 @media(prefers-reduced-motion:reduce){.spaceFloat62{animation:none}}
 </style>
-<script src="workspace62.js?v=76"></script>
+<script src="workspace62.js?v=77"></script>
 
 <script src="mobile63.js?v=56"></script>
 
@@ -4689,7 +4691,7 @@ body.workPreview61 main{margin-right:min(51vw,840px)}
 </style>
 <script src="github-write82.js?v=74"></script>
 
-<script src="connector-tokens83.js?v=75"></script>
+<script src="connector-tokens83.js?v=77"></script>
 <style>
 #tokens83{width:min(720px,94vw);max-height:90dvh}
 #tokens83 header{position:sticky;top:0;background:var(--card);display:flex;align-items:center;justify-content:space-between;z-index:3}
@@ -4706,3 +4708,8 @@ body.workPreview61 main{margin-right:min(51vw,840px)}
 @media(max-width:700px){.noxStudio84[open]{position:fixed!important;inset:var(--phoneY,0px) 0 auto!important;width:100%!important;max-width:none!important;height:var(--phoneH,100dvh)!important;max-height:none!important;margin:0!important;border:0!important;border-radius:0!important;padding:15px;overflow-y:auto}}
 </style>
 <script src="creative84.js?v=76"></script>
+
+<style>
+.pluginOverview85{border:1px solid var(--line);padding:10px 12px;border-radius:12px;margin:12px 0;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.pluginOverview85 button{min-height:38px}.pluginStatus62[data-state="Connected"]{color:#2fa976;font-weight:700}.metadataPick85{border:1px solid var(--line);border-radius:12px;padding:10px;min-width:0}.metadataPick85 label{display:flex!important;align-items:flex-start;gap:9px;padding:8px 0;overflow-wrap:anywhere}.metadataPick85 input[type=checkbox]{width:18px!important;height:18px!important;flex:0 0 18px;margin:3px 0!important}.metadataPick85 label span{min-width:0}.metadataPick85 button{min-height:44px}
+</style>
+<script src="plugin-center85.js?v=77"></script>

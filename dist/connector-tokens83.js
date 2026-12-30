@@ -10,7 +10,7 @@
  const head=make('header','',d);make('h2','Account plugins',head)
  const button=(text,parent,fn)=>{const b=make('button',text,parent);b.type='button';b.onclick=fn;return b}
  const close=button('Close',head,()=>{if(!locked)d.close()})
- make('p','Connect only an account you control. Access tokens stay in an encrypted 30-minute Nox session; the AI model never receives tokens or data. The app uses only the listed read endpoints. No sending, editing or deletion.',d)
+ make('p','Connect only an account you control. Access tokens stay in an encrypted 30-minute Nox session; tokens never reach the AI model. Metadata can be selected for a draft only if you choose. The app uses only the listed read endpoints. No sending, editing or deletion.',d)
  const list=make('div','',d),status=make('p','',d);status.setAttribute('role','status')
  let locked=false,epoch=0,target=null
  async function call(b){const r=await fetch('/api/connector-tokens',{method:'POST',headers:{'content-type':'application/json','x-nox-connector':'83'},body:JSON.stringify(b),signal:AbortSignal.timeout(20000)});const v=await r.json();if(!r.ok)throw Error(v.error||'Provider unavailable.');return v}
@@ -28,7 +28,7 @@
    if(c?.connected){
     make('p','Session expires '+new Date(c.expiresAt).toLocaleTimeString(),row)
     const output=make('div','',row)
-    button('View metadata',row,()=>run(async()=>{output.replaceChildren();const result=await call({op:'list',provider:id});make('p',result.items.length?'Read-only names':'No results.',output);for(const s of result.items)make('p',s,output)}))
+    button('View metadata',row,()=>run(async()=>{output.replaceChildren();const result=await call({op:'list',provider:id});make('p','Read-only names',output);window.NoxPlugin85?.render(output,name,result.items,d)}))
     button('Disconnect local session',row,()=>run(async()=>{if(!confirm('Disconnect '+name+' from Nox? Revoke the token in the provider’s settings separately.'))return;await call({op:'disconnect',provider:id});await refresh()}))
    }else{
     const token=make('input','',row);token.type='password';token.autocomplete='off';token.setAttribute('aria-label',name+' access token');token.placeholder='Paste scoped access token inside Nox'
