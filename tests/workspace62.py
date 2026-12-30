@@ -36,7 +36,7 @@ with sync_playwright() as p:
   click_tab('pluginsBtn21')
   catalog=page.locator('#plugins21');expect(catalog.get_by_role('heading',name='Popular')).to_be_visible();expect(catalog.get_by_role('heading',name='Nox built-in tools')).to_be_visible()
   search=catalog.get_by_role('searchbox',name='Search plugins and skills')
-  search.fill('Google Calendar');expect(catalog.get_by_role('button',name='Google Calendar unavailable')).to_be_disabled();expect(catalog.get_by_text('Gmail',exact=True)).to_have_count(0)
+  search.fill('Google Calendar');expect(catalog.get_by_role('button',name='Manage Google Calendar')).to_be_visible();expect(catalog.get_by_text('Gmail',exact=True)).to_have_count(0)
   search.fill('Gmail');expect(catalog.get_by_role('button',name='Manage Gmail')).to_be_visible()
   search.fill('Website builder');expect(catalog.get_by_role('button',name='Add Website builder to My tools')).to_be_visible()
   catalog.get_by_role('button',name='Add Website builder to My tools').click()
@@ -49,7 +49,7 @@ with sync_playwright() as p:
   click_tab('pluginsBtn21');expect(catalog.get_by_role('searchbox')).to_be_visible()
   catalog.get_by_role('button',name='Manage',exact=True).click();expect(catalog.get_by_role('button',name='Open Website builder')).to_be_visible()
   assert not [e for e in errors if 'Service worker is disabled' not in e],errors
-  print(w,'PASS Space welcome, dashboard, real Library, plugin search, unavailable connector, favorites, skills and back navigation',flush=True)
+  print(w,'PASS Space welcome, dashboard, real Library, plugin search, available connector, favorites, skills and back navigation',flush=True)
   ctx.close()
  browser.close()
 server.shutdown()

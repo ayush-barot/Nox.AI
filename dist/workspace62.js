@@ -104,13 +104,14 @@
  // imply a connection, write access or provider availability without checking.
  const groups=[
   ['Popular',[
-   ['calendar','Google Calendar','Calendar integration not available yet','31','#4285f4','planned'],
+   ['calendar','Google Calendar','Upcoming event titles; OAuth setup required','31','#4285f4','connector'],
    ['gmail','Gmail','Inbox subjects and senders, when configured','M','#ea4335','connector'],
-   ['outlookcal','Outlook Calendar','Calendar integration not available yet','O','#0078d4','planned'],
+   ['outlookcal','Outlook Calendar','Upcoming event titles; OAuth setup required','O','#0078d4','connector'],
    ['drive','Google Drive','Recent file names, when configured','△','#34a853','connector'],
-   ['outlook','Outlook Email','Email integration not available yet','O','#0078d4','planned'],
-   ['teams','Microsoft Teams','Teams integration not available yet','T','#6264a7','planned'],
+   ['outlook','Outlook Email','Inbox subject and sender metadata; OAuth setup required','O','#0078d4','connector'],
+   ['teams','Microsoft Teams','Joined team names; work/school OAuth setup required','T','#6264a7','connector'],
    ['github','GitHub','Public lookup; public account repository metadata if connected','GH','#20242c','connector'],
+   ['githubwrite','GitHub commit and push','Review and push files to selected repositories','GH','#20242c','builtin',()=>window.NoxGit82?.open()],
    ['linkedin','LinkedIn','Connected profile name, when configured','in','#0a66c2','connector']]],
   ['Nox built-in tools',[
    ['web','Website builder','Create and preview websites in chat','W','#ef784f','builtin',()=>window.NoxWork61?.openPanel()],
@@ -131,11 +132,11 @@
    ['agent','AI agent planner','Requires the optional local companion','A','#68778a','companion',()=>action(plugins,'AI agent planner')]]],
   ['New & noteworthy',[
    ['marketing','Marketing','Campaign workflows not integrated yet','M','#2babc8','planned'],
-   ['airtable','Airtable','External tables not integrated yet','A','#f6a800','planned'],
+   ['airtable','Airtable','Accessible base names via scoped token','A','#f6a800','token'],
    ['creative','Creative tools','Native video generation not available','✦','#d75e45','planned'],
-   ['survey','SurveyMonkey','Survey integration not available yet','S','#00bf6f','planned'],
-   ['dropbox','Dropbox','Storage integration not available yet','D','#0061ff','planned'],
-   ['hubspot','HubSpot','CRM integration not available yet','H','#ff7a59','planned']]],
+   ['survey','SurveyMonkey','Survey names via scoped token; account requirements apply','S','#00bf6f','token'],
+   ['dropbox','Dropbox','Root file and folder names via scoped token','D','#0061ff','token'],
+   ['hubspot','HubSpot','Company names via scoped token','H','#ff7a59','token']]],
  ]
  const favoriteKey=ns+'nox.plugins62.favorites'
  let favorites=[]
@@ -147,10 +148,12 @@
   const [id,name,desc,logo,color,type,fn]=data,row=el('div','','pluginRow62')
   const icon=el('span',logo,'pluginIcon62');icon.style.background=color
   const body=el('div','','pluginText62');body.append(el('strong',name),el('small',desc))
-  const controls=el('div','','pluginActions62'),status=el('small',type==='planned'?'Coming later':type==='connector'?'Setup may be required':type==='companion'?'Local companion':favorites.includes(id)?'My tools':'Built in','pluginStatus62')
+  const controls=el('div','','pluginActions62'),status=el('small',type==='planned'?'Coming later':(type==='connector'||type==='token')?'Setup may be required':type==='companion'?'Local companion':favorites.includes(id)?'My tools':'Built in','pluginStatus62')
   controls.append(status)
   if(type==='connector'){
    const b=button('+',connection,'pluginAdd62');b.setAttribute('aria-label','Manage '+name);b.title='Open existing connection controls';controls.append(b)
+  }else if(type==='token'){
+   const b=button('+',direct(plugins,()=>window.NoxTokens83?.open(id)),'pluginAdd62');b.setAttribute('aria-label','Manage '+name);controls.append(b)
   }else if(type==='builtin'){
    const open=button('Open',direct(plugins,fn),'minimal62');open.setAttribute('aria-label','Open '+name);controls.append(open)
    const b=button(favorites.includes(id)?'✓':'+',()=>favorite(id),'pluginAdd62');b.setAttribute('aria-label',(favorites.includes(id)?'Remove ':'Add ')+name+(favorites.includes(id)?' from':' to')+' My tools');controls.append(b)

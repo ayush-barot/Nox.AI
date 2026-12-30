@@ -2757,6 +2757,7 @@ window.Nox41=(()=>{
  const description47=apps47.querySelector('p')
  if(description47)description47.textContent='Public GitHub lookup sends repository names and selected public file paths. Account connection permissions are listed below.'
  control(apps47,'GitHub commit and push',()=>{apps47.close();window.NoxGit82?.open()})
+ control(apps47,'More account plugins',()=>{apps47.close();window.NoxTokens83?.open()})
  const linked47=el(apps47,'section');linked47.id='permissionReview77'
  el(linked47,'h3','Connection permissions')
  el(linked47,'p','Review requested scopes before connecting. Metadata is read only when you choose View metadata; it is not added to chat prompts. Local connection expires within one hour. Disconnect here does not revoke provider consent.')
@@ -2777,7 +2778,7 @@ window.Nox41=(()=>{
    const {apps,permissions={}}=await connection47('status')
    if(turn!==epoch47||!apps47.open)return
    appState47.textContent=''
-   for(const [name,label] of Object.entries({gmail:'Gmail',drive:'Google Drive',linkedin:'LinkedIn',github:'GitHub'})){
+   for(const [name,label] of Object.entries({calendar:'Google Calendar',gmail:'Gmail',drive:'Google Drive',outlookcal:'Outlook Calendar',outlook:'Outlook Email',teams:'Microsoft Teams',linkedin:'LinkedIn',github:'GitHub'})){
     const info=permissions[name]||{},row=el(buttons47,'div');row.className='permCard77'
     el(row,'strong',label+' · '+(apps[name]||'Unavailable'))
     el(row,'p',info.data||'Permission details unavailable; refresh Nox.')
@@ -2786,7 +2787,16 @@ window.Nox41=(()=>{
     el(detail,'p','Provider-reported scopes: '+(Array.isArray(info.granted)?info.granted.join(', ')||'None':info.scopeStatus||'Not available'))
     if(Array.isArray(info.extraScopes)&&info.extraScopes.length)el(detail,'p','Additional scopes reported by provider; Nox does not use them: '+info.extraScopes.join(', '))
     if(Number.isFinite(info.expiresAt))el(detail,'p','Local session expires: '+new Date(info.expiresAt).toLocaleString())
-    if(apps[name]==='Setup required'){el(row,'small','Provider setup required; not connected.');continue}
+    if(apps[name]==='Setup required'){
+     el(row,'small','Provider setup required; not connected.')
+     const google=['gmail','drive','calendar'].includes(name),ms=['outlook','outlookcal','teams'].includes(name)
+     const provider=google?'Google':ms?'Microsoft':name==='linkedin'?'LinkedIn':'GitHub'
+     const prefix=provider.toUpperCase()
+     el(detail,'p','Developer setup: register a web OAuth app, enable the requested API and add callback https://nox.devs.surf/api/chat. Set '+prefix+'_CLIENT_ID and '+prefix+'_CLIENT_SECRET in the Nox server environment. Never paste client secrets into chat.')
+     const links={Google:'https://console.cloud.google.com/apis/credentials',Microsoft:'https://entra.microsoft.com/',LinkedIn:'https://www.linkedin.com/developers/apps',GitHub:'https://github.com/settings/developers'}
+     const a=el(detail,'a','Open '+provider+' developer console');a.href=links[provider];a.target='_blank';a.rel='noopener noreferrer'
+     continue
+    }
     if(apps[name]==='Connected'){
      control(row,'View metadata',async()=>{
       const read=++readEpoch47;out47.replaceChildren();el(out47,'p','Reading selected metadata from '+label+'…')
@@ -3647,7 +3657,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='74',account=$('account')
+ const build='75',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
@@ -4546,7 +4556,7 @@ body.workPreview61 main{margin-right:min(51vw,840px)}
 }
 @media(prefers-reduced-motion:reduce){.spaceFloat62{animation:none}}
 </style>
-<script src="workspace62.js?v=69"></script>
+<script src="workspace62.js?v=75"></script>
 
 <script src="mobile63.js?v=56"></script>
 
@@ -4678,3 +4688,12 @@ body.workPreview61 main{margin-right:min(51vw,840px)}
 @media(max-width:700px){#githubWrite82[open]{position:fixed!important;inset:var(--phoneY,0px) 0 auto!important;width:100%!important;max-width:none!important;height:var(--phoneH,100dvh)!important;max-height:none!important;margin:0!important;border:0!important;border-radius:0!important;overflow:auto!important;box-sizing:border-box!important;padding:16px!important}}
 </style>
 <script src="github-write82.js?v=74"></script>
+
+<script src="connector-tokens83.js?v=75"></script>
+<style>
+#tokens83{width:min(720px,94vw);max-height:90dvh}
+#tokens83 header{position:sticky;top:0;background:var(--card);display:flex;align-items:center;justify-content:space-between;z-index:3}
+#tokens83 input{width:100%;box-sizing:border-box;font-size:16px;margin:8px 0}
+#tokens83 button{min-height:44px;margin:4px}
+@media(max-width:700px){#tokens83[open]{position:fixed!important;inset:var(--phoneY,0px) 0 auto!important;width:100%!important;max-width:none!important;height:var(--phoneH,100dvh)!important;max-height:none!important;margin:0!important;border:0!important;border-radius:0!important;box-sizing:border-box;padding:15px;overflow-y:auto}}
+</style>

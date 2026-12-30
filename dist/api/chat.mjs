@@ -126,13 +126,14 @@ export default {async fetch(req){
  const parsed47=new URL(req.url)
  if(parsed47.pathname.startsWith('/api/auth/')||parsed47.searchParams.has('auth52'))return account52(req,(user,h,expires)=>issue52(req,user,h,expires))
  if(req.method==='GET'&&parsed47.searchParams.has('state'))return callbackHandler47(req,parsed47)
- if(req.method==='GET')return reply({cloud:enabled(),authenticated:authenticated(req),syncSession:authenticated(req)?owner47(req):null,account:identity52(req)||null,accessRequired:false,appleSignIn:process.env.NOX_APPLE_LOGIN==='enabled',imageAvailable:imageEnabled(),imageEditing:imageEnabled(),version:'74',setup:enabled()?'ready':(process.env.NOX_ACCESS_CODE||'').length<16?'access-code-missing-or-too-short':'provider-configuration-missing'});
+ if(req.method==='GET')return reply({cloud:enabled(),authenticated:authenticated(req),syncSession:authenticated(req)?owner47(req):null,account:identity52(req)||null,accessRequired:false,appleSignIn:process.env.NOX_APPLE_LOGIN==='enabled',imageAvailable:imageEnabled(),imageEditing:imageEnabled(),version:'75',setup:enabled()?'ready':(process.env.NOX_ACCESS_CODE||'').length<16?'access-code-missing-or-too-short':'provider-configuration-missing'});
  if(req.method!=='POST')return reply({error:'Method not allowed'},405);
  if(req.headers.get('origin')!==new URL(req.url).origin)return reply({error:'Origin denied'},403);
  if(req.headers.get('x-nox-session-action')==='logout'){
   const h=new Headers(headers)
   h.append('set-cookie',cookieName+'=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict')
   h.append('set-cookie','__Host-nox_gitwrite82=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict')
+  for(const name of ['airtable','dropbox','hubspot','survey'])h.append('set-cookie','__Host-nox_meta83_'+name+'=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict')
   for(const key of [...Object.keys(providers47),'pending'])h.append('set-cookie',set47(key,'',0))
   return Response.json({authenticated:false},{headers:h})
  }
@@ -279,12 +280,20 @@ async function sync41(body){
 
 // Authorization code flow. Only server-side requests ever receive provider tokens.
 const providers47={
+ calendar:['GOOGLE','https://accounts.google.com/o/oauth2/v2/auth','https://oauth2.googleapis.com/token','https://www.googleapis.com/auth/calendar.events.owned.readonly'],
+ outlookcal:['MICROSOFT','https://login.microsoftonline.com/common/oauth2/v2.0/authorize','https://login.microsoftonline.com/common/oauth2/v2.0/token','Calendars.ReadBasic'],
+ outlook:['MICROSOFT','https://login.microsoftonline.com/common/oauth2/v2.0/authorize','https://login.microsoftonline.com/common/oauth2/v2.0/token','Mail.ReadBasic'],
+ teams:['MICROSOFT','https://login.microsoftonline.com/organizations/oauth2/v2.0/authorize','https://login.microsoftonline.com/organizations/oauth2/v2.0/token','Team.ReadBasic.All'],
  gmail:['GOOGLE','https://accounts.google.com/o/oauth2/v2/auth','https://oauth2.googleapis.com/token','https://www.googleapis.com/auth/gmail.metadata'],
  drive:['GOOGLE','https://accounts.google.com/o/oauth2/v2/auth','https://oauth2.googleapis.com/token','https://www.googleapis.com/auth/drive.metadata.readonly'],
  linkedin:['LINKEDIN','https://www.linkedin.com/oauth/v2/authorization','https://www.linkedin.com/oauth/v2/accessToken','openid profile'],
  github:['GITHUB','https://github.com/login/oauth/authorize','https://github.com/login/oauth/access_token','']
 }
 const purpose47={
+ calendar:{label:'Google Calendar',data:'Up to 10 upcoming primary calendar event titles and start times; no attendees or edits.'},
+ outlookcal:{label:'Outlook Calendar',data:'Up to 10 basic calendar events over the next seven days; no event bodies or edits.'},
+ outlook:{label:'Outlook Email',data:'Up to 5 inbox subjects and senders; no message bodies or sending.'},
+ teams:{label:'Microsoft Teams',data:'Up to 15 joined team names; no chats, members or posts. Work or school account required.'},
  gmail:{label:'Gmail',data:'Up to 5 inbox message subjects and senders; no message bodies or sending.'},
  drive:{label:'Google Drive',data:'Up to 15 recent file names and modification dates; no file contents or edits.'},
  linkedin:{label:'LinkedIn',data:'Display name from the authorized profile; no messages or posts.'},
@@ -369,7 +378,7 @@ async function connected47(req,body){
   if(new URL(req.url).origin!=='https://nox.devs.surf')return reply({error:'Use the production domain.'},400)
   const state=name+'.'+randomBytes(32).toString('hex'),verifier=name==='linkedin'?'':randomBytes(48).toString('base64url')
   const params=new URLSearchParams({client_id:p.client_id,redirect_uri:callback47,response_type:'code',scope:p.scope,state})
-  if(name==='gmail'||name==='drive')params.set('include_granted_scopes','false')
+  if(['gmail','drive','calendar'].includes(name))params.set('include_granted_scopes','false')
   if(verifier){params.set('code_challenge',digest(verifier).toString('base64url'));params.set('code_challenge_method','S256')}
   const value=seal47(p.client_secret,'pending/'+name,{state,verifier,owner,exp:Date.now()+600000})
   return Response.json({url:p.authorize+'?'+params},{headers:{...headers,'set-cookie':set47('pending',value,600,true)}})
@@ -383,6 +392,24 @@ async function connected47(req,body){
   return r.json()
  }
  try{
+  if(name==='calendar'){
+   const q=new URLSearchParams({timeMin:new Date().toISOString(),maxResults:'10',singleEvents:'true',orderBy:'startTime',fields:'items(summary,start)'})
+   const d=await read('https://www.googleapis.com/calendar/v3/calendars/primary/events?'+q)
+   return reply({items:(d.items||[]).slice(0,10).map(e=>(e.summary||'Untitled event')+' · '+(e.start?.dateTime||e.start?.date||''))})
+  }
+  if(name==='outlookcal'){
+   const q=new URLSearchParams({startDateTime:new Date().toISOString(),endDateTime:new Date(Date.now()+7*86400000).toISOString(),'$top':'10','$select':'subject,start','$orderby':'start/dateTime'})
+   const d=await read('https://graph.microsoft.com/v1.0/me/calendarView?'+q)
+   return reply({items:(d.value||[]).slice(0,10).map(e=>(e.subject||'Untitled event')+' · '+(e.start?.dateTime||'')+' '+(e.start?.timeZone||''))})
+  }
+  if(name==='outlook'){
+   const d=await read('https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messages?$top=5&$select=subject,from')
+   return reply({items:(d.value||[]).slice(0,5).map(e=>(e.from?.emailAddress?.name||'Unknown sender')+' — '+(e.subject||'No subject'))})
+  }
+  if(name==='teams'){
+   const d=await read('https://graph.microsoft.com/v1.0/me/joinedTeams')
+   return reply({items:(d.value||[]).slice(0,15).map(e=>e.displayName||'Unnamed team')})
+  }
   if(name==='gmail'){
    const root='https://gmail.googleapis.com/gmail/v1/users/me/messages'
    const m=await read(root+'?maxResults=5&labelIds=INBOX')
