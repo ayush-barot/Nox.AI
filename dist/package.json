@@ -5,7 +5,7 @@
     "@vercel/functions": "^3.0.0",
     "@sparticuz/chromium": "149.0.0",
     "playwright-core": "^1.60.0",
-    "@neon/auth": "latest",
+    "@neon/auth": "0.10.0",
     "esbuild": "0.25.12"
   },
   "scripts": {

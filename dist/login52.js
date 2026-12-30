@@ -1,0 +1,130 @@
+(()=>{
+'use strict'
+const el=id=>document.getElementById(id)
+const email=()=>el('email').value.trim(), pass=()=>el('password').value, otp=()=>el('otp').value.trim()
+let mode='login',busy=false,client
+const setStatus=s=>el('status').textContent=s
+const show=(id,on)=>el(id).hidden=!on
+function screen(next){
+ mode=next
+ const login=mode==='login',signup=mode==='signup',verify=mode==='verify',reset=mode==='reset',basic=login||signup
+ const [heading,intro,submit]={
+ login:['Welcome back','Log in to continue to Nox.','Log in'],
+ signup:['Create your account','Get started with Nox.','Create account'],
+ verify:['Check your email','Enter the code sent to '+email()+'.','Verify email'],
+ forgot:['Forgot password?','Enter your email to request a reset code.','Send code'],
+ reset:['Reset password','Enter the reset code for '+email()+'.','Update password']
+ }[mode]
+ el('heading').textContent=heading;el('intro').textContent=intro;el('submit').textContent=submit
+ show('panel',true);show('social',basic);show('forgot',login);show('resend',verify||reset)
+ for(const [wrap,id,on] of [['names','name',signup],['emails','email',basic||mode==='forgot'],['codes','otp',verify||reset],['passwords','password',basic||reset]]){
+  show(wrap,on);el(id).disabled=!on;el(id).required=on
+ }
+ el('password').autocomplete=login?'current-password':'new-password'
+ el('password').minLength=login?1:8;el('password').type='password';el('password').value='';el('show').textContent='Show';el('otp').value=''
+ el('passlabel').textContent=reset?'New password':'Password'
+ el('password').placeholder=login?'Enter password':'At least 8 characters'
+ el('hint').textContent=login?'New to Nox?':signup?'Already have an account?':''
+ el('toggle').textContent=login?'Sign up':signup?'Log in':'Back to login'
+ setStatus('')
+}
+async function run(fn){
+ if(busy)return
+ busy=true;setStatus('')
+ const buttons=[...document.querySelectorAll('button:not(:disabled)')]
+ buttons.forEach(b=>b.disabled=true)
+ el('form').setAttribute('aria-busy','true')
+ const initial=mode
+ el('submit').textContent='Please wait…'
+ try{await fn()}catch(e){
+  if(e.code==='EMAIL_NOT_VERIFIED')screen('verify')
+  else setStatus(e.status===429?'Too many attempts. Please try again later.':e.message||'Please try again.')
+ }finally{
+  busy=false
+  buttons.forEach(b=>b.disabled=false)
+  el('form').removeAttribute('aria-busy')
+  if(mode===initial)el('submit').textContent={login:'Log in',signup:'Create account',verify:'Verify email',forgot:'Send code',reset:'Update password'}[mode]
+ }
+}
+async function check(p){
+ const {data,error}=await p
+ if(error)throw error
+ return data
+}
+async function exchange(){
+ const r=await fetch('/api/auth/exchange',{method:'POST',cache:'no-store'})
+ if(!r.ok)return null
+ return r.json()
+}
+async function enter(account){
+ const response=await fetch('/workspace52.txt',{cache:'no-store'})
+ if(!response.ok)throw Error('Unable to open Nox. Please reload.')
+ const html=await response.text()
+ if(!html.startsWith('<!doctype html>'))throw Error('Workspace unavailable. Please reload.')
+ const state=await fetch('/api/chat',{cache:'no-store'}).then(r=>r.json())
+ if(!state.authenticated||state.account!==account.account)throw Error('Please allow cookies and log in again.')
+ window.noxIdentity52=account
+ document.open();document.write(html);document.close()
+}
+async function finish(){
+ const a=await exchange()
+ if(!a)throw Error('Could not confirm your session. Please log in again.')
+ localStorage.setItem('nox.active52',a.account)
+ await enter(a)
+}
+const sendReset=()=>check(client.emailOtp.requestPasswordReset({email:email()}))
+el('toggle').onclick=()=>screen(mode==='login'?'signup':'login')
+el('forgot').onclick=()=>screen('forgot')
+el('show').onclick=()=>{const hide=el('password').type==='text';el('password').type=hide?'password':'text';el('show').textContent=hide?'Show':'Hide'}
+el('resend').onclick=()=>run(async()=>{
+ if(mode==='verify')await check(client.emailOtp.sendVerificationOtp({email:email(),type:'email-verification'}))
+ else await sendReset()
+ setStatus('Check your inbox for a new code.')
+})
+el('retry').onclick=()=>location.reload()
+for(const provider of ['google','apple'])el(provider).onclick=()=>run(async()=>{
+ const data=await check(client.signIn.social({provider,callbackURL:location.origin+'/',disableRedirect:true}))
+ if(!data?.url)throw Error('Sign-in unavailable. Please try email.')
+ const url=new URL(data.url)
+ if(url.protocol!=='https:'||!['accounts.google.com','appleid.apple.com'].includes(url.hostname))throw Error('Unexpected sign-in address.')
+ location.assign(url.href)
+})
+el('form').onsubmit=e=>{
+ e.preventDefault()
+ run(async()=>{
+  if(mode==='forgot'){await sendReset();return screen('reset')}
+  if(mode==='reset'){
+   await check(client.emailOtp.resetPassword({email:email(),otp:otp(),password:pass()}))
+   screen('login');return setStatus('Password updated. Log in with your new password.')
+  }
+  if(mode==='signup'){
+   const name=el('name').value.trim()
+   if(!name)throw Error('Enter your name.')
+   await check(client.signUp.email({email:email(),password:pass(),name}))
+   return screen('verify')
+  }
+  if(mode==='verify')await check(client.emailOtp.verifyEmail({email:email(),otp:otp()}))
+  else await check(client.signIn.email({email:email(),password:pass()}))
+  await finish()
+ })
+}
+async function boot(){
+ const callback=new URLSearchParams(location.search).has('neon_auth_session_verifier')
+ const a=await fetch('/api/chat',{cache:'no-store',signal:AbortSignal.timeout(12000)}).then(r=>r.json())
+ if(!callback&&a.authenticated&&a.account==='legacy')return enter(a)
+ if(!callback&&a.authenticated){
+  const current=await exchange()
+  if(current)return enter(current)
+ }
+ await new Promise((ok,fail)=>{const s=document.createElement('script');s.src='/identity52.js';s.onload=ok;s.onerror=()=>fail(Error('Login service could not load.'));document.head.append(s)})
+ client=window.noxAuthClient
+ if(!client)throw Error('Sign-in unavailable.')
+ if(callback){
+  try{await check(client.getSession());return await finish()}catch{history.replaceState(null,'','/');screen('login');return setStatus('Sign-in did not finish. Please try again.')}
+ }
+ if(!a.authenticated&&await fetch('/api/auth/get-session',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(x=>x?.user?.emailVerified))return finish()
+ screen('login')
+ if(new URLSearchParams(location.search).has('error'))setStatus('Sign-in cancelled or unavailable.')
+}
+boot().catch(e=>{el('intro').textContent='Could not connect to Nox.';setStatus(e.message);show('retry',true)})
+})()

@@ -21,7 +21,7 @@ export async function account52(req,issue){
  const exchange=path==='exchange'
  const target=new URL(base+'/'+(exchange?'get-session':path))
  const headers={'origin':origin,'cookie':cookies(req),'accept':'application/json'}
- for(const k of ['x-neon-auth-session-verifier','x-neon-auth-popup','x-neon-auth-oauth-verifier','x-neon-auth-token','x-neon-auth-client','x-neon-auth-session-data'])if(req.headers.has(k))headers[k]=req.headers.get(k)
+ for(const k of ['x-neon-client-info','x-neon-auth-session-verifier','x-neon-auth-popup','x-neon-auth-oauth-verifier','x-neon-auth-token','x-neon-auth-client','x-neon-auth-session-data'])if(req.headers.has(k))headers[k]=req.headers.get(k)
  url.searchParams.delete('auth52')
  if(!exchange)target.search=url.search
  let body
@@ -30,6 +30,7 @@ export async function account52(req,issue){
   let data
   try{body=await req.text();if(body.length>8192)return fail(413,'Too large');data=JSON.parse(body||'{}')}catch{return fail(400,'Invalid form')}
   if(path==='sign-in/social'&&!['google','apple'].includes(data?.provider))return fail(400,'Unknown provider')
+  if(path==='sign-in/social'&&data.callbackURL!==origin+'/')return fail(400,'Invalid return address')
   headers['content-type']='application/json'
   body=JSON.stringify(data)
  }
