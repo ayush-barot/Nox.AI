@@ -696,7 +696,13 @@ function greeting31(query,preferred='Auto'){
  return ({Hindi:'नमस्ते! आज मैं आपकी क्या मदद करूँ?',Hinglish:'Hello! Batao, aaj main tumhari kya help karun?',Gujarati:'નમસ્તે! આજે હું તમારી શું મદદ કરી શકું?',Marathi:'नमस्कार! आज मी तुम्हाला कशी मदत करू शकतो?'})[preferred]||({ 'good morning':'Good morning! How can I help you today?','good evening':'Good evening! How can I help you?'})[q]||'Hello! How can I help you today?';
 }
 
-async function cloudGenerate(messages,out){
+function encodedDocument52(text){
+ return /(?:JVBERi0|UEsDB[A-Za-z0-9+/]|data:application\/(?:pdf|vnd\.openxmlformats)[^,]*;base64,|%PDF-\d|[A-Za-z0-9+/]{180,}={0,2})/.test(text)
+}
+function documentRequest52(kind,text){
+ return 'Write the actual '+kind.toUpperCase()+' document text for this request. Use the prior messages for any referenced data. Return a title, readable sections and the requested content only. The browser handles file creation. Do not output file bytes, base64, URLs, scripts or Markdown code blocks.\nRequest: '+text.replace(/^\/(pdf|docx)\b\s*/i,'')
+}
+async function cloudGenerate(messages,out,retryingDocument=false){
  if(!cloudEligible())return null;
  let ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),55000),paint=0,completed=false;
  inflight=()=>ctrl.abort();
@@ -706,6 +712,12 @@ async function cloudGenerate(messages,out){
   const base=[{role:'system',content:(dot25?'You are Dot, the user’s personal assistant. ':'You are Nox, a helpful assistant. ')+'Be accurate, never claim external actions you did not take. '+mode24[4]+(bot?.rules?' '+bot.rules.slice(0,1000):'')+' '+languageRule31()+' Put all code in fenced Markdown code blocks with the correct language identifier. For a complete webpage, put its HTML, CSS and JavaScript in one html block when practical.'},...messages.slice(1,-1).filter(m=>typeof m.content==='string').slice(-16),messages.at(-1)];
   const instruction41=Nox41.guide(messages.at(-1).content)
   const latest44=messages.at(-1).content
+  const kind52=Nox41.intent(latest44),document52=['pdf','docx'].includes(kind52)
+  if(document52){
+   base[0].content=base[0].content.split(' Put all code in fenced')[0]
+   base[base.length-1]={role:'user',content:documentRequest52(kind52,latest44)}
+   if(retryingDocument)base[0].content+=' Plain text only. Start directly with a title.'
+  }
   base[0].content+=' Lead with the answer. Respond naturally to the user’s actual goal. Use the previous turns to resolve follow-ups and keep the user’s constraints. Keep simple answers short. For complex tasks give concrete steps and verify any numbers. Do not invent evidence, dates, task completion, or results. If details are essential ask one clear question. Use Markdown headings, lists or tables only when useful.'
   if(replyPreference31()==='Auto'&&/\b(?:mujhei?|mujhe|mujhei|ab|liye|dikhao|hisaab|pehle|bache|chahiye|toh|ky|kuch|krke|tum|raha|aur|mei|mein|mere|meri|mera|kya|kaise|batao|btao|krdo|karna|krna|karo|kro|nahi|nhi|hai|hain|chahiye|chaiye|kitne|kitna|samjhao|bhi|isme|wala|huva|aap)\b/i.test(latest44)&&!/[ऀ-ॿ]/.test(latest44))base[0].content+=' Unless another language or script was explicitly requested, use casual Roman Hinglish in Latin letters throughout, including headings. Avoid Devanagari.'
   base[0].content+=Nox41.memory(messages.at(-1).content)
@@ -729,7 +741,7 @@ async function cloudGenerate(messages,out){
   if(used>16000)throw Error('Cloud message too long. Shorten the prompt.');
   for(let i=base.length-2;i>=2;i-=2){
    const pair=base.slice(i-1,i+1),n=pair.reduce((a,m)=>a+m.content.length,0);
-   if(pair[0].role!=='user'||pair[1].role!=='assistant'||used+n>38000||pair.some(m=>m.content.length>16000))continue;
+   if((document52&&encodedDocument52(pair[1].content))||pair[0].role!=='user'||pair[1].role!=='assistant'||used+n>38000||pair.some(m=>m.content.length>16000))continue;
    context.splice(1,0,...pair);used+=n;
   }
   const resp=await fetch('/api/chat',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({messages:context,deep:multi44||['strange','iron','storm'].includes(mode24[0])||deep40(messages.at(-1).content),maxTokens:instruction41||deep40(latest44)||messages.at(-1).content.startsWith('Write a concise research brief about ')?3000:[512,2048,2304,2600,3000][Number(range24.value)]||1024}),signal:ctrl.signal});
@@ -738,15 +750,22 @@ async function cloudGenerate(messages,out){
   const reader=resp.body.getReader(),decoder=new TextDecoder();let buffer='';
   function handle(line){if(!line.trim())return;const event=JSON.parse(line);
    if(event.type==='provider'){generatedSource=event.name+' · Cloud';waitLine.textContent='';notice('')}
-   if(event.type==='chunk'&&typeof event.text==='string'){const first=!partial;partial+=event.text;if(first)draw();else if(!paint)paint=requestAnimationFrame(draw)}
+   if(event.type==='chunk'&&typeof event.text==='string'){const first=!partial;partial+=event.text;if(document52)return;if(first)draw();else if(!paint)paint=requestAnimationFrame(draw)}
    if(event.type==='done'){completed=true;if(event.truncated)partial+='\n\n*Reply limit reached. Send “continue” to resume.*'}
    if(event.type==='error')throw Error(event.message||'Cloud error');
   }
   try{while(true){const {done,value}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});let i;while((i=buffer.indexOf('\n'))>=0){handle(buffer.slice(0,i));buffer=buffer.slice(i+1)}if(buffer.length>1000000)throw Error('Cloud stream too large')}buffer+=decoder.decode();if(buffer.trim())handle(buffer)}
   finally{try{await reader.cancel()}catch{}reader.releaseLock()}
   if(!completed||!partial.trim())throw Error('Cloud reply incomplete.');
+  if(document52&&encodedDocument52(partial)){
+   partial=''
+   if(retryingDocument)throw Error('Document text unavailable. Please try again.')
+   clearTimeout(timer)
+   return await cloudGenerate(messages,out,true)
+  }
   return partial;
- }finally{clearTimeout(timer);if(paint)cancelAnimationFrame(paint);draw();inflight=null}
+ }catch(e){if(retryingDocument||(['pdf','docx'].includes(Nox41.intent(messages.at(-1).content))&&encodedDocument52(partial)))partial='';throw e}
+ finally{clearTimeout(timer);if(paint)cancelAnimationFrame(paint);draw();inflight=null}
 }
 
 async function generate(messages){
@@ -2830,6 +2849,8 @@ window.Nox41=(()=>{
  control($('imageStudio'),'Live camera questions',()=>{$('imageStudio').close();cam.showModal()})
 
  function intent(q){
+  const explicit=q.match(/^\/(pdf|xlsx|docx|pptx)\b/i)
+  if(explicit)return explicit[1].toLowerCase()
   if(/^\/app\b|^(?:build|create|make|generate).{0,55}multi[- ]file (?:web|app)/i.test(q))return 'app'
   if(!/^\/(?:xlsx|docx|pptx|pdf)\b/i.test(q)){
    if(/^(?:how\b|why\b|what\b|explain\b|tell me\b)|\b(?:kaise|batao|samjhao|tutorial|formula for|shortcut)\b/i.test(q))return ''
@@ -2900,6 +2921,10 @@ window.Nox41=(()=>{
   const kind=intent(q)
   if(!kind)return false
   const text=reply.content
+  if(['pdf','docx'].includes(kind)&&encodedDocument52(text)){
+   el(row,'p','This document was returned as encoded data. Retry to generate readable text.')
+   return true
+  }
   let data
   try{
    if(kind==='app')data=appFiles(text)
@@ -3332,7 +3357,7 @@ window.Nox41=(()=>{
   if(!d.open&&$('q').value.startsWith('Write a concise research brief about '))document.querySelector('form').requestSubmit()
   return true
  }
- return {agent,shortcuts,neural,memory,guide,attach}
+ return {agent,shortcuts,neural,memory,intent,guide,attach}
 })()
 
 </script>
