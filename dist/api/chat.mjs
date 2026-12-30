@@ -126,7 +126,7 @@ export default {async fetch(req){
  const parsed47=new URL(req.url)
  if(parsed47.pathname.startsWith('/api/auth/')||parsed47.searchParams.has('auth52'))return account52(req,(user,h,expires)=>issue52(req,user,h,expires))
  if(req.method==='GET'&&parsed47.searchParams.has('state'))return callbackHandler47(req,parsed47)
- if(req.method==='GET')return reply({cloud:enabled(),authenticated:authenticated(req),syncSession:authenticated(req)?owner47(req):null,account:identity52(req)||null,accessRequired:false,appleSignIn:process.env.NOX_APPLE_LOGIN==='enabled',imageAvailable:imageEnabled(),imageEditing:imageEnabled(),version:'68',setup:enabled()?'ready':(process.env.NOX_ACCESS_CODE||'').length<16?'access-code-missing-or-too-short':'provider-configuration-missing'});
+ if(req.method==='GET')return reply({cloud:enabled(),authenticated:authenticated(req),syncSession:authenticated(req)?owner47(req):null,account:identity52(req)||null,accessRequired:false,appleSignIn:process.env.NOX_APPLE_LOGIN==='enabled',imageAvailable:imageEnabled(),imageEditing:imageEnabled(),version:'69',setup:enabled()?'ready':(process.env.NOX_ACCESS_CODE||'').length<16?'access-code-missing-or-too-short':'provider-configuration-missing'});
  if(req.method!=='POST')return reply({error:'Method not allowed'},405);
  if(req.headers.get('origin')!==new URL(req.url).origin)return reply({error:'Origin denied'},403);
  if(req.headers.get('x-nox-session-action')==='logout'){
@@ -283,6 +283,19 @@ const providers47={
  linkedin:['LINKEDIN','https://www.linkedin.com/oauth/v2/authorization','https://www.linkedin.com/oauth/v2/accessToken','openid profile'],
  github:['GITHUB','https://github.com/login/oauth/authorize','https://github.com/login/oauth/access_token','']
 }
+const purpose47={
+ gmail:{label:'Gmail',data:'Up to 5 inbox message subjects and senders; no message bodies or sending.'},
+ drive:{label:'Google Drive',data:'Up to 15 recent file names and modification dates; no file contents or edits.'},
+ linkedin:{label:'LinkedIn',data:'Display name from the authorized profile; no messages or posts.'},
+ github:{label:'GitHub',data:'Up to 30 public repositories and default branch names; no private repositories or writes.'}
+}
+const splitScope47=s=>typeof s==='string'?Array.from(new Set(s.split(/[\s,]+/).filter(Boolean))).slice(0,40):null
+function scopeInfo47(name,auth){
+ const requested=splitScope47(providers47[name][3])||[],granted=Array.isArray(auth?.scopes)?auth.scopes:null
+ return {...purpose47[name],requested,granted,expiresAt:Number.isFinite(auth?.exp)?auth.exp:null,
+  scopeStatus:!auth?'Not authorized':granted===null?'Provider did not report scopes':requested.every(v=>granted.includes(v))?'Requested scopes reported':'Requested scopes not fully reported',
+  extraScopes:granted===null?null:granted.filter(v=>!requested.includes(v))}
+}
 const callback47='https://nox.devs.surf/api/chat'
 function app47(name){
  if(!Object.hasOwn(providers47,name))return null
@@ -324,26 +337,38 @@ async function callbackHandler47(req,url){
   if(pending.verifier)form.set('code_verifier',pending.verifier)
   const r=await fetch(p.exchange,{method:'POST',body:form,headers:{accept:'application/json'},signal:AbortSignal.timeout(12000),redirect:'error'})
   const result=await r.json()
-  if(!r.ok||!result.access_token)return finish('failed')
-  const ttl=Math.min(3600,Number(result.expires_in)||3600)
-  const value=seal47(p.client_secret,name+'/'+pending.owner,{token:result.access_token,exp:Date.now()+ttl*1000})
+  if(!r.ok||typeof result.access_token!=='string'||!result.access_token||result.access_token.length>3000)return finish('failed')
+  const reported=splitScope47(result.scope)
+  const requested=splitScope47(p.scope)||[]
+  // When a provider explicitly reports an incomplete grant, don't use it.
+  if(reported!==null&&!requested.every(v=>reported.includes(v)))return finish('failed')
+  const expires=result.expires_in==null?3600:Number(result.expires_in)
+  if(!Number.isFinite(expires)||expires<=0)return finish('failed')
+  const ttl=Math.max(1,Math.min(3600,Math.floor(expires)))
+  const value=seal47(p.client_secret,name+'/'+pending.owner,{token:result.access_token,scopes:reported,exp:Date.now()+ttl*1000})
   if(value.length>3750)return finish('failed')
   return finish(name,set47(name,value,ttl))
  }catch{return finish('failed')}
 }
 async function connected47(req,body){
  const name=body.name,p=app47(name),owner=owner47(req)
- if(body.op==='status')return reply({apps:Object.fromEntries(Object.keys(providers47).map(k=>{
-  const config=app47(k)
-  return [k,!config?'Setup required':unseal47(config.client_secret,k+'/'+owner,cookie47(req,k))?'Connected':'Connect']
- }))})
+ if(body.op==='status'){
+  const apps={},permissions={}
+  for(const k of Object.keys(providers47)){
+   const config=app47(k),auth=config?unseal47(config.client_secret,k+'/'+owner,cookie47(req,k)):null
+   apps[k]=!config?'Setup required':auth?'Connected':'Connect'
+   permissions[k]={...scopeInfo47(k,auth),status:apps[k],localSessionOnly:true}
+  }
+  return reply({apps,permissions})
+ }
+ if(!Object.hasOwn(providers47,name))return reply({error:'Unknown provider.'},400)
+ if(body.op==='disconnect')return Response.json({ok:true,providerRevoked:false},{headers:{...headers,'set-cookie':set47(name,'',0)}})
  if(!p)return reply({error:'Provider credentials are not configured.'},503)
- if(body.op==='disconnect')return Response.json({ok:true},{headers:{...headers,'set-cookie':set47(name,'',0)}})
  if(body.op==='start'){
   if(new URL(req.url).origin!=='https://nox.devs.surf')return reply({error:'Use the production domain.'},400)
   const state=name+'.'+randomBytes(32).toString('hex'),verifier=name==='linkedin'?'':randomBytes(48).toString('base64url')
   const params=new URLSearchParams({client_id:p.client_id,redirect_uri:callback47,response_type:'code',scope:p.scope,state})
-  if(!p.scope)params.delete('scope')
+  if(name==='gmail'||name==='drive')params.set('include_granted_scopes','false')
   if(verifier){params.set('code_challenge',digest(verifier).toString('base64url'));params.set('code_challenge_method','S256')}
   const value=seal47(p.client_secret,'pending/'+name,{state,verifier,owner,exp:Date.now()+600000})
   return Response.json({url:p.authorize+'?'+params},{headers:{...headers,'set-cookie':set47('pending',value,600,true)}})
@@ -360,7 +385,7 @@ async function connected47(req,body){
   if(name==='gmail'){
    const root='https://gmail.googleapis.com/gmail/v1/users/me/messages'
    const m=await read(root+'?maxResults=5&labelIds=INBOX')
-   return reply({items:await Promise.all((m.messages||[]).map(async item=>{
+   return reply({items:await Promise.all((m.messages||[]).slice(0,5).map(async item=>{
     const mail=await read(root+'/'+encodeURIComponent(item.id)+'?format=metadata&metadataHeaders=From&metadataHeaders=Subject')
     const header=n=>mail.payload?.headers?.find(h=>h.name.toLowerCase()===n)?.value||''
     return header('from')+' — '+header('subject')
@@ -368,14 +393,14 @@ async function connected47(req,body){
   }
   if(name==='drive'){
    const d=await read('https://www.googleapis.com/drive/v3/files?pageSize=15&orderBy=modifiedTime%20desc&q=trashed%3Dfalse&fields=files(name,modifiedTime)')
-   return reply({items:d.files.map(f=>f.name+' · '+f.modifiedTime)})
+   return reply({items:(d.files||[]).slice(0,15).map(f=>f.name+' · '+f.modifiedTime)})
   }
   if(name==='linkedin'){
    const l=await read('https://api.linkedin.com/v2/userinfo')
    return reply({items:[l.name||[l.given_name,l.family_name].join(' ')]})
   }
-  const repos=await read('https://api.github.com/user/repos?visibility=private&per_page=30&sort=updated')
-  return reply({items:repos.map(repo=>repo.full_name+' · '+repo.default_branch)})
+  const repos=await read('https://api.github.com/user/repos?visibility=public&per_page=30&sort=updated')
+  return reply({items:repos.filter(repo=>repo.private===false&&typeof repo.full_name==='string').slice(0,30).map(repo=>repo.full_name+' · '+repo.default_branch)})
  }catch{return reply({error:'Provider request failed. Check permissions or reconnect.'},502)}
 }
 

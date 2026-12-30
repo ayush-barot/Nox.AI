@@ -110,7 +110,7 @@
    ['drive','Google Drive','Recent file names, when configured','△','#34a853','connector'],
    ['outlook','Outlook Email','Email integration not available yet','O','#0078d4','planned'],
    ['teams','Microsoft Teams','Teams integration not available yet','T','#6264a7','planned'],
-   ['github','GitHub','Public lookup; private repo metadata if connected','GH','#20242c','connector'],
+   ['github','GitHub','Public lookup; public account repository metadata if connected','GH','#20242c','connector'],
    ['linkedin','LinkedIn','Connected profile name, when configured','in','#0a66c2','connector']]],
   ['Nox built-in tools',[
    ['web','Website builder','Create and preview websites in chat','W','#ef784f','builtin',()=>window.NoxWork61?.openPanel()],
