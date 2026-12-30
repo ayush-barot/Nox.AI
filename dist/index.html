@@ -55,7 +55,7 @@ dialog{width:min(440px,94vw);border:1px solid var(--line);background:var(--card)
 </style>
 <dialog id="codePreview33"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Website preview</h2><button type="button" id="closePreview33">Close</button></div><small>Isolated preview. External assets and requests are restricted. Run only code you trust.</small><div id="previewHost33"></div></dialog>
 <form><div id="imageRefs35" hidden aria-label="Attached images"></div><div id="imageNotice35" hidden role="status"></div><div id=ragOptions hidden><label style="font-size:13px;width:fit-content"><input type=checkbox id=semantic>Meaning search · extra model download</label></div><small id=label></small><button type=button hidden id=remove>×</button><textarea id=q enterkeyhint="send" spellcheck="true" autocorrect="on" autocapitalize="sentences" aria-label="Ask anything" rows=1 placeholder="Work with Nox" maxlength=6000 required></textarea><footer>
-<button type=button id=plus title="Add files and more" data-i=plus></button><input id=file multiple type=file hidden accept=".md,.txt,.csv,.pdf,.json,.py,.js,.html,.png,.jpg,.jpeg,.webp,.gif,.docx,.xlsx">
+<button type=button id=plus title="Add files and more" data-i=plus></button><input id=file multiple type=file hidden accept=".md,.txt,.csv,.pdf,.json,.py,.js,.html,.png,.jpg,.jpeg,.webp,.gif,.docx,.xlsx,.pptx">
 <button type=button id=tools data-i=tools>Tools</button><button type=button id=wiki data-i=globe title="Search Wikipedia">Search<span class=wide>Wikipedia</span></button>
 <button type=button id=stats hidden>Analyze CSV</button><select id=model hidden aria-label="Model"></select><button id=pick24 type=button aria-expanded=false aria-controls=speed24><span>Default</span></button><button type=button id=refresh title="Model manager" data-i=info></button><button type=button id=mic title="Dictate" data-i=mic></button><button type=button id=voiceOpen data-i=mic title="Voice chat">Voice</button><button type=button id=stop title="Stop generating" hidden data-i=stop></button><button id=send title="Send message" data-i=send></button></footer></form>
 <div id="workbar34" aria-label="Workspace tools" hidden>
@@ -1210,38 +1210,48 @@ $('mic').onclick=()=>{
  recognition.onerror=()=>notice('Dictation unavailable. Check microphone permissions.')
  recognition.start();$('mic').textContent='End mic'
 }
-$('file').onchange=async()=>{
- let files=[...$('file').files];if(!files.length||busy||reading)return;if(files.length>8)return notice('Select up to 8 files.')
- if(files.some(f=>/\.(png|jpe?g|webp|gif)$/i.test(f.name))){if(!files.every(f=>/\.(png|jpe?g|webp|gif)$/i.test(f.name)))return notice('Attach images or documents separately.');return await attachImages35(files)}
- clearFile();reading=true;notice('Reading file…')
+async function attachFiles64(files){
+ if(!files.length||busy||reading)return
+ const reject=message=>{notice(message+' Existing attachments kept.');$('file').value=''}
+ if(files.length>8)return reject('Select up to 8 files.')
+ if(files.some(f=>!f.size||f.size>10000000)||files.reduce((n,f)=>n+f.size,0)>30000000)return reject('Files must be nonempty, at most 10 MB each and 30 MB total.')
+ const images=files.map(f=>/\.(png|jpe?g|webp|gif)$/i.test(f.name)||/^image\/(png|jpeg|webp|gif)$/i.test(f.type))
+ if(images.some(Boolean)){if(!images.every(Boolean))return reject('Attach images or documents separately.');return await attachImages35(files)}
+ if(files.some(f=>!/\.(pdf|docx|xlsx|pptx|txt|csv|md|json|py|js|html)$/i.test(f.name)))return reject('Unsupported file. Choose PDF, Word, Excel, PowerPoint, text, CSV, JSON, JS, Python, HTML or images.')
+ reading=true;notice('Reading file…')
  try{
- let batch=[],warnings=[];for(let f of files){doc='';let before=batch.length
- if(f.size>10000000)throw Error('Maximum file size is 10 MB.')
+ let batch=[],warnings=[],total=0
+ for(let f of files){let extracted='',before=batch.length
  if(/\.pdf$/i.test(f.name)){
  const pdf=await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs')
  pdf.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs'
- let file=await pdf.getDocument({data:await f.arrayBuffer(),isEvalSupported:false}).promise
- if(file.numPages>100)warnings.push(f.name+': first 100 of '+file.numPages+' pages only');
+ const file=await pdf.getDocument({data:await f.arrayBuffer(),isEvalSupported:false}).promise
+ try{
+ if(file.numPages>100)warnings.push(f.name+': first 100 of '+file.numPages+' pages only')
  for(let i=1;i<=Math.min(100,file.numPages);i++){
  let page=await file.getPage(i);notice('Reading page '+i)
- let txt=(await page.getTextContent()).items.map(v=>v.str).join(' ')
- if(txt.trim())batch.push({name:f.name,page:i,text:txt})
+ const txt=(await page.getTextContent()).items.map(v=>v.str).join(' ')
+ if(txt.trim()){total+=txt.length;if(total>2000000)throw Error('Over 2 million characters. Select fewer files.');batch.push({name:f.name,page:i,text:txt})}
+ page.cleanup()
  }
- await file.destroy()
- }else if(/\.(docx|xlsx)$/i.test(f.name)){batch.push(...await NoxOffice.extract(await f.arrayBuffer(),f.name));warnings.push(f.name+': extracted text and cached cell values only; formatting, images and formulas are not evaluated')
- }else if(/\.(png|jpe?g)$/i.test(f.name)){
- notice('Reading English image text…')
- const {createWorker}=await import('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/+esm')
- let w=await createWorker('eng')
- try{doc=(await w.recognize(f)).data.text}finally{await w.terminate()}
- }else if(/\.(txt|csv|md|json|py|js|html)$/i.test(f.name))doc=await f.text()
- if(doc.trim())batch.push({name:f.name,text:doc})
+ }finally{await file.destroy()}
+ }else if(/\.(docx|xlsx|pptx)$/i.test(f.name)){
+ const rows=await NoxOffice.extract(await f.arrayBuffer(),f.name);for(const row of rows){total+=row.text.length;if(total>2000000)throw Error('Over 2 million characters. Select fewer files.');batch.push(row)}
+ warnings.push(f.name+': extracted text only; formatting, images and live formulas are not evaluated')
+ }else extracted=await f.text()
+ if(extracted.trim()){total+=extracted.length;if(total>2000000)throw Error('Over 2 million characters. Select fewer files.');batch.push({name:f.name,text:extracted})}
  if(batch.length===before)throw Error('No text found in '+f.name)
- if(batch.reduce((n,v)=>n+v.text.length,0)>2000000)throw Error('Over 2 million characters. Select fewer files.')
  }
  attachPages(batch);if(warnings.length){$('label').textContent+=' · Partial read: '+warnings.join('; ');notice('Partial read · '+warnings.join('; '))}
- }catch(e){clearFile();notice(e.message.slice(0,100))}finally{reading=false}
+ }catch(e){reject((e.message||'Could not read file').slice(0,120))}finally{reading=false;$('file').value=''}
 }
+$('file').onchange=()=>attachFiles64([...$('file').files])
+// Control file drops and image clipboard paste only within the app composer.
+const compose64=$('q').form
+function fileDrag64(e){return Array.from(e.dataTransfer?.types||[]).includes('Files')}
+compose64.addEventListener('dragover',e=>{if(fileDrag64(e)){e.preventDefault();e.dataTransfer.dropEffect='copy'}})
+compose64.addEventListener('drop',e=>{if(fileDrag64(e)){e.preventDefault();attachFiles64([...e.dataTransfer.files])}})
+$('q').addEventListener('paste',e=>{const files=[...e.clipboardData?.files||[]];if(files.length){e.preventDefault();attachFiles64(files)}})
 $('wiki').onclick=async()=>{
  if(busy||reading)return
  let term=prompt('Search English Wikipedia. Only this topic will be sent.', '')
@@ -3504,7 +3514,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='56.0',account=$('account')
+ const build='56.1',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)

@@ -17,9 +17,13 @@ function resetImageRefs35(){
  if($('imageRefs35')){updateRefs35();imageNoticeText35('')}
 }
 async function attachImages35(files){
- if(files.length>4||files.some(f=>f.size>10000000))return notice('Up to four images, 10 MB each.');
- clearFile();reading=true;
- try{for(const f of files){const bitmap=await createImageBitmap(f);if(bitmap.width*bitmap.height>40000000){bitmap.close();throw Error('Image exceeds 40 megapixels.')}bitmap.close();imageRefs35.push({blob:f,name:f.name})}updateRefs35();imageNoticeText35('Use /vision to ask about a photo or /ocr to read text. Cloud requests require consent.');$('q').focus()}catch(e){resetImageRefs35();notice(e.message||'Could not read image.')}finally{reading=false;$('file').value=''}
+ if(files.length>4||files.some(f=>!f.size||f.size>10000000)){notice('Up to four images, 10 MB each. Existing attachments kept.');$('file').value='';return}
+ reading=true
+ try{
+ const refs=[]
+ for(const f of files){const bitmap=await createImageBitmap(f);try{if(bitmap.width*bitmap.height>40000000)throw Error('Image exceeds 40 megapixels.')}finally{bitmap.close()}refs.push({blob:f,name:f.name})}
+ clearFile();imageRefs35=refs;updateRefs35();imageNoticeText35('Use /vision to ask about a photo or /ocr to read text. Cloud requests require consent.');$('q').focus()
+ }catch(e){notice((e.message||'Could not read image.')+' Existing attachments kept.')}finally{reading=false;$('file').value=''}
 }
 // Route each message independently. History supplies a reference only for visual edits.
 function imageIntent35(query){
