@@ -1043,8 +1043,10 @@ document.querySelector('form').onsubmit=async e=>{
   if(cited40.some(m=>!links40.some(l=>l.name.startsWith(m[0]))))answer+='\n\nCheck citations: an index is outside the supplied sources.'
   answer+='\n\nSources supplied for this brief\n'+links40.map(l=>l.name+' '+l.url).join('\n')
  }
+ const repoLinks73=!doc&&typeof NoxRepo73!=='undefined'?NoxRepo73.links(query):[]
+ if(repoLinks73.length)answer+='\n\nPublic source excerpts supplied (pinned revision; not executed)\n'+repoLinks73.map(l=>l.name+' '+l.url).join('\n')
  if(refs)delete refs.text
- active.push({role:'user',content:query},{role:'assistant',content:answer,sources:links40.length?links40:citations.filter(v=>!refs||refs.rows.some(r=>r.name===v.name||r.text.includes(v.url))).map(({name,url})=>({name,url})),source:calculation?(arithmetic?'Arithmetic calculator':'Project calculator'):greeting?'Nox · Quick greeting':!model||doc&&!text?'File search':generatedSource||source24(),refs})
+ active.push({role:'user',content:query},{role:'assistant',content:answer,sources:links40.length?links40:repoLinks73.length?repoLinks73:citations.filter(v=>!refs||refs.rows.some(r=>r.name===v.name||r.text.includes(v.url))).map(({name,url})=>({name,url})),source:calculation?(arithmetic?'Arithmetic calculator':'Project calculator'):greeting?'Nox · Quick greeting':!model||doc&&!text?'File search':generatedSource||source24(),refs})
  if(dot25)meta(active).dot25=true;if(bot)active[0].bot=bot;if(!temporary){if(!meta(active).project&&active.length===2)meta(active).project=dot25?'':group;chats=[active,...chats.filter(c=>c!==active)];notice(dot25?'':'Nox can make mistakes.');persist()}else notice('Temporary chat · Not saved')
  render()
  window.dispatchEvent(new Event('nox:reply57'))
@@ -2094,7 +2096,8 @@ if(business&&location.hash==='#business-example'){
 
 </script>
 
-<script src="./advanced-ui.js?v=64"></script>
+<script src="./repo73.js?v=65"></script>
+<script src="./advanced-ui.js?v=65"></script>
 
 <script src="./v14.js"></script>
 <script src="./v15-core.js"></script>
@@ -2745,7 +2748,7 @@ window.Nox41=(()=>{
 
  const apps47=$('connectedApps')
  const description47=apps47.querySelector('p')
- if(description47)description47.textContent='Public GitHub lookup sends only the repository name. Private connections are listed below.'
+ if(description47)description47.textContent='Public GitHub lookup sends repository names and selected public file paths. Private connections are listed below.'
  const linked47=el(apps47,'section')
  el(linked47,'h3','Private connections')
  el(linked47,'p','Read selected account metadata for up to one hour. Results stay in this panel. Disconnect removes the session from this browser. Revoke the grant at the provider to remove account access.')
@@ -3626,7 +3629,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='64',account=$('account')
+ const build='65',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
@@ -4533,3 +4536,17 @@ body.workPreview61 main{margin-right:min(51vw,840px)}
 <script src="privacy69.js?v=63"></script>
 <script src="branches70.js?v=62"></script>
 <script src="performance71.js?v=63"></script>
+
+<style>
+#repo73Browser{margin:16px 0;border:1px solid var(--line);border-radius:16px;padding:12px}
+#repo73Rows button{display:block;text-align:left;width:100%;min-height:40px;overflow-wrap:anywhere}
+#repo73Preview{white-space:pre-wrap;overflow-wrap:anywhere;max-height:40vh;overflow:auto}
+#repo73Selection{overflow-wrap:anywhere}
+@media(max-width:700px){
+ html body :is(#deepResearch,#connectedApps)[open]:not(.sidePage59){position:fixed!important;box-sizing:border-box!important;inset:var(--phoneY,0px) 0 auto!important;width:100%!important;max-width:none!important;height:var(--phoneH,100dvh)!important;max-height:none!important;border:0!important;border-radius:0!important;margin:0!important;padding:calc(14px + env(safe-area-inset-top)) 18px calc(24px + env(safe-area-inset-bottom))!important;overflow:auto!important;overscroll-behavior:contain;background:var(--card)!important;box-shadow:none!important}
+ #deepResearch>button,#connectedApps>button,#repo73Browser button{min-height:44px}
+ #deepResearch :is(input:not([type=checkbox]),textarea),#connectedApps :is(input:not([type=checkbox]),textarea){font-size:16px;min-height:44px}
+ #drList>div{border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0;overflow-wrap:anywhere}
+ #drList input[type=checkbox]{margin-right:8px}
+}
+</style>

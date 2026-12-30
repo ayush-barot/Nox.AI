@@ -155,3 +155,7 @@ Settings → Performance dashboard (also Model manager) records observed regular
 ### Research evidence workspace (v64)
 
 Wikipedia, Crossref and OpenAlex results are merged deterministically by DOI, retaining the strongest available retrieved excerpt instead of whichever provider responds first. OpenAlex abstracts are reconstructed from the returned inverted index when available. Metadata-only results are explicitly labelled; select all or only sources with excerpts, download a digest, attach evidence, or draft a cited report. Citation headers are preserved within the prompt budget; missing or out-of-range numbered citations are flagged, not presented as verified facts. Public topics only, no credentials or paid research API. The sources are not full-text access or an independent claim verifier.
+
+### Public repository source browser (v65)
+
+Connected apps → Browse public source code resolves the default branch to one commit and browses directories at that revision. Preview UTF-8 text files up to 64 KB; select up to four files and draft a bounded, line-numbered analysis request with pinned GitHub links. Obvious secret filenames and binary files are excluded; always inspect the excerpt before sending it to a model. Public unauthenticated GitHub API only, with its rate limits; no repository writes, code execution or private repository access. Research and connected apps now open fullscreen on narrow screens.

@@ -71,6 +71,79 @@ button('svPush',async()=>{if(temporary)throw Error('Temporary chat cannot sync')
 button('svPull',async()=>{if(temporary)throw Error('Exit temporary chat first');let r=await api('sync/pull',{space});NoxBackup.validate(r.snapshot,space);dl('Nox-'+space+'-r'+r.revision+'.json',JSON.stringify(r.snapshot),'application/json');reviewedSnapshot={user:r.user,revision:r.revision};text('svStatus','Downloaded revision '+r.revision+' for '+r.user+'. Use Backup & restore to preview and merge. Upload replaces the server snapshot only if this revision is still current.')});for(let [b,p] of [['svCreate','create'],['svCode','invite'],['svJoin','join'],['svList','list'],['svMembers','members'],['svRemove','remove'],['svRead','read'],['svWrite','write']])button(b,async()=>{if(temporary)throw Error('Exit temporary chat first');if(p==='remove'&&!confirm('Remove this member from the team?'))return;if(p==='write'&&!confirm('Share this note with team members?'))return;let r=await api('team/'+p,{team:$('svTeam').value,invite:$('svInvite').value,member:$('svMember').value,note:$('svNote').value});text('svStatus',JSON.stringify(r,null,2));if(p==='create'||p==='join')$('svTeam').value=r.id;if(p==='read')$('svNote').value=r.note});tool('Local models, sync & teams','grid',()=>open('serverDesk'));
 // Connected-app read-only public GitHub metadata, no credentials or private repo access.
 const gd=dialog('connectedApps','Connected apps','<p>Public GitHub repository lookup. Only the repository name is sent to GitHub. Private OAuth integrations are not configured.</p><input id="ghRepo" placeholder="owner/repository"><button id="ghRun">Look up public repository</button><button id="ghUse">Insert metadata into chat</button><pre id="ghResult" data-result></pre>');let gh='';button('ghRun',async()=>{let repo=$('ghRepo').value.trim();if(!/^[\w.-]+\/[\w.-]+$/.test(repo))throw Error('Use owner/repository');if(!confirm('Send repository name to GitHub public API?'))return;let r=await fetch('https://api.github.com/repos/'+repo,{signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error('GitHub HTTP '+r.status);let v=await r.json();gh=JSON.stringify({name:v.full_name,description:v.description,url:v.html_url,stars:v.stargazers_count,language:v.language,updated:v.updated_at},null,2);text('ghResult',gh)});button('ghUse',()=>{if(!gh)throw Error('Look up a repository first');gd.close();draft('Analyze this public repository metadata:\n'+gh)});tool('Connected apps','globe',()=>open('connectedApps'));
+// Public repository browser, pinned to a single commit for stable source links.
+const repoUI=add('section','',gd);repoUI.id='repo73Browser'
+add('h3','Browse public source code',repoUI)
+add('p','Choose a public repository above, inspect files at one commit, then select up to four text excerpts. No token, private access, execution or edits.',repoUI)
+const repoButton=(label,id,fn)=>{const b=add('button',label,repoUI);b.id=id;b.type='button';button(id,fn);return b}
+let repo73=null,sha73='',folder73='',selected73=[],view73=null,controller73=null
+const repoStatus=add('p','',repoUI);repoStatus.id='repo73Status';repoStatus.setAttribute('role','status')
+const repoRows=add('div','',repoUI);repoRows.id='repo73Rows'
+const repoPreview=add('pre','',repoUI);repoPreview.id='repo73Preview'
+const repoSelection=add('div','',repoUI);repoSelection.id='repo73Selection'
+const repoQuestion=add('textarea','',repoUI);repoQuestion.id='repo73Question';repoQuestion.placeholder='What should Nox analyze?';repoQuestion.maxLength=500
+function selections73(){
+ repoSelection.replaceChildren();add('p',selected73.length+' / 4 selected files',repoSelection)
+ for(const f of selected73){const row=add('div','',repoSelection);add('span',f.path,row);action(row,'Remove',()=>{selected73=selected73.filter(v=>v.path!==f.path);selections73()})}
+}
+async function run73(fn){
+ if(controller73)return;const c=controller73=new AbortController(),timer=setTimeout(()=>c.abort(),20000)
+ const get=async suffix=>{const r=await fetch('https://api.github.com/repos/'+repo73+suffix,{signal:c.signal,credentials:'omit',headers:{Accept:'application/vnd.github+json'}});if(!r.ok)throw Error('GitHub HTTP '+r.status+(r.status===403||r.status===429?' · public API rate limit or access restriction':''));return r.json()}
+ try{await fn(get,c.signal)}catch(e){if(gd.open)repoStatus.textContent=c.signal.aborted?'Request cancelled or timed out.':e.message}finally{clearTimeout(timer);controller73=null}
+}
+async function directory73(p='',provided){
+ if(!sha73)throw Error('Browse a repository first.')
+ const load=async(get,signal)=>{
+  view73=null;repoPreview.replaceChildren();repoStatus.textContent='Loading directory…';const data=await get('/contents'+(p?'/'+NoxRepo73.path(p):'')+'?ref='+sha73)
+  signal.throwIfAborted();if(!gd.open)return
+  folder73=p;view73=null;repoPreview.replaceChildren();repoRows.replaceChildren()
+  const entries=NoxRepo73.entries(data)
+  if(p)action(repoRows,'↑ Parent directory',()=>directory73(p.split('/').slice(0,-1).join('/')))
+  for(const f of entries.slice(0,200)){
+   const b=action(repoRows,(f.type==='dir'?'Folder · ':'File · ')+f.name,()=>f.type==='dir'?directory73(f.path):read73(f));
+   if(f.type==='file'&&f.size>NoxRepo73.maxBytes)b.disabled=true
+  }
+  repoStatus.textContent=repo73+' @ '+sha73.slice(0,8)+' / '+(p||'root')+' · '+Math.min(entries.length,200)+' listed'+(entries.length>200?' (first 200)':'')
+ }
+ if(provided)return load(...provided);return run73(load)
+}
+async function read73(f){
+ if(!sha73||f.type!=='file')return
+ await run73(async(get,signal)=>{
+  view73=null;repoPreview.replaceChildren();repoStatus.textContent='Reading '+f.path+'…';let data=await get('/contents/'+NoxRepo73.path(f.path)+'?ref='+sha73);signal.throwIfAborted();if(!gd.open)return
+  let value=NoxRepo73.file(data,f.path);view73={path:f.path,text:value};repoPreview.textContent=value.slice(0,12000)+(value.length>12000?'\n[Preview truncated]':'')
+  repoStatus.replaceChildren();add('span','Public file · ',repoStatus);const link=add('a',f.path,repoStatus);link.href=NoxRepo73.permalink(repo73,sha73,f.path);link.target='_blank';link.rel='noopener noreferrer';repoPreview.scrollIntoView({block:'nearest'})
+ })
+}
+repoButton('Browse repository','repo73Open',async()=>{
+ if(controller73)return
+ const name=NoxRepo73.repository($('ghRepo').value)
+ if(!confirm('Read public repository '+name+' from GitHub? No private credentials are used.'))return
+ repo73=name;sha73='';folder73='';selected73=[];view73=null;repoPreview.replaceChildren();repoRows.replaceChildren();selections73()
+ await run73(async(get,signal)=>{
+  repoStatus.textContent='Resolving current public revision…'
+  const info=await get('');if(info.private!==false||typeof info.default_branch!=='string')throw Error('Only public repositories are supported.')
+  const revision=await get('/commits/'+encodeURIComponent(info.default_branch));if(!NoxRepo73.validSHA(revision.sha))throw Error('No readable revision.')
+  signal.throwIfAborted();sha73=revision.sha;await directory73('',[get,signal])
+ })
+})
+repoButton('Cancel request','repo73Stop',()=>controller73?.abort())
+repoButton('Add current file to analysis','repo73Add',()=>{
+ if(!view73)throw Error('Open a text file first.')
+ if(selected73.some(v=>v.path===view73.path))return
+ if(selected73.length>=4)throw Error('Select no more than four files.')
+ selected73.push(view73);selections73()
+})
+repoButton('Draft source analysis in chat','repo73Draft',()=>{
+ if(temporary||busy||reading||doc||imageRefs35.length)throw Error('Use an idle regular chat without attachments.')
+ const request=NoxRepo73.draft(repo73,sha73,selected73,repoQuestion.value)
+ if($('q').value&&!confirm('Replace your current draft with the selected excerpts?'))return
+ gd.close();draft(request);notice('Review public source excerpts before sending. Only the selected excerpts will be sent to the model.')
+})
+gd.addEventListener('close',()=>{controller73?.abort();repo73=null;sha73='';view73=null;selected73=[];repoRows.replaceChildren();repoPreview.replaceChildren();repoStatus.replaceChildren();repoQuestion.value='';selections73()})
+selections73()
+for(const id of ['repo73Open','repo73Stop'])repoUI.insertBefore($(id),repoStatus)
+for(const id of ['repo73Selection','repo73Question','repo73Draft'])repoUI.insertBefore($(id),repoRows)
 const jd=dialog('scheduledJobs','Scheduled model prompts','<p>Runs once or repeats for a bounded number of runs on the optional local companion while it is running, even if this browser tab is closed. Uses the configured Ollama reasoning model. No external actions, web tools or automatic retries. Missed slots are skipped; failure stops the series. Only the latest result is retained. Prompts and results are saved in your local account database.</p><textarea id="jobPrompt" placeholder="Prompt to run later"></textarea><label>Run at <input id="jobAt" type="datetime-local"></label><label>Repeat <select id="jobInterval"><option value="0">Once</option><option value="3600">Hourly</option><option value="86400">Daily (24 hours)</option><option value="604800">Weekly</option></select></label><label>Total runs (repeat only) <input id="jobCount" type="number" min="1" max="30" value="3"></label><button id="jobCreate">Schedule prompt</button><button id="jobRefresh">Refresh jobs</button><div id="jobList"></div><p id="jobStatus" data-result></p>');
 async function jobShow(){let r=await api('jobs/list',{space});if(!jd.open)return;$('jobList').replaceChildren();if(!r.jobs.length)add('p','No scheduled prompts.',$('jobList'));for(let j of r.jobs){let row=add('div','',$('jobList'));add('p',new Date(j.due*1000).toLocaleString()+' · '+j.state+' · '+j.runs+' attempted, '+j.remaining+' remaining',row);add('p',j.prompt,row);if(j.result)add('pre',j.result,row);if(j.state==='queued')action(row,'Cancel queued job',async()=>{try{await api('jobs/cancel',{space,id:j.id});await jobShow()}catch(e){text('jobStatus',e.message)}});else if(j.state!=='running')action(row,'Delete result',async()=>{try{if(confirm('Delete this saved prompt and result?')){await api('jobs/delete',{space,id:j.id});await jobShow()}}catch(e){text('jobStatus',e.message)}})}text('jobStatus','Updated '+new Date().toLocaleTimeString())}
 button('jobRefresh',jobShow);button('jobCreate',async()=>{if(temporary)throw Error('Exit temporary chat first');let prompt=$('jobPrompt').value.trim(),due=Math.floor(new Date($('jobAt').value).getTime()/1000);if(!prompt||!Number.isFinite(due))throw Error('Enter prompt and date/time');let a=await api('account/status',{});if(!a.reason_configured)throw Error('Configure NOX_REASON_MODEL before scheduling.');let interval_seconds=Number($('jobInterval').value),count=interval_seconds?Number($('jobCount').value):1;if(!Number.isInteger(count)||count<1||count>30)throw Error('Choose 1–30 runs');if(!confirm('Save this prompt to local account '+a.user+' for '+count+' scheduled model run(s)?'))return;await api('jobs/create',{space,prompt,due,user:a.user,interval_seconds,count});$('jobPrompt').value='';await jobShow()});tool('Scheduled model prompts','book',()=>{open('scheduledJobs');if(jd.open)jobShow().catch(e=>text('jobStatus',e.message))});jd.addEventListener('close',()=>{$('jobList').replaceChildren();$('jobPrompt').value='';text('jobStatus','')});
