@@ -2253,6 +2253,7 @@ $('confirm22').onclick=async()=>{
  if(busy||reading)return $('endError22').textContent='Stop the running task or wait for it to finish.'
  $('confirm22').disabled=$('cancel22').disabled=true
  try{
+ window.dispatchEvent(new Event('nox:logout-confirmed'))
  if(window.noxLogout52)return await window.noxLogout52()
  if(local){
  const r=await fetch('/api/logout',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}',signal:AbortSignal.timeout(10000)})
@@ -3273,7 +3274,7 @@ window.Nox41=(()=>{
  document.addEventListener('visibilitychange',tick42)
  window.addEventListener('pagehide',()=>stopAuto())
  window.addEventListener('nox:local47',()=>{resumeId47='';stopAuto();forget47().catch(()=>{})})
- $('logout22').addEventListener('click',()=>{resumeId47='';stopAuto();forget47().catch(()=>{})})
+ window.addEventListener('nox:logout-confirmed',()=>{resumeId47='';stopAuto();forget47().catch(()=>{})})
  const clip=panel('Video timeline'),cd=clip.d
  el(cd,'p','For a short MP4 or WebM up to 2.2 MB, send the whole clip including sound to Gemini. For longer videos, sample up to 24 frames without audio.')
  const file=field(cd,'Choose video','file');file.accept='video/*'
@@ -3491,7 +3492,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='52.4',account=$('account')
+ const build='52.4.1',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
@@ -3884,8 +3885,11 @@ form #mode45:not([hidden]){display:flex;align-items:center;width:fit-content;bor
    returning=goBack
    if(oldClose)oldClose.click();else d.close()
   }
-  back.onclick=()=>dismiss(true);exit.onclick=()=>dismiss(false)
+  back.onclick=()=>dismiss(true);exit.onclick=()=>{leaving=true;dismiss(false)}
   const cancel=e=>{if(!e.defaultPrevented){e.preventDefault();dismiss(true)}}
+  const undoLogout=()=>{if(!leaving)returning=true}
+  let leaving=false
+  if(d.id==='end22')oldClose.addEventListener('click',undoLogout)
   function nested(e){
    if(e.target.closest('.bar58'))return
    const next=document.querySelector('dialog[open]:not(.page58):not(#account)')
@@ -3895,6 +3899,7 @@ form #mode45:not([hidden]){display:flex;align-items:center;width:fit-content;bor
   d.addEventListener('click',nested)
   d.addEventListener('close',()=>{
    d.removeEventListener('cancel',cancel);d.removeEventListener('click',nested)
+   oldClose?.removeEventListener('click',undoLogout)
    d.classList.remove('page58');bar.remove()
    oldClose?.classList.remove('old58');heading?.classList.remove('old58')
    if(!mobile()||document.querySelector('dialog[open]'))return
