@@ -21,7 +21,7 @@ with sync_playwright() as p:
      if 'incomplete' in query.lower():answer='Here is an incomplete draft: ```html\n<html><body>unfinished'
      elif 'Space page' in query:answer='# Fictional audit\n\nTest page generated for this fixture.'
      elif 'Word document' in query:answer='Fixture report\n\nA synthetic, downloadable report.'
-     elif 'welcoming tagline' in query:answer='Welcome, friends.'
+     elif 'welcoming tagline' in query or 'alternative tagline' in query:answer='Welcome, friends.'
      elif 'change the background' in query:answer='```html\n'+revised+'\n```'
      else:answer='```html\n'+html+'\n```'
      return r.fulfill(content_type='application/x-ndjson',body='\n'.join(json.dumps(v) for v in [{'type':'provider','name':'Groq','model':'fixture-model'},{'type':'chunk','text':answer},{'type':'done'}])+'\n')
@@ -58,6 +58,8 @@ with sync_playwright() as p:
   send('change the background color to blue')
   expect(surface).to_be_visible();expect(frame().get_by_role('heading',name='Updated Store')).to_be_visible()
   assert 'Create the requested usable browser website now' in requests[-1]['messages'][0]['content'];close()
+  assert page.evaluate("NoxWork61.classify('Make a short alternative tagline for the website. Do not modify the website.',active.at(-1))")==''
+  assert page.evaluate("NoxWork61.classify('Make a beautiful responsive website with a short tagline',active.at(-1))")=='site'
   assert page.evaluate("NoxWork61.classify('Make a short tagline for the website',active.at(-1))")==''
   assert page.evaluate("NoxWork61.classify('Do not modify the website, but change the background color',active.at(-1))")=='site'
   assert page.evaluate("NoxWork61.classify('Create a website without payments',active.at(-1))")=='site'
@@ -65,6 +67,11 @@ with sync_playwright() as p:
   expect(page.locator('#thread')).to_contain_text('Welcome, friends.')
   expect(surface).to_be_hidden();assert 'Create the requested usable browser website now' not in requests[-1]['messages'][0]['content']
   assert 'complete preview was not generated' not in page.locator('#status').inner_text()
+  send('Make a short alternative tagline for the website. Do not modify the website.')
+  expect(page.locator('#thread')).to_contain_text('Welcome, friends.')
+  expect(page.locator('#send')).to_be_enabled();expect(surface).to_be_hidden()
+  assert 'complete preview was not generated' not in page.locator('#status').inner_text()
+  assert 'Create the requested usable browser website now' not in requests[-1]['messages'][0]['content']
   send('Create a Word document about a fictional project')
   expect(surface).to_be_visible();expect(surface).to_contain_text('Fixture report')
   with page.expect_download() as dl:surface.get_by_role('button',name='Download Word (.docx)').click()

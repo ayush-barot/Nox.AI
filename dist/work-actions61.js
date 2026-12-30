@@ -18,9 +18,12 @@
      .replace(/\b(?:website|site|page|design|layout|background)\s+(?:ko\s+)?(?:mat|nahi|nhi)\s+(?:badlo|change|modify|update|banao|bana(?:o|na)?)\b[^.!?;]*/g,' ')
      .trim()
   if(!s)return ''
-  // Marketing copy about a page is not a request to build or edit that page.
-  if(/\b(?:write|draft|make|create|generate|suggest|give(?: me)?)\s+(?:(?:a|an|the|one|just|short|welcoming|new|simple|few|some)\s+){0,7}(?:tagline|slogan|headline|caption|description|copy)\b/.test(s)&&
-     !/\b(?:build|create|develop|design|change|update|modify|fix|add|remove|replace|improve)\s+(?:(?:the|a|an|new|this|its|my|responsive)\s+){0,5}(?:website|site|web app|page|header|footer|background|layout|button|hero)\b/.test(s))return ''
+  // Inspect the first requested object, not merely the presence of "website".
+  // A request to make an alternative tagline for a website is a text task;
+  // a request to make a website with a tagline is a site task.
+  const requestedObject=s.match(/\b(?:write|draft|make|create|generate|suggest|give(?: me)?|build|develop|design)\b([^.!?;]{0,100})/)?.[1]?.match(/\b(tagline|slogan|headline|caption|description|copy|website|site|web app|page|header|footer|background|layout|button|hero)\b/)?.[1]
+  if(['tagline','slogan','headline','caption','description','copy'].includes(requestedObject)&&
+     !/\b(?:and|then|also)\s+(?:change|update|modify|fix|add|remove|replace|improve|build|create|make|design)\b[^.!?;]{0,60}\b(?:website|site|web app|page|header|footer|background|layout|button|hero)\b/.test(s))return ''
   const create=/\b(?:build|create|make|generate|design|develop|implement|code|bana(?:o|do|na|ni|de)?|banake|banakar)\b|\b(?:bana\s*(?:do|kr|kar)|bana\s*ke|krdo|kardo)\b/
   const artifact=/\b(?:web\s*(?:site|app)|website|landing\s*page|portfolio(?:\s+site)?|storefront|web\s*dashboard|dashboard|browser\s*game|html\s*app|interactive\s*app|prototype)\b/
   if(create.test(s)&&artifact.test(s)&&!/\b(?:ideas? for|suggestions? for|ideas? of|how to|kaise|features? list)\b/.test(s)){

@@ -149,3 +149,5 @@ When branching a saved conversation with a copied message prefix, Nox keeps the 
 ### Performance dashboard (v63)
 
 Settings → Performance dashboard (also Model manager) records observed regular model-request timings, including actual cloud provider/model identity when returned, first text, total time, and response headers/worker readiness. It shows local and cloud completion counts and median latencies for up to 100 local metadata-only attempts over seven days. Temporary chats are excluded; prompts, responses and credentials are never part of the timing log. It does not claim to measure model quality or compare against ChatGPT. Negated website-edit requests and short marketing-copy prompts now avoid an unwanted site preview; explicit positive site requests still work.
+
+**v63.1:** The artifact router examines the first requested object so "make a short alternative tagline for the website" stays a text task, while "make a website with a short tagline" still creates a site. The exact live-discovered prompt is covered by the streamed-response regression.
