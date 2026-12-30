@@ -460,7 +460,7 @@ main.empty.work34 #status{position:static;min-height:0;margin:6px auto}main.empt
  main:not(.dot25):not(.business34) article{min-height:0;overscroll-behavior:contain}
 }
 </style>
-<script src="./office.js"></script><script src="./advanced.js"></script><script src="./context.js"></script><script src="./math.js"></script><script src="./data.js"></script><script src="./session.js"></script><script src="./backup.js"></script><script src="./transfer.js"></script><script src="./rag.js"></script><script src="./images-v35.js?v=52.1"></script><script>
+<script src="./office.js"></script><script src="./advanced.js?v=64"></script><script src="./context.js"></script><script src="./math.js"></script><script src="./data.js"></script><script src="./session.js"></script><script src="./backup.js"></script><script src="./transfer.js"></script><script src="./rag.js"></script><script src="./images-v35.js?v=52.1"></script><script>
 const $=id=>document.getElementById(id), mobile=()=>innerWidth<=700
 const business=['#business','#business-example'].includes(location.hash),ns=business?'biz.':''
 let company=JSON.parse(localStorage['biz.company']||'{}')
@@ -1039,7 +1039,8 @@ document.querySelector('form').onsubmit=async e=>{
  }
  const links40=!doc&&query.startsWith('Write a concise research brief about ')?[...query.matchAll(/^\[(\d+)\] (https:\/\/(?:en\.wikipedia\.org|doi\.org)\/\S+) (Wikipedia|OpenAlex|Crossref) ([^\n]*)/gm)].map(([,id,url,provider,title])=>({url,name:'['+id+'] '+provider+' · '+title.trim().slice(0,120)})):[]
  if(links40.length){
-  if([...answer.matchAll(/\[(\d+)\]/g)].some(m=>!links40.some(l=>l.name.startsWith(m[0]))))answer+='\n\nCheck citations: an index is outside the supplied sources.'
+  const cited40=[...answer.matchAll(/\[(\d+)\]/g)];if(!cited40.length)answer+='\n\nCitation check: no numbered citations were found. Review the source excerpts before relying on this report.'
+  if(cited40.some(m=>!links40.some(l=>l.name.startsWith(m[0]))))answer+='\n\nCheck citations: an index is outside the supplied sources.'
   answer+='\n\nSources supplied for this brief\n'+links40.map(l=>l.name+' '+l.url).join('\n')
  }
  if(refs)delete refs.text
@@ -2093,7 +2094,7 @@ if(business&&location.hash==='#business-example'){
 
 </script>
 
-<script src="./advanced-ui.js"></script>
+<script src="./advanced-ui.js?v=64"></script>
 
 <script src="./v14.js"></script>
 <script src="./v15-core.js"></script>
@@ -3625,7 +3626,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='63.1',account=$('account')
+ const build='64',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
