@@ -108,3 +108,8 @@ Direct requests for a Word/PDF/spreadsheet/presentation draft open the existing 
 QA: `CHROMIUM=/path/to/chromium python tests/work-actions61.py` covers real sandboxed HTML interaction, downloads, mobile and desktop layout, natural preview commands and revision, Word artifact, malformed output and explanatory-query behavior against a synthetic streamed provider.
 
 Model profiles also surface a compact set of contextual quick actions in the composer’s + menu. These are direct chat starters or existing tool controls, not a second model backend. The current model receives a truthful description of Nox's work actions and its own focus, while all normal tools remain accessible.
+
+### Space and Plugins (v55)
+Open Space from the sidebar for a new welcome experience and workspace dashboard. Continue opens your existing projects, local files, chats, knowledge, canvas and shared-workspace tools. Plugins provides a searchable directory, Plugins/Skills tabs and a Manage view for account-local pinned tools. It distinguishes built-in Nox features from configured connector integrations and clearly labels unavailable connectors; no new third-party OAuth integrations were added.
+
+Both views occupy the main content area on desktop and open full-screen on phones. QA: `CHROMIUM=/path/to/chromium python tests/workspace62.py` and `tests/sidebar59.py` exercise navigation, search, persistence, disabled unavailable connectors and responsive layouts.

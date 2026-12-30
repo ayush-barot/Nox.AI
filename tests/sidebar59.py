@@ -20,6 +20,9 @@ with sync_playwright() as p:
   expect(d).to_be_visible();expect(d).to_have_class(re.compile('sidePage59'))
   rect=d.bounding_box();assert rect['width']>=400 and rect['height']>=870,(id,rect)
   expect(d.locator('.nav59 [aria-label="Back"]')).to_be_visible()
+  if id=='space21':
+   welcome=d.get_by_role('button',name='Continue to Space')
+   if welcome.is_visible():welcome.click()
   print('PASS fullscreen',id,flush=True)
   return d
  def back(d):d.locator('.nav59 [aria-label="Back"]').click()
@@ -27,7 +30,7 @@ with sync_playwright() as p:
  for button,did in [('brand','hub'),('spaceBtn21','space21'),('pluginsBtn21','plugins21'),('projects','organize'),('more21','moreMobile59')]:
   side();page.locator('#'+button).click();d=check(did);back(d);expect(page.locator('#side')).to_be_visible()
  side();page.locator('#spaceBtn21').click();d=check('space21');d.get_by_role('button',name='Library',exact=True).click();child=check('lib');back(child);d=check('space21');close(d);expect(page.locator('#side')).to_be_hidden()
- side();page.locator('#pluginsBtn21').click();d=check('plugins21');d.get_by_role('button',name='Explore GPTs',exact=True).click();child=check('agents');back(child);d=check('plugins21');close(d)
+ side();page.locator('#pluginsBtn21').click();d=check('plugins21');d.get_by_role('button',name='Open Explore GPTs',exact=True).click();child=check('agents');back(child);d=check('plugins21');close(d)
  side();page.locator('#more21').click();d=check('moreMobile59');d.get_by_role('button',name='Maps',exact=True).click();child=check('map21');back(child);d=check('moreMobile59');d.get_by_role('button',name='Customize sidebar').click();child=check('custom21');back(child);d=check('moreMobile59');close(d)
  side();page.locator('#searchToggle').click();expect(page.locator('#find')).to_be_visible();page.locator('#searchToggle').click()
  # Enumerate remaining navigation affordances by their displayed labels;
@@ -38,7 +41,8 @@ with sync_playwright() as p:
    ('moreMobile59','more21',['Sites','Scheduled','Deep research'])]:
   for name in names:
    side();page.locator('#'+root_button).click();root_dialog=check(root_id)
-   root_dialog.get_by_role('button',name=name,exact=True).click()
+   target=('Details '+name if name in ['OAuth account connections','Scheduled model prompts','AI agent planner'] else 'Open '+name) if root_id=='plugins21' else name
+   root_dialog.get_by_role('button',name=target,exact=True).click()
    opened=page.locator('dialog[open]').evaluate_all('(ds)=>ds.map(d=>({id:d.id,cls:d.className}))')
    print('ROUTE',name,opened,flush=True)
    assert opened,name
