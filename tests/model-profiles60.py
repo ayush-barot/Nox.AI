@@ -65,6 +65,20 @@ with sync_playwright() as p:
   assert requests[-1]['deep'] is False,requests
   pick('hawk');d=features();expect(d).to_contain_text('No generative model');assert not d.get_by_role('combobox',name='Cloud response route').count()
   d.locator('[data-tool60="knowledge"]').click();expect(page.locator('#knowledge')).to_be_visible();page.locator('#knowledge .close').click()
+  pick('storm')
+  expect(page.locator('#status')).not_to_contain_text('512 MB')
+  expect(page.locator('#status')).not_to_contain_text('Stormbreaker')
+  q=page.locator('#q');expect(q).to_have_attribute('enterkeyhint','send')
+  previous=len(requests)
+  q.fill('A mobile keyboard regression check.')
+  q.press('End');q.press('Shift+Enter');expect(q).to_have_value('A mobile keyboard regression check.\n')
+  assert len(requests)==previous
+  q.press('Enter')
+  expect(q).to_have_value('')
+  expect(page.locator('#send')).to_be_enabled()
+  assert len(requests)==previous+1,requests
+  q.press('Enter');assert len(requests)==previous+1
+  print(w,'PASS Enter sends once, Shift+Enter adds line, no model banner',flush=True)
   assert not [e for e in errors if 'Service worker is disabled' not in e],errors
   print(w,'PASS all eight preset menus, deep/fast routing, preserved draft, preview and file evidence',flush=True)
   ctx.close()

@@ -54,7 +54,7 @@ dialog{width:min(440px,94vw);border:1px solid var(--line);background:var(--card)
 @media(max-width:550px){#thread .code33{border-radius:14px}.code33 pre{font-size:11.5px;max-height:340px;padding:8px 12px 14px}.code33-head{padding:7px 9px}.code33-controls button{padding:5px}}
 </style>
 <dialog id="codePreview33"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Website preview</h2><button type="button" id="closePreview33">Close</button></div><small>Isolated preview. External assets and requests are restricted. Run only code you trust.</small><div id="previewHost33"></div></dialog>
-<form><div id="imageRefs35" hidden aria-label="Attached images"></div><div id="imageNotice35" hidden role="status"></div><div id=ragOptions hidden><label style="font-size:13px;width:fit-content"><input type=checkbox id=semantic>Meaning search · extra model download</label></div><small id=label></small><button type=button hidden id=remove>×</button><textarea id=q enterkeyhint="enter" spellcheck="true" autocorrect="on" autocapitalize="sentences" aria-label="Ask anything" rows=1 placeholder="Work with Nox" maxlength=6000 required></textarea><footer>
+<form><div id="imageRefs35" hidden aria-label="Attached images"></div><div id="imageNotice35" hidden role="status"></div><div id=ragOptions hidden><label style="font-size:13px;width:fit-content"><input type=checkbox id=semantic>Meaning search · extra model download</label></div><small id=label></small><button type=button hidden id=remove>×</button><textarea id=q enterkeyhint="send" spellcheck="true" autocorrect="on" autocapitalize="sentences" aria-label="Ask anything" rows=1 placeholder="Work with Nox" maxlength=6000 required></textarea><footer>
 <button type=button id=plus title="Add files and more" data-i=plus></button><input id=file multiple type=file hidden accept=".md,.txt,.csv,.pdf,.json,.py,.js,.html,.png,.jpg,.jpeg,.webp,.gif,.docx,.xlsx">
 <button type=button id=tools data-i=tools>Tools</button><button type=button id=wiki data-i=globe title="Search Wikipedia">Search<span class=wide>Wikipedia</span></button>
 <button type=button id=stats hidden>Analyze CSV</button><select id=model hidden aria-label="Model"></select><button id=pick24 type=button aria-expanded=false aria-controls=speed24><span>Default</span></button><button type=button id=refresh title="Model manager" data-i=info></button><button type=button id=mic title="Dictate" data-i=mic></button><button type=button id=voiceOpen data-i=mic title="Voice chat">Voice</button><button type=button id=stop title="Stop generating" hidden data-i=stop></button><button id=send title="Send message" data-i=send></button></footer></form>
@@ -614,7 +614,7 @@ function resume(){
 }
 function models(){
  $('model').replaceChildren(new Option('SmolLM2 360M','mini'),new Option('Qwen 2.5 · 0.5B','qwen'),new Option('File search',''))
- $('model').onchange=()=>{remember();notice(ready&&loadedModel===$('model').value?'Model ready':$('model').value==='qwen'?'Qwen 2.5 · 512 MB download · Desktop recommended':$('model').value?'SmolLM2 360M · 388 MB on first use':'Search text, PDFs or image text')}
+ $('model').onchange=()=>remember()
 }
 function killEngine(){
  engine?.terminate();engine=null;loadedModel=null;ready=false
@@ -906,7 +906,14 @@ $('ragAll').onclick=()=>{
 }
 initImages35();
 
-$('q').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&(!mobile()||e.ctrlKey||e.metaKey)){e.preventDefault();document.querySelector('form').requestSubmit()}}
+$('q').onkeydown=e=>{
+ // The phone preview has a desktop keyboard too. Plain Return sends;
+ // Shift+Return is the explicit newline, including on hardware keyboards.
+ if(e.key!=='Enter'||e.shiftKey||e.isComposing||e.keyCode===229)return
+ e.preventDefault()
+ if(e.repeat||busy||reading||preparing||!$('q').value.trim())return
+ $('q').form.requestSubmit()
+}
 function retry45(query,image=false){
  if($('q').value&&$('q').value.trim()!==query&&!confirm('Replace the current draft with the previous request?'))return
  window.resetMode45?.()
@@ -1807,16 +1814,13 @@ function select24(id,announce=true){
  $('model').value=engine24(mode24,$('q').value)
  label24()
  if(!temporary)try{sessionStorage.setItem(pref24,mode24[0])}catch{}
- if(announce){
- $('model').onchange()
- notice(mode24[2]==='auto'?'':mode24[1]+' · '+mode24[3]+(cloudEligible()&&mode24[2]?' · Cloud route':mode24[2]==='qwen'?' · 512 MB on first use':mode24[2]?' · 388 MB on first use':''))
- }
+ if(announce)$('model').onchange()
 }
 function init24(){
  let id=sessionStorage.getItem(pref24)
  if(!id)id=$('model').value==='qwen'?'storm':$('model').value===''?'hawk':'auto'
  select24(id,false)
- if(!active.length&&!$('q').value&&sessionStorage.getItem(dotKey25)!=='1')notice(mode24[3])
+ // Model information lives in the selector and Model manager, not the composer.
 }
 function source24(){
  const name=$('model').value==='mini'?'Mjolnir Fast':'Stormbreaker'
@@ -3493,7 +3497,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='53.0',account=$('account')
+ const build='53.0.1',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
