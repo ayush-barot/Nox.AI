@@ -111,7 +111,7 @@
    ['outlook','Outlook Email','Inbox subject and sender metadata; OAuth setup required','O','#0078d4','connector'],
    ['teams','Microsoft Teams','Joined team names; work/school OAuth setup required','T','#6264a7','connector'],
    ['github','GitHub','Public lookup; public account repository metadata if connected','GH','#20242c','connector'],
-   ['githubwrite','GitHub commit and push','Review and push files to selected repositories','GH','#20242c','builtin',()=>window.NoxGit82?.open()],
+   ['githubwrite','GitHub commit and push','Review files, create branches, push and open PRs','GH','#20242c','builtin',()=>window.NoxGit82?.open()],
    ['linkedin','LinkedIn','Connected profile name, when configured','in','#0a66c2','connector']]],
   ['Nox built-in tools',[
    ['web','Website builder','Create and preview websites in chat','W','#ef784f','builtin',()=>window.NoxWork61?.openPanel()],

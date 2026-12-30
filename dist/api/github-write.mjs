@@ -19,7 +19,7 @@ const repository=s=>{
  return s
 }
 const branch=s=>{
- if(typeof s!=='string'||s.length>128||!/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(s)||s.includes('..')||s.includes('//')||s.endsWith('/')||s.endsWith('.')||s.split('/').some(v=>v.startsWith('.')||v.endsWith('.lock')))throw fail('Choose an existing branch name.')
+ if(typeof s!=='string'||s.length>128||!/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(s)||s.includes('..')||s.includes('//')||s.endsWith('/')||s.endsWith('.')||s.split('/').some(v=>v.startsWith('.')||v.endsWith('.lock')))throw fail('Choose a valid branch name.')
  return s
 }
 const path=s=>{
@@ -30,7 +30,8 @@ const path=s=>{
 }
 const encodePath=s=>s.split('/').map(encodeURIComponent).join('/')
 function payload(b){
- const target=branch(b.branch),message=typeof b.message==='string'?b.message.trim():''
+ const target=branch(b.branch),source=b.newBranch===true?branch(b.baseBranch):null,message=typeof b.message==='string'?b.message.trim():''
+ if(source===target)throw fail('New branch must differ from its base.')
  if(!message||message.length>240||/[\u0000-\u001f]/.test(message))throw fail('Use a commit message of 1–240 characters on one line.')
  if(!Array.isArray(b.files)||!b.files.length||b.files.length>4)throw fail('Select one to four text files.')
  const files=b.files.map(f=>{
@@ -41,7 +42,7 @@ function payload(b){
  }).sort((a,b)=>a.path.localeCompare(b.path))
  if(new Set(files.map(x=>x.path)).size!==files.length||Buffer.byteLength(JSON.stringify(files))>260000)throw fail('Use unique files within the 260 KB total text limit.')
  for(let i=0;i<files.length;i++)for(let j=i+1;j<files.length;j++)if(files[j].path.startsWith(files[i].path+'/'))throw fail('File paths conflict.')
- return {branch:target,message,files}
+ return {branch:target,source,message,files}
 }
 async function readBody(req){
  const max=280000;if(Number(req.headers.get('content-length'))>max)throw fail('Request too large.',413)
@@ -49,21 +50,24 @@ async function readBody(req){
  let n=0,buf='';const decoder=new TextDecoder()
  try{while(true){const {done,value}=await reader.read();if(done)break;n+=value.byteLength;if(n>max){await reader.cancel();throw fail('Request too large.',413)}buf+=decoder.decode(value,{stream:true})}buf+=decoder.decode();return JSON.parse(buf)}catch(e){if(e.status)throw e;throw fail('Invalid JSON.') }finally{reader.releaseLock()}
 }
+const secretPattern=/github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/i
 function api(token,base='https://api.github.com'){
  return async (url,method='GET',data,allow404=false)=>{
   const r=await fetch(base+url,{method,headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','Content-Type':'application/json','User-Agent':'Nox GitHub workspace'},...(data?{body:JSON.stringify(data)}:{}),redirect:'error',signal:AbortSignal.timeout(12000)})
   if(allow404&&r.status===404)return null
-  if(!r.ok)throw fail(r.status===401?'GitHub token invalid or expired.':r.status===403||r.status===404?'GitHub denied access. Check selected repository, Contents write permission or branch protection.':r.status===409||r.status===422?'GitHub rejected this branch update or file change. Refresh and review.':r.status===429?'GitHub rate limit reached. Try later.':'GitHub API unavailable (HTTP '+r.status+').',r.status===401?401:r.status===403||r.status===404?403:r.status===409||r.status===422?409:r.status===429?429:502)
+  if(!r.ok)throw fail(r.status===401?'GitHub token invalid or expired.':r.status===403||r.status===404?'GitHub denied access. Check selected repository, required permissions or branch protection.':r.status===409||r.status===422?'GitHub rejected this operation. Refresh and review.':r.status===429?'GitHub rate limit reached. Try later.':'GitHub API unavailable (HTTP '+r.status+').',r.status===401?401:r.status===403||r.status===404?403:r.status===409||r.status===422?409:r.status===429?429:502)
   return r.json()
  }
 }
-async function head(get,repo,b){
- const r=await get('/repos/'+repo+'/git/ref/heads/'+encodePath(b))
+async function head(get,repo,b,missing=false){
+ const r=await get('/repos/'+repo+'/git/ref/heads/'+encodePath(b),'GET',undefined,missing)
+ if(r===null&&missing)return null
  if(!r||r.ref!=='refs/heads/'+b||!sha(r.object?.sha)||r.object?.type!=='commit')throw fail('Branch is unavailable.',409)
  return r.object.sha
 }
 async function plan(get,repo,p){
- const expected=await head(get,repo,p.branch),commit=await get('/repos/'+repo+'/git/commits/'+expected)
+ if(p.source&&await head(get,repo,p.branch,true)!==null)throw fail('New branch already exists. Choose another name.',409)
+ const expected=await head(get,repo,p.source||p.branch),commit=await get('/repos/'+repo+'/git/commits/'+expected)
  if(!sha(commit?.tree?.sha))throw fail('Cannot read parent tree.',409)
  const tree=await get('/repos/'+repo+'/git/trees/'+commit.tree.sha+'?recursive=1')
  if(tree?.truncated||!Array.isArray(tree?.tree))throw fail('Repository tree too large to safely review in this version.',409)
@@ -90,6 +94,20 @@ async function plan(get,repo,p){
  if(!files.length)throw fail('No file changes to commit.')
  return {expected,tree:commit.tree.sha,files}
 }
+function prPayload(b){
+ const headBranch=branch(b.headBranch),baseBranch=branch(b.baseBranch),title=typeof b.title==='string'?b.title.trim():'',body=typeof b.body==='string'?b.body.trim():''
+ if(headBranch===baseBranch)throw fail('Choose distinct source and destination branches.')
+ if(!title||title.length>200||/[\u0000-\u001f]/.test(title)||body.length>6000||body.includes('\0')||secretPattern.test(title+'\n'+body))throw fail('Use a title of 1–200 characters and body up to 6000 characters, without secrets.')
+ return {headBranch,baseBranch,title,body,draft:b.draft===true}
+}
+async function comparePR(get,repo,p){
+ const [baseSHA,headSHA]=await Promise.all([head(get,repo,p.baseBranch),head(get,repo,p.headBranch)])
+ const comparison=await get('/repos/'+repo+'/compare/'+baseSHA+'...'+headSHA)
+ if(!['ahead','diverged'].includes(comparison?.status)||!Number.isInteger(comparison.ahead_by)||comparison.ahead_by<1||!Array.isArray(comparison.files)||!comparison.files.length)throw fail('No proposed changes to open a pull request for.',409)
+ if(comparison.files.length>=300||comparison.ahead_by>100)throw fail('Comparison too large for this review. Use GitHub directly.',409)
+ const files=comparison.files.map(f=>({path:String(f.filename).slice(0,240),status:String(f.status).slice(0,24),additions:Number(f.additions)||0,deletions:Number(f.deletions)||0}))
+ return {baseSHA,headSHA,ahead:comparison.ahead_by,behind:Number(comparison.behind_by)||0,files}
+}
 export default {async fetch(req){
  if(req.method!=='POST'||req.headers.get('origin')!==new URL(req.url).origin||req.headers.get('x-nox-github-write')!=='82'||!(req.headers.get('content-type')||'').startsWith('application/json'))return reply({error:'Invalid request.'},403)
  if(!authenticated(req))return reply({error:'Sign in to Nox first.'},401)
@@ -109,15 +127,35 @@ export default {async fetch(req){
    return reply({connected:true,repo:value.repo,login:value.login,defaultBranch:value.defaultBranch,expiresAt:value.exp},200,{'set-cookie':setCookie(sealed,1800)})
   }
   if(!session)return reply({error:'Connect GitHub write session first.'},401)
-  const get=api(session.token),p=payload(b)
+  const get=api(session.token)
+  if(b.op==='reviewPR'||b.op==='createPR'){
+   const p=prPayload(b),scope='gitpr86/'+owner(req)
+   if(b.op==='reviewPR'){
+    const diff=await comparePR(get,session.repo,p),lease={connection:session.connection,repo:session.repo,hash:hash(JSON.stringify(p)),baseSHA:diff.baseSHA,headSHA:diff.headSHA,exp:Date.now()+5*60000}
+    return reply({repo:session.repo,...diff,review:seal47(secret,scope,lease),expiresAt:lease.exp,comparisonURL:'https://github.com/'+session.repo+'/compare/'+diff.baseSHA+'...'+diff.headSHA})
+   }
+   const lease=unseal47(secret,scope,b.review)
+   if(!lease||lease.connection!==session.connection||lease.repo!==session.repo||lease.hash!==hash(JSON.stringify(p))||b.confirm!==true)throw fail('Pull request review expired or changed. Review again.',409)
+   const [baseSHA,headSHA]=await Promise.all([head(get,session.repo,p.baseBranch),head(get,session.repo,p.headBranch)])
+   if(baseSHA!==lease.baseSHA||headSHA!==lease.headSHA)throw fail('A branch changed after review. No pull request created; review again.',409)
+   const q=new URLSearchParams({state:'open',head:session.repo.split('/')[0]+':'+p.headBranch,base:p.baseBranch,per_page:'1'})
+   const existing=await get('/repos/'+session.repo+'/pulls?'+q)
+   if(!Array.isArray(existing))throw fail('Cannot verify existing pull requests.',502)
+   if(existing.length)throw fail('An open pull request already exists for these branches.',409)
+   if(await head(get,session.repo,p.baseBranch)!==baseSHA||await head(get,session.repo,p.headBranch)!==headSHA)throw fail('A branch changed during verification. No pull request created; review again.',409)
+   const result=await get('/repos/'+session.repo+'/pulls','POST',{title:p.title,body:p.body,head:p.headBranch,base:p.baseBranch,draft:p.draft})
+   if(!Number.isSafeInteger(result?.number)||result.number<1)throw fail('GitHub did not confirm the pull request. Check GitHub before retrying.',502)
+   return reply({created:true,number:result.number,repo:session.repo,url:'https://github.com/'+session.repo+'/pull/'+result.number,exactHeads:result.head?.sha===headSHA&&result.base?.sha===baseSHA})
+  }
+  const p=payload(b)
   if(b.op==='review'){
-   const details=await plan(get,session.repo,p),lease={connection:session.connection,repo:session.repo,branch:p.branch,expected:details.expected,tree:details.tree,payloadHash:hash(JSON.stringify(p)),files:details.files.map(({path,mode,oldSHA})=>({path,mode,oldSHA})),exp:Date.now()+5*60000}
-   return reply({repo:session.repo,branch:p.branch,expected:details.expected,files:details.files.map(({path,kind,previous})=>({path,kind,previous})),review:seal47(secret,'gitreview82/'+owner(req),lease),expiresAt:lease.exp})
+   const details=await plan(get,session.repo,p),lease={connection:session.connection,repo:session.repo,branch:p.branch,source:p.source,expected:details.expected,tree:details.tree,payloadHash:hash(JSON.stringify(p)),files:details.files.map(({path,mode,oldSHA})=>({path,mode,oldSHA})),exp:Date.now()+5*60000}
+   return reply({repo:session.repo,branch:p.branch,source:p.source,expected:details.expected,files:details.files.map(({path,kind,previous})=>({path,kind,previous})),review:seal47(secret,'gitreview82/'+owner(req),lease),expiresAt:lease.exp})
   }
   if(b.op!=='commit')throw fail('Unknown operation.')
   const review=unseal47(secret,'gitreview82/'+owner(req),b.review)
   if(!review||review.connection!==session.connection||review.repo!==session.repo||review.branch!==p.branch||review.payloadHash!==hash(JSON.stringify(p))||b.confirm!==true)throw fail('Review expired or changed. Review the exact files again.',409)
-  if(await head(get,session.repo,p.branch)!==review.expected)throw fail('Branch has changed since review. Nothing was pushed; review again.',409)
+  if(await head(get,session.repo,p.source||p.branch)!==review.expected||(p.source&&await head(get,session.repo,p.branch,true)!==null))throw fail('Branch has changed since review. Nothing was pushed; review again.',409)
   const changes=[]
   for(const f of p.files){
    const accepted=review.files.find(v=>v.path===f.path);if(!accepted)continue
@@ -129,9 +167,9 @@ export default {async fetch(req){
   if(!sha(tree.sha))throw fail('GitHub did not return a tree SHA.',502)
   const commit=await get('/repos/'+session.repo+'/git/commits','POST',{message:p.message,tree:tree.sha,parents:[review.expected]})
   if(!sha(commit.sha))throw fail('GitHub did not return a commit SHA.',502)
-  if(await head(get,session.repo,p.branch)!==review.expected)throw fail('Branch changed during commit preparation. No branch update was made.',409)
-  const updated=await get('/repos/'+session.repo+'/git/refs/heads/'+encodePath(p.branch),'PATCH',{sha:commit.sha,force:false})
-  if(updated?.object?.sha!==commit.sha)throw fail('GitHub did not confirm the new ref. Refresh the branch before retrying.',409)
+  if(await head(get,session.repo,p.source||p.branch)!==review.expected||(p.source&&await head(get,session.repo,p.branch,true)!==null))throw fail('Branch changed during commit preparation. No branch update was made.',409)
+  const updated=p.source?await get('/repos/'+session.repo+'/git/refs','POST',{ref:'refs/heads/'+p.branch,sha:commit.sha}):await get('/repos/'+session.repo+'/git/refs/heads/'+encodePath(p.branch),'PATCH',{sha:commit.sha,force:false})
+  if(updated?.object?.sha!==commit.sha||(p.source&&updated.ref!=='refs/heads/'+p.branch))throw fail('GitHub did not confirm the new ref. Refresh the branch before retrying.',409)
   return reply({pushed:true,repo:session.repo,branch:p.branch,sha:commit.sha,url:'https://github.com/'+session.repo+'/commit/'+commit.sha})
  }catch(e){return reply({error:e.status?e.message:'GitHub request failed. Check the branch before retrying.'},e.status||502)}
 }}

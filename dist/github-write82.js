@@ -5,25 +5,38 @@
  const header=el('header','',d);el('h2','GitHub commit and push',header)
  function button(parent,label,fn){const b=el('button',label,parent);b.type='button';b.onclick=fn;return b}
  const closeButton=button(header,'Close',()=>{if(!busy82)d.close()})
- el('p','Write only to a repository you select using a fine-grained GitHub token with Contents read/write. Review the exact text changes and branch head before pushing. No force push, hidden files, secrets, or deletions. Nox never sends the token or source files to an AI model.',d)
+ el('p','Write only to a repository you select using a fine-grained GitHub token with Contents read/write. Review the exact text changes and branch head before pushing. Create a new branch or update an existing one, then separately review an optional pull request. No force push, hidden files, secrets, or deletions. Nox never sends the token or source files to an AI model.',d)
  const setup=el('section','',d);setup.className='gitCard82'
  const repo=el('input','',setup);repo.placeholder='owner/repository';repo.setAttribute('aria-label','Target GitHub repository')
  const token=el('input','',setup);token.type='password';token.autocomplete='off';token.spellcheck=false;token.placeholder='Fine-grained token (github_pat_…)';token.setAttribute('aria-label','GitHub fine-grained token')
  const link=el('a','Create a fine-grained token in GitHub',setup);link.href='https://github.com/settings/personal-access-tokens/new';link.target='_blank';link.rel='noopener noreferrer'
- el('p','Select only the intended repository and grant Contents read/write. Nox keeps an encrypted browser-local session for at most 30 minutes. The token is never saved in browser storage or shown to the model.',setup)
+ el('p','Select only the intended repository and grant Contents read/write (and Pull requests read/write only if creating PRs). Nox keeps an encrypted browser-local session for at most 30 minutes. The token is never saved in browser storage or shown to the model.',setup)
  const connect=button(setup,'Connect selected repository',()=>connect82())
  const current=el('p','',d);current.setAttribute('role','status')
  const disconnect=button(d,'Disconnect local GitHub write session',()=>disconnect82());disconnect.hidden=true
  const editor=el('section','',d);editor.hidden=true;editor.className='gitCard82'
- const target=el('input','',editor);target.placeholder='Existing branch e.g. main';target.setAttribute('aria-label','Branch name')
+ const target=el('input','',editor);target.placeholder='Existing or new branch name';target.setAttribute('aria-label','Branch name')
+ const createLabel=el('label','',editor),newBranch=el('input','',createLabel);newBranch.type='checkbox';newBranch.setAttribute('aria-label','Create new branch');el('span','Create new branch instead of updating an existing branch',createLabel)
+ const branchSource=el('input','',editor);branchSource.placeholder='Source branch e.g. main';branchSource.setAttribute('aria-label','Source branch');branchSource.hidden=true
  const message=el('input','',editor);message.placeholder='Commit message';message.setAttribute('aria-label','Commit message');message.maxLength=240
  const filesBox=el('div','',editor),rows=[]
  const addFile=button(editor,'Add text file',()=>{if(rows.length<4)appendFile82()});addFile.type='button'
  const reviewButton=button(editor,'Review changes',()=>review82())
  const reviewBox=el('section','',d);reviewBox.hidden=true;reviewBox.className='gitCard82'
+ const prPanel=el('details','',d);prPanel.className='gitCard82';prPanel.hidden=true;el('summary','Create a pull request (optional)',prPanel)
+ el('p','Review the exact source and destination branch heads before opening a pull request. Requires Pull requests read/write. GitHub may notify collaborators and trigger repository workflows. Nox never merges PRs.',prPanel)
+ const prHead=el('input','',prPanel);prHead.placeholder='Source branch';prHead.setAttribute('aria-label','PR source branch')
+ const prBase=el('input','',prPanel);prBase.placeholder='Destination branch';prBase.setAttribute('aria-label','PR destination branch')
+ const prTitle=el('input','',prPanel);prTitle.placeholder='Pull request title';prTitle.maxLength=200;prTitle.setAttribute('aria-label','PR title')
+ const prBody=el('textarea','',prPanel);prBody.rows=4;prBody.maxLength=6000;prBody.placeholder='Describe what changed and how it was tested';prBody.setAttribute('aria-label','PR description')
+ const draftLabel=el('label','',prPanel),prDraft=el('input','',draftLabel);prDraft.type='checkbox';prDraft.setAttribute('aria-label','Open as draft pull request');el('span','Open as draft (only if supported by your GitHub plan)',draftLabel)
+ const reviewPRButton=button(prPanel,'Review pull request',()=>reviewPR86())
+ const prReviewBox=el('section','',prPanel);prReviewBox.hidden=true
  const status=el('p','',d);status.setAttribute('role','status')
  document.body.append(d)
- let session82=null,lease82=null,busy82=false,epoch82=0
+ let session82=null,lease82=null,prLease=null,busy82=false,epoch82=0
+ function clearPR(){prLease=null;prReviewBox.hidden=true;prReviewBox.replaceChildren()}
+ for(const f of [prHead,prBase,prTitle,prBody,prDraft])f.oninput=f.onchange=clearPR
  function clearReview(){lease82=null;reviewBox.hidden=true;reviewBox.replaceChildren()}
  function appendFile82(path='',content=''){
   const row=el('div','',filesBox);row.className='gitFile82'
@@ -34,19 +47,21 @@
   button(row,'Remove file',()=>{if(busy82)return;rows.splice(rows.indexOf(record),1);row.remove();clearReview();if(!rows.length)appendFile82();addFile.disabled=rows.length>=4})
   addFile.disabled=rows.length>=4
  }
- target.oninput=message.oninput=clearReview
+ target.oninput=message.oninput=branchSource.oninput=clearReview
+ newBranch.onchange=()=>{branchSource.hidden=!newBranch.checked;clearReview();if(newBranch.checked&&session82&&!branchSource.value)branchSource.value=session82.defaultBranch||''}
  async function api(b){
   const r=await fetch('/api/github-write',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json','x-nox-github-write':'82'},body:JSON.stringify(b),signal:AbortSignal.timeout(65000)})
   let v;try{v=await r.json()}catch{throw Error('GitHub write endpoint unavailable.')}
   if(!r.ok)throw Error(v.error||'GitHub request failed.')
   return v
  }
- function lock(value){busy82=value;for(const b of [connect,disconnect,reviewButton,addFile,closeButton])b.disabled=value||(b===addFile&&rows.length>=4);for(const x of [repo,token,target,message,...rows.flatMap(r=>[r.name,r.text])])x.disabled=value}
+ function lock(value){busy82=value;for(const b of [connect,disconnect,reviewButton,reviewPRButton,addFile,closeButton])b.disabled=value||(b===addFile&&rows.length>=4);for(const x of [repo,token,target,message,newBranch,branchSource,prHead,prBase,prTitle,prBody,prDraft,...rows.flatMap(r=>[r.name,r.text])])x.disabled=value}
  function showSession(v){
   session82=v.connected?v:null
-  setup.hidden=!!session82;editor.hidden=!session82;disconnect.hidden=!session82
+  setup.hidden=!!session82;editor.hidden=!session82;disconnect.hidden=!session82;prPanel.hidden=!session82
   current.textContent=session82?session82.login+' · '+session82.repo+' · expires '+new Date(session82.expiresAt).toLocaleTimeString():'Not connected. Connect a selected repository to start.'
   if(session82&&!target.value)target.value=session82.defaultBranch||''
+  if(session82&&!prBase.value)prBase.value=session82.defaultBranch||''
  }
  async function refresh82(){
   const epoch=++epoch82;try{const v=await api({op:'status'});if(d.open&&epoch===epoch82)showSession(v)}catch(e){if(d.open&&epoch===epoch82)status.textContent=e.message}
@@ -61,10 +76,10 @@
  }
  async function disconnect82(){
   if(busy82||!confirm('Disconnect the temporary GitHub session? To revoke the token, use GitHub settings.'))return
-  lock(true);clearReview()
+  lock(true);clearReview();clearPR()
   try{await api({op:'disconnect'});showSession({connected:false});status.textContent='Disconnected locally. Token revocation is managed in GitHub.'}catch(e){status.textContent=e.message}finally{lock(false)}
  }
- function request82(){return {branch:target.value.trim(),message:message.value.trim(),files:rows.map(r=>({path:r.name.value.trim(),content:r.text.value}))}}
+ function request82(){return {branch:target.value.trim(),...(newBranch.checked?{newBranch:true,baseBranch:branchSource.value.trim()}:{}),message:message.value.trim(),files:rows.map(r=>({path:r.name.value.trim(),content:r.text.value}))}}
  async function review82(){
   if(busy82||!session82)return
   clearReview();lock(true);status.textContent='Reading selected files and current branch head…';const epoch=epoch82
@@ -72,11 +87,11 @@
   try{
    const v=await api({op:'review',...data});if(!d.open||epoch!==epoch82)return
    lease82={review:v.review,data,expected:v.expected,repo:v.repo,branch:v.branch,expiresAt:v.expiresAt}
-   reviewBox.hidden=false;el('h3','Review before push',reviewBox);el('p',v.repo+' · '+v.branch+' · expected HEAD '+v.expected.slice(0,12),reviewBox)
+   reviewBox.hidden=false;el('h3','Review before push',reviewBox);el('p',v.repo+' · '+(v.source?'new '+v.branch+' from '+v.source:v.branch)+' · expected HEAD '+v.expected.slice(0,12),reviewBox)
    el('p',data.message,reviewBox)
    for(const f of v.files){
     const detail=el('details','',reviewBox);detail.open=v.files.length===1;el('summary',f.kind+' · '+f.path,detail)
-    el('h4','Before (current branch)',detail);el('pre',f.previous===null?'New file':f.previous,detail)
+    el('h4',v.source?'Before (reviewed source branch)':'Before (current branch)',detail);el('pre',f.previous===null?'New file':f.previous,detail)
     el('h4','After (your proposed text)',detail);el('pre',data.files.find(x=>x.path===f.path).content,detail)
    }
    const agree=el('label','',reviewBox),check=el('input','',agree);check.type='checkbox';check.setAttribute('aria-label','I reviewed these exact files and branch');el('span','I reviewed these exact file contents and branch.',agree)
@@ -87,17 +102,44 @@
  async function push82(check,push){
   if(busy82||!check.checked||!lease82)return
   const lease=lease82
-  if(!confirm('Commit and push these reviewed files to '+lease.repo+' on '+lease.branch+'? This modifies that existing branch without force push; GitHub may trigger its configured workflows.'))return
+  if(!confirm('Commit and push these reviewed files to '+lease.repo+' on '+lease.branch+'? This '+(lease.data.newBranch?'creates a new branch from '+lease.data.baseBranch:'modifies that existing branch without force push')+'; GitHub may trigger its configured workflows.'))return
   lock(true);push.disabled=true;status.textContent='Creating commit and updating the reviewed branch…'
   try{
    const v=await api({op:'commit',...lease.data,review:lease.review,confirm:true})
    if(!v.pushed)throw Error('Push was not confirmed. Check the branch.')
-   clearReview();status.replaceChildren();el('strong','Pushed '+v.sha.slice(0,8)+' · '+v.repo+' · '+v.branch+' ',status)
-   const a=el('a','View GitHub commit',status);a.href=v.url;a.target='_blank';a.rel='noopener noreferrer'
+   clearReview();clearPR();prHead.value=v.branch;prTitle.value=lease.data.message;status.replaceChildren();el('strong','Pushed '+v.sha.slice(0,8)+' · '+v.repo+' · '+v.branch+' ',status)
+   const a=el('a','View GitHub commit',status);a.href=v.url;a.target='_blank';a.rel='noopener noreferrer';button(status,'Review an optional pull request',()=>{prPanel.open=true;prPanel.scrollIntoView({block:'start'})})
   }catch(e){clearReview();status.textContent=e.message+' Review again before attempting another push.'}finally{lock(false)}
  }
+ function prRequest(){return {headBranch:prHead.value.trim(),baseBranch:prBase.value.trim(),title:prTitle.value.trim(),body:prBody.value.trim(),draft:prDraft.checked}}
+ async function reviewPR86(){
+  if(busy82||!session82)return
+  clearPR();lock(true);status.textContent='Comparing source and destination commits…';const data=prRequest(),epoch=epoch82
+  try{
+   const v=await api({op:'reviewPR',...data});if(!d.open||epoch!==epoch82)return
+   prLease={data,review:v.review,repo:v.repo};prReviewBox.hidden=false
+   el('h3','Review pull request',prReviewBox);el('p',v.repo+' · '+data.headBranch+' ('+v.headSHA.slice(0,12)+') → '+data.baseBranch+' ('+v.baseSHA.slice(0,12)+') · '+v.ahead+' ahead / '+v.behind+' behind',prReviewBox)
+   el('p',(data.draft?'Draft PR: ':'Open PR: ')+data.title,prReviewBox);el('pre',data.body||'No description',prReviewBox)
+   const a=el('a','Inspect full comparison on GitHub',prReviewBox);a.href=v.comparisonURL;a.target='_blank';a.rel='noopener noreferrer'
+   const list=el('details','',prReviewBox);el('summary',v.files.length+' changed files',list)
+   for(const f of v.files)el('p',f.status+' · '+f.path+' (+'+f.additions+' / −'+f.deletions+')',list)
+   const l=el('label','',prReviewBox),check=el('input','',l);check.type='checkbox';check.setAttribute('aria-label','I reviewed this exact pull request');el('span','I reviewed these commits, title and description.',l)
+   const send=button(prReviewBox,'Create pull request',()=>createPR86(check,send));send.disabled=true;check.onchange=()=>send.disabled=!check.checked
+   status.textContent='Pull request review expires in five minutes.';prReviewBox.scrollIntoView({block:'start'})
+  }catch(e){status.textContent=e.message}finally{lock(false)}
+ }
+ async function createPR86(check,send){
+  if(busy82||!check.checked||!prLease)return
+  const lease=prLease
+  if(!confirm('Open '+(lease.data.draft?'a draft':'a normal')+' pull request in '+lease.repo+' from '+lease.data.headBranch+' to '+lease.data.baseBranch+'? This may notify collaborators and trigger repository workflows.'))return
+  lock(true);send.disabled=true;status.textContent='Opening reviewed pull request…'
+  try{const v=await api({op:'createPR',...lease.data,review:lease.review,confirm:true});if(!v.created)throw Error('GitHub did not confirm creation. Check GitHub.')
+   clearPR();status.replaceChildren();el('strong','Created PR #'+v.number+' · ',status);const a=el('a','Open GitHub pull request',status);a.href=v.url;a.target='_blank';a.rel='noopener noreferrer'
+   if(!v.exactHeads)el('p','GitHub reported different branch heads during creation. Inspect the PR before proceeding.',status)
+  }catch(e){clearPR();status.textContent=e.message+' Check GitHub and review again before retrying.'}finally{lock(false)}
+ }
  d.addEventListener('cancel',e=>{if(busy82)e.preventDefault()})
- d.addEventListener('close',()=>{epoch82++;token.value='';clearReview();status.textContent='';repo.value='';target.value='';message.value='';filesBox.replaceChildren();rows.length=0;appendFile82()})
+ d.addEventListener('close',()=>{epoch82++;token.value='';clearReview();clearPR();prPanel.open=false;prHead.value=prBase.value=prTitle.value=prBody.value='';prDraft.checked=false;newBranch.checked=false;branchSource.hidden=true;branchSource.value='';status.textContent='';repo.value='';target.value='';message.value='';filesBox.replaceChildren();rows.length=0;appendFile82()})
  appendFile82()
  async function open82(item){
   if(temporary||business||busy||reading)return notice('Open an idle regular chat to use GitHub commit and push.')
