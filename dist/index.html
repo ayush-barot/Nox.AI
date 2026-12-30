@@ -472,17 +472,18 @@ $('side').hidden=mobile()
 function notice(s){$('status').textContent=s}
 function persist(){try{localStorage[ns+'nox']=JSON.stringify(chats)}catch{notice('Browser storage full. Changes are temporary.')}}
 function add(tag,s,parent=$('thread')){let e=document.createElement(tag);e.textContent=s;parent.append(e);return e}
+let searchKind65='All'
 function refreshRows23(){
  $('pinned20').replaceChildren();$('recent').replaceChildren()
- const filter=$('find').value.trim().normalize().toLowerCase(),dot=dotThread25()
+ const filter=$('find').value.trim().normalize().toLowerCase(),dot=dotThread25(),searching=!!filter||searchKind65!=='All'
  const matches=text=>String(text||'').normalize().toLowerCase().includes(filter)
  const results=$('recent')
- if(filter){
-  for(const name of projects.filter(matches))action(results,'Project · '+name,()=>{
+ if(searching){
+  if(['All','Projects'].includes(searchKind65))for(const name of projects.filter(matches))action(results,'Project · '+name,()=>{
    if(!allowSwitch50())return
    group=name;archived=false;buttons();$('find').value='';openChat([])
   })
-  if(!temporary)for(const file of shelf.filter(f=>matches(f.name)))action(results,'File · '+file.name,()=>{
+  if(!temporary&&['All','Files'].includes(searchKind65))for(const file of shelf.filter(f=>matches(f.name)))action(results,'File · '+file.name,()=>{
    if(doc&&!confirm('Replace the current attachments?'))return
    attachPages(file.pages||[{name:file.name,text:file.text}])
    if(mobile())sidebar(true)
@@ -491,12 +492,14 @@ function refreshRows23(){
  }
  for(let c of [...chats].sort((a,b)=>Number(!!meta(b).pin)-Number(!!meta(a).pin))){
   let m=meta(c)
-  if(filter){
+  if(searching){
+   if(['Projects','Files'].includes(searchKind65))continue
+   if(searchKind65==='Archived'&&!m.archived||searchKind65==='Pinned'&&!m.pin||searchKind65==='Images'&&!c.some(x=>x.imageId||x.imageIds?.length||x.imageRefs?.length))continue
    if(!matches(m.title)&&!matches(m.project)&&!c.some(x=>matches(x.content)))continue
   }else if((m.dot25&&c===dot)||!!m.archived!==archived||(group&&group!==m.project))continue
-  row23(c,m,filter)
+  row23(c,m,searching)
  }
- if(!$('pinned20').children.length&&!results.children.length&&filter)add('small','No matches in this workspace',results)
+ if(!$('pinned20').children.length&&!results.children.length&&searching)add('small','No matches in this workspace',results)
 }
 let workMode34=false;
 try{workMode34=localStorage.getItem('nox.home.mode34')==='work'}catch{}
@@ -628,7 +631,7 @@ function infer(messages,selected,out){
  function finish(status){
  if(settled)return false;settled=true;clearTimeout(timer);clearTimeout(deadline);flush();gate.end(id);inflight=null
  if(worker){worker.onmessage=null;worker.onerror=null;worker.onmessageerror=null}
- metric.finish(status,performance.now());attempts.push(metric.snapshot());if(attempts.length>30)attempts.shift();showDiagnostics();return true
+ metric.finish(status,performance.now());if(messages)window.NoxUsage65?.record('Local chat',status,selected);attempts.push(metric.snapshot());if(attempts.length>30)attempts.shift();showDiagnostics();return true
  }
  function fail(e,status='failed'){if(!gate.valid(id)||!finish(status))return;killEngine();reject(Error(e||'Worker failed'))}
  function reset(){clearTimeout(timer);timer=setTimeout(()=>fail('No model progress for 90 seconds. Retry or switch model.','idle timeout'),90000)}
@@ -723,7 +726,7 @@ function documentRequest52(kind,text){
 }
 async function cloudGenerate(messages,out,retryingDocument=false){
  if(!cloudEligible())return null;
- let ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),55000),paint=0,completed=false;
+ let ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),55000),paint=0,completed=false,usageAttempt65=false,usageStatus65='interrupted',usageProvider65='Cloud';
  inflight=()=>ctrl.abort();
  function draw(){paint=0;const a=document.querySelector('article'),follow=a.scrollHeight-a.scrollTop-a.clientHeight<110;out.textContent=partial;if(follow)a.scrollTop=a.scrollHeight}
  try{
@@ -764,15 +767,16 @@ async function cloudGenerate(messages,out,retryingDocument=false){
    if((document52&&encodedDocument52(pair[1].content))||pair[0].role!=='user'||pair[1].role!=='assistant'||used+n>38000||pair.some(m=>m.content.length>16000))continue;
    context.splice(1,0,...pair);used+=n;
   }
-  const resp=await fetch('/api/chat',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({messages:context,deep:window.NoxModeProfiles60?window.NoxModeProfiles60.deep(mode24[0],messages.at(-1).content,multi44||!!window.NoxWork61?.classify(latest44,active.at(-1))):multi44||['strange','iron','storm'].includes(mode24[0])||deep40(messages.at(-1).content),maxTokens:instruction41||deep40(latest44)||messages.at(-1).content.startsWith('Write a concise research brief about ')?3000:[512,2048,2304,2600,3000][Number(range24.value)]||1024}),signal:ctrl.signal});
+  usageAttempt65=true;const resp=await fetch('/api/chat',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({messages:context,deep:window.NoxModeProfiles60?window.NoxModeProfiles60.deep(mode24[0],messages.at(-1).content,multi44||!!window.NoxWork61?.classify(latest44,active.at(-1))):multi44||['strange','iron','storm'].includes(mode24[0])||deep40(messages.at(-1).content),maxTokens:instruction41||deep40(latest44)||messages.at(-1).content.startsWith('Write a concise research brief about ')?3000:[512,2048,2304,2600,3000][Number(range24.value)]||1024}),signal:ctrl.signal});
+  usageStatus65='HTTP '+resp.status;
   if(resp.status===401){cloudAccess=false;cloudConsent=false;updateCloudMode();showCloudSetup('Session expired. Sign in again.');throw Error('Session expired. Your draft is retained.');}
   if(!resp.ok||!resp.body)throw Error('Cloud AI unavailable ('+resp.status+').');
   const reader=resp.body.getReader(),decoder=new TextDecoder();let buffer='';
   function handle(line){if(!line.trim())return;const event=JSON.parse(line);
-   if(event.type==='provider'){generatedSource=event.name+' · Cloud';waitLine.textContent='';notice('')}
+   if(event.type==='provider'){usageProvider65=event.name;generatedSource=event.name+' · Cloud';waitLine.textContent='';notice('')}
    if(event.type==='chunk'&&typeof event.text==='string'){const first=!partial;partial+=event.text;if(document52)return;if(first)draw();else if(!paint)paint=requestAnimationFrame(draw)}
-   if(event.type==='done'){completed=true;if(event.truncated)partial+='\n\n*Reply limit reached. Send “continue” to resume.*'}
-   if(event.type==='error')throw Error(event.message||'Cloud error');
+   if(event.type==='done'){completed=true;usageStatus65=event.truncated?'output limit':'complete';if(event.truncated)partial+='\n\n*Reply limit reached. Send “continue” to resume.*'}
+   if(event.type==='error'){usageStatus65='provider error';throw Error(event.message||'Cloud error')}
   }
   try{while(true){const {done,value}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});let i;while((i=buffer.indexOf('\n'))>=0){handle(buffer.slice(0,i));buffer=buffer.slice(i+1)}if(buffer.length>1000000)throw Error('Cloud stream too large')}buffer+=decoder.decode();if(buffer.trim())handle(buffer)}
   finally{try{await reader.cancel()}catch{}reader.releaseLock()}
@@ -785,7 +789,7 @@ async function cloudGenerate(messages,out,retryingDocument=false){
   }
   return partial;
  }catch(e){if(retryingDocument||(['pdf','docx'].includes(Nox41.intent(messages.at(-1).content))&&encodedDocument52(partial)))partial='';throw e}
- finally{clearTimeout(timer);if(paint)cancelAnimationFrame(paint);draw();inflight=null}
+ finally{if(usageAttempt65)window.NoxUsage65?.record('Cloud chat',usageStatus65==='HTTP 200'?'interrupted':usageStatus65,usageProvider65);clearTimeout(timer);if(paint)cancelAnimationFrame(paint);draw();inflight=null}
 }
 
 async function generate(messages){
@@ -1614,7 +1618,7 @@ $('archive20').onclick=()=>$('archive').click()
 $('chatTitle').onclick=()=>active.length?$('more').click():$('hub').showModal()
 $('searchToggle').onclick=()=>{
  let row=$('searchRow');row.hidden=!row.hidden
- if(row.hidden){$('find').value='';$('find').oninput()}else $('find').focus()
+ if(row.hidden){$('find').value='';searchKind65='All';window.NoxUsage65?.search();$('find').oninput()}else $('find').focus()
 }
 document.addEventListener('keydown',e=>{
  if(document.querySelector('dialog[open]'))return
@@ -3514,7 +3518,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='56.1',account=$('account')
+ const build='57.0',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
@@ -3984,7 +3988,7 @@ form #mode45:not([hidden]){display:flex;align-items:center;width:fit-content;bor
    for(const keys of [['look','prefs','voice','bell'],['lock','archive','cloud'],['tools','about']]){
     section();for(const id of keys)row(labels[id],()=>show(id),id)
    }
-   section();const log=row('Log out',()=>launch('logout22'),'exit');log.classList.add('danger57');log.lastChild.remove()
+   section();link('usage65','Usage & limits');const log=row('Log out',()=>launch('logout22'),'exit');log.classList.add('danger57');log.lastChild.remove()
   }else if(key==='person'){
    link('profile22','Edit display name');link('identity22','Account & workspace')
    note('Your display name is saved in this browser.')
@@ -4414,3 +4418,5 @@ body.workPreview61 main{margin-right:min(51vw,840px)}
 <script src="workspace62.js?v=55"></script>
 
 <script src="mobile63.js?v=56"></script>
+
+<script src="usage65.js?v=57"></script>

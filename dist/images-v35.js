@@ -510,7 +510,8 @@ async function understand40(refs,prompt,signal){
   references.push(flat.toDataURL('image/jpeg',.82).split(',')[1])
  }
  if(references.some(v=>v.length>1500000)||references.join('').length>3000000)throw Error('Photos too large. Crop them or ask about fewer photos.')
- const r=await fetch('/api/chat',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','x-nox-session-action':'vision'},body:JSON.stringify({prompt,references}),signal})
+ const r=await fetch('/api/chat',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','x-nox-session-action':'vision'},body:JSON.stringify({prompt,references}),signal}).catch(e=>{globalThis.NoxUsage65?.record('Vision','network error','Cloud');throw e})
+ globalThis.NoxUsage65?.record('Vision','HTTP '+r.status,'Cloud')
  if(!r.ok)throw Error(r.status===401?'Sign in and retry.':'Vision request failed (HTTP '+r.status+').')
  let answer='',done=false
  for(const line of (await r.text()).split('\n')){
@@ -560,7 +561,8 @@ async function runImage35(query,request){
    const prompt=(request.size?'Create a full-bleed vertical phone wallpaper. Keep the subject within the central narrow column, with uncluttered space at the top for a clock. Render only the artwork, no phone mockup, frame, UI, icons, clock or watermark. If the user gives no subject, use flowing luminous blue and teal glass ribbons on deep midnight black. ':'')+(request.op==='expand'?'Extend the original scene into the added borders; preserve the center subject. ':request.op==='variations'?'Create a distinct variation of the reference, maintaining its subject. ':request.op==='merge'?'Blend the reference images into a single coherent composition. ':'')+request.prompt;
    for(let k=0;k<request.count;k++){
     loader.step(k+1,request.count);
-    const res=await fetch('/api/chat',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json','x-nox-session-action':'image'},body:JSON.stringify({prompt:prompt.slice(0,2048),references,aspect:request.aspect}),signal:ctrl.signal});
+    const res=await fetch('/api/chat',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json','x-nox-session-action':'image'},body:JSON.stringify({prompt:prompt.slice(0,2048),references,aspect:request.aspect}),signal:ctrl.signal}).catch(e=>{globalThis.NoxUsage65?.record('Image generation','network error','Cloudflare');throw e});
+    globalThis.NoxUsage65?.record('Image generation','HTTP '+res.status,'Cloudflare');
     if(res.status===401){cloudAccess=false;cloudConsent=false;updateCloudMode();throw Error('Session expired. Retry to sign in again.')}
     if(!res.ok){const v=await res.json().catch(()=>({}));throw Error(v.error||'Image request failed.')}
     const blob=await res.blob();if(!['image/jpeg','image/png','image/webp'].includes(blob.type)||!blob.size||blob.size>3000000)throw Error('Invalid image response.');

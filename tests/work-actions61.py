@@ -65,6 +65,9 @@ with sync_playwright() as p:
   send('Explain how HTML works')
   expect(page.locator('#send')).to_be_enabled();expect(surface).to_be_hidden()
   before=len(requests);send('open library');expect(page.locator('#lib')).to_be_visible();assert len(requests)==before;page.locator('#lib .close').click()
+  usage=page.evaluate("JSON.parse(localStorage.getItem('usage65')||'[]')")
+  assert len(usage)==len(requests),(usage,requests)
+  assert all(set(r)=={'at','kind','status','provider'} and r['kind']=='Cloud chat' for r in usage)
   print(w,'PASS natural panel, generated interactive website, sandbox, download, reopen, revision, Word artifact, incomplete and explanatory response, direct library',flush=True)
   assert not [e for e in errors if 'Service worker is disabled' not in e],errors
   ctx.close()
