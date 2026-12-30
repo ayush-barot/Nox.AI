@@ -1,0 +1,137 @@
+/* Explicit Git Data API writes with repository-bound, short-lived encrypted
+ * fine-grained PAT session, exact review lease, and non-force ref update. */
+import {createHash,randomBytes} from 'node:crypto'
+import {authenticated,owner47,seal47,unseal47} from './chat.mjs'
+
+const headers={'cache-control':'no-store','x-content-type-options':'nosniff'}
+const reply=(body,status=200,extra={})=>Response.json(body,{status,headers:{...headers,...extra}})
+const key=()=>process.env.NOX_SESSION_SECRET||process.env.BLOB_READ_WRITE_TOKEN||''
+const cookie='__Host-nox_gitwrite82'
+const setCookie=(value,seconds)=>cookie+'='+value+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age='+seconds
+const getCookie=req=>(req.headers.get('cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1)
+const sha=s=>typeof s==='string'&&/^[a-f0-9]{40}$/i.test(s)
+const hash=s=>createHash('sha256').update(s).digest('hex')
+const blobHash=bytes=>createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex')
+const fail=(message,status=400)=>Object.assign(Error(message),{status})
+const owner=req=>owner47(req)
+const repository=s=>{
+ if(typeof s!=='string'||!/^[-a-zA-Z0-9_]{1,39}\/[a-zA-Z0-9_.-]{1,100}$/.test(s)||/\/\.{1,2}$/.test(s))throw fail('Use owner/repository.')
+ return s
+}
+const branch=s=>{
+ if(typeof s!=='string'||s.length>128||!/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(s)||s.includes('..')||s.includes('//')||s.endsWith('/')||s.endsWith('.')||s.split('/').some(v=>v.startsWith('.')||v.endsWith('.lock')))throw fail('Choose an existing branch name.')
+ return s
+}
+const path=s=>{
+ if(typeof s!=='string'||s.length>220||!s||s.startsWith('/')||s.includes('\\')||!/^[A-Za-z0-9_. /-]+$/.test(s)||s.split('/').some(v=>!v||v==='.'||v==='..'||v.startsWith('.')||v.trim()!==v))throw fail('Use a safe relative file path; hidden paths are excluded.')
+ if(/(?:^|\/)(?:credentials|secrets?|id_rsa|id_ed25519)(?:[._/-]|$)|\.(?:pem|key|p12|pfx|kdbx)$/i.test(s))throw fail('Secret and key paths are not supported.')
+ if(!/\.(?:html?|css|js|mjs|cjs|tsx?|jsx|md|txt|json|py|java|sql|svg|ya?ml|toml|xml|csv)$/i.test(s))throw fail('Choose a supported text source file.')
+ return s
+}
+const encodePath=s=>s.split('/').map(encodeURIComponent).join('/')
+function payload(b){
+ const target=branch(b.branch),message=typeof b.message==='string'?b.message.trim():''
+ if(!message||message.length>240||/[\u0000-\u001f]/.test(message))throw fail('Use a commit message of 1–240 characters on one line.')
+ if(!Array.isArray(b.files)||!b.files.length||b.files.length>4)throw fail('Select one to four text files.')
+ const files=b.files.map(f=>{
+  const name=path(f?.path),content=f?.content
+  if(typeof content!=='string'||!content.length||content.includes('\0')||Buffer.byteLength(content)>150000)throw fail('Each text file must be 1–150 KB. Empty files and deletions are not supported.')
+  if(/github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/i.test(content))throw fail('Potential access token or private key detected; remove it before continuing.')
+  return {path:name,content}
+ }).sort((a,b)=>a.path.localeCompare(b.path))
+ if(new Set(files.map(x=>x.path)).size!==files.length||Buffer.byteLength(JSON.stringify(files))>260000)throw fail('Use unique files within the 260 KB total text limit.')
+ for(let i=0;i<files.length;i++)for(let j=i+1;j<files.length;j++)if(files[j].path.startsWith(files[i].path+'/'))throw fail('File paths conflict.')
+ return {branch:target,message,files}
+}
+async function readBody(req){
+ const max=280000;if(Number(req.headers.get('content-length'))>max)throw fail('Request too large.',413)
+ const reader=req.body?.getReader();if(!reader)throw fail('Expected JSON.')
+ let n=0,buf='';const decoder=new TextDecoder()
+ try{while(true){const {done,value}=await reader.read();if(done)break;n+=value.byteLength;if(n>max){await reader.cancel();throw fail('Request too large.',413)}buf+=decoder.decode(value,{stream:true})}buf+=decoder.decode();return JSON.parse(buf)}catch(e){if(e.status)throw e;throw fail('Invalid JSON.') }finally{reader.releaseLock()}
+}
+function api(token,base='https://api.github.com'){
+ return async (url,method='GET',data,allow404=false)=>{
+  const r=await fetch(base+url,{method,headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','Content-Type':'application/json','User-Agent':'Nox GitHub workspace'},...(data?{body:JSON.stringify(data)}:{}),redirect:'error',signal:AbortSignal.timeout(12000)})
+  if(allow404&&r.status===404)return null
+  if(!r.ok)throw fail(r.status===401?'GitHub token invalid or expired.':r.status===403||r.status===404?'GitHub denied access. Check selected repository, Contents write permission or branch protection.':r.status===409||r.status===422?'GitHub rejected this branch update or file change. Refresh and review.':r.status===429?'GitHub rate limit reached. Try later.':'GitHub API unavailable (HTTP '+r.status+').',r.status===401?401:r.status===403||r.status===404?403:r.status===409||r.status===422?409:r.status===429?429:502)
+  return r.json()
+ }
+}
+async function head(get,repo,b){
+ const r=await get('/repos/'+repo+'/git/ref/heads/'+encodePath(b))
+ if(!r||r.ref!=='refs/heads/'+b||!sha(r.object?.sha)||r.object?.type!=='commit')throw fail('Branch is unavailable.',409)
+ return r.object.sha
+}
+async function plan(get,repo,p){
+ const expected=await head(get,repo,p.branch),commit=await get('/repos/'+repo+'/git/commits/'+expected)
+ if(!sha(commit?.tree?.sha))throw fail('Cannot read parent tree.',409)
+ const tree=await get('/repos/'+repo+'/git/trees/'+commit.tree.sha+'?recursive=1')
+ if(tree?.truncated||!Array.isArray(tree?.tree))throw fail('Repository tree too large to safely review in this version.',409)
+ const map=new Map(tree.tree.map(x=>[x.path,x]))
+ const files=[]
+ for(const f of p.files){
+  const old=map.get(f.path)
+  if(old&&(old.type!=='blob'||!['100644','100755'].includes(old.mode)||!sha(old.sha)))throw fail('Existing target is not a regular text file: '+f.path,409)
+  const segments=f.path.split('/')
+  for(let i=1;i<segments.length;i++){const parent=map.get(segments.slice(0,i).join('/'));if(parent&&parent.type!=='tree')throw fail('Parent path is not a regular directory: '+f.path,409)}
+  let previous=null
+  if(old){
+   if(old.size>150000)throw fail('Existing file exceeds the review limit: '+f.path,409)
+   const blob=await get('/repos/'+repo+'/git/blobs/'+old.sha)
+   if(blob?.encoding!=='base64'||typeof blob.content!=='string')throw fail('Cannot review existing text: '+f.path,409)
+   const bytes=Buffer.from(blob.content,'base64')
+   if(blobHash(bytes)!==old.sha||bytes.includes(0)||bytes.length>150000)throw fail('Existing file is binary or too large: '+f.path,409)
+   try{previous=new TextDecoder('utf-8',{fatal:true}).decode(bytes)}catch{throw fail('Existing file is not UTF-8 text: '+f.path,409)}
+   if(/github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/i.test(previous))throw fail('Existing file may contain secrets. Use GitHub directly to review it.',409)
+  }
+  if(previous===f.content)continue
+  files.push({path:f.path,kind:old?'Replace':'Add',previous,mode:old?.mode||'100644',oldSHA:old?.sha||null})
+ }
+ if(!files.length)throw fail('No file changes to commit.')
+ return {expected,tree:commit.tree.sha,files}
+}
+export default {async fetch(req){
+ if(req.method!=='POST'||req.headers.get('origin')!==new URL(req.url).origin||req.headers.get('x-nox-github-write')!=='82'||!(req.headers.get('content-type')||'').startsWith('application/json'))return reply({error:'Invalid request.'},403)
+ if(!authenticated(req))return reply({error:'Sign in to Nox first.'},401)
+ const secret=key();if(secret.length<32)return reply({error:'Secure GitHub session storage is not configured.'},503)
+ const session=unseal47(secret,'gitwrite82/'+owner(req),getCookie(req))
+ let b;try{b=await readBody(req)}catch(e){return reply({error:e.message},e.status||400)}
+ try{
+  if(b?.op==='status')return reply({available:true,connected:!!session,...(session?{repo:session.repo,login:session.login,expiresAt:session.exp,defaultBranch:session.defaultBranch}:{})})
+  if(b?.op==='disconnect')return reply({connected:false,providerRevoked:false},200,{'set-cookie':setCookie('',0)})
+  if(b?.op==='connect'){
+   const repo=repository(b.repo),token=b.token
+   if(typeof token!=='string'||!/^github_pat_[A-Za-z0-9_]{30,240}$/.test(token))throw fail('Use a fine-grained GitHub personal access token (not a classic token).')
+   const get=api(token),info=await get('/repos/'+repo),account=await get('/user')
+   if(info.full_name?.toLowerCase()!==repo.toLowerCase()||info.archived||info.disabled||info.permissions?.push!==true||typeof account.login!=='string')throw fail('Choose a writable, active repository with Contents read/write permission.',403)
+   const value={token,connection:randomBytes(16).toString('hex'),repo:info.full_name,login:account.login,defaultBranch:branch(info.default_branch),exp:Date.now()+1800000}
+   const sealed=seal47(secret,'gitwrite82/'+owner(req),value)
+   return reply({connected:true,repo:value.repo,login:value.login,defaultBranch:value.defaultBranch,expiresAt:value.exp},200,{'set-cookie':setCookie(sealed,1800)})
+  }
+  if(!session)return reply({error:'Connect GitHub write session first.'},401)
+  const get=api(session.token),p=payload(b)
+  if(b.op==='review'){
+   const details=await plan(get,session.repo,p),lease={connection:session.connection,repo:session.repo,branch:p.branch,expected:details.expected,tree:details.tree,payloadHash:hash(JSON.stringify(p)),files:details.files.map(({path,mode,oldSHA})=>({path,mode,oldSHA})),exp:Date.now()+5*60000}
+   return reply({repo:session.repo,branch:p.branch,expected:details.expected,files:details.files.map(({path,kind,previous})=>({path,kind,previous})),review:seal47(secret,'gitreview82/'+owner(req),lease),expiresAt:lease.exp})
+  }
+  if(b.op!=='commit')throw fail('Unknown operation.')
+  const review=unseal47(secret,'gitreview82/'+owner(req),b.review)
+  if(!review||review.connection!==session.connection||review.repo!==session.repo||review.branch!==p.branch||review.payloadHash!==hash(JSON.stringify(p))||b.confirm!==true)throw fail('Review expired or changed. Review the exact files again.',409)
+  if(await head(get,session.repo,p.branch)!==review.expected)throw fail('Branch has changed since review. Nothing was pushed; review again.',409)
+  const changes=[]
+  for(const f of p.files){
+   const accepted=review.files.find(v=>v.path===f.path);if(!accepted)continue
+   const blob=await get('/repos/'+session.repo+'/git/blobs','POST',{content:Buffer.from(f.content).toString('base64'),encoding:'base64'})
+   if(blob.sha!==blobHash(Buffer.from(f.content)))throw fail('GitHub did not confirm the exact file content.',502)
+   changes.push({path:f.path,mode:accepted.mode,type:'blob',sha:blob.sha})
+  }
+  const tree=await get('/repos/'+session.repo+'/git/trees','POST',{base_tree:review.tree,tree:changes})
+  if(!sha(tree.sha))throw fail('GitHub did not return a tree SHA.',502)
+  const commit=await get('/repos/'+session.repo+'/git/commits','POST',{message:p.message,tree:tree.sha,parents:[review.expected]})
+  if(!sha(commit.sha))throw fail('GitHub did not return a commit SHA.',502)
+  if(await head(get,session.repo,p.branch)!==review.expected)throw fail('Branch changed during commit preparation. No branch update was made.',409)
+  const updated=await get('/repos/'+session.repo+'/git/refs/heads/'+encodePath(p.branch),'PATCH',{sha:commit.sha,force:false})
+  if(updated?.object?.sha!==commit.sha)throw fail('GitHub did not confirm the new ref. Refresh the branch before retrying.',409)
+  return reply({pushed:true,repo:session.repo,branch:p.branch,sha:commit.sha,url:'https://github.com/'+session.repo+'/commit/'+commit.sha})
+ }catch(e){return reply({error:e.status?e.message:'GitHub request failed. Check the branch before retrying.'},e.status||502)}
+}}

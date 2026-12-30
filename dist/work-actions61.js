@@ -113,6 +113,7 @@
  const fullButton=button('Full view',()=>{if(!host.querySelector('iframe'))showPreview();surface.classList.add('full75');exitFull75.hidden=false;exitFull75.focus()});fullButton.hidden=true
  const refineButton=button('Polish design',()=>{if(!current?.code)return;if(current.reply!==active.at(-1)){setStatus('Open the latest website reply or branch from this version first.');return}if(by('q').value.trim()&&!confirm('Replace the current draft with a website design refinement request?'))return;surface.close();draft('Polish the website design: make it visually distinctive, premium and mobile-first. Improve the hero composition, typography, spacing and responsive navigation. Keep existing photographs and all working functionality unchanged. Fix any missing internal navigation targets; remove links to sections not present. ')});refineButton.hidden=true
  const checksButton=button('Checks',()=>{if(!current?.code)return;reset();previewButton.setAttribute('aria-pressed','false');codeButton.setAttribute('aria-pressed','false');const issues=NoxSite75.audit(current.code);setStatus('Structural checks · not a full functional or visual audit');host.append(make('h3','Website checks'),make('p','Checks internal links, heading count, alternative text and unnamed buttons. Interactions and design still need human review.'));for(const issue of issues)host.append(make('p','• '+issue));if(!issues.length)host.append(make('p','No issues found in these four static checks.'));button('Back to preview',()=>showPreview(),host)});checksButton.hidden=true
+ const gitButton=button('GitHub push',()=>{if(!current?.code)return;const item=current;surface.close();window.NoxGit82?.open(item)});gitButton.hidden=true
  const close=button('Close',()=>surface.close());close.setAttribute('aria-label','Close work preview')
  top.append(title,controls,close);const status=make('p','','workStatus61');status.setAttribute('role','status')
  const host=make('div','','workBody61');const exitFull75=make('button','Exit full view');exitFull75.type='button';exitFull75.className='exitFull75';exitFull75.hidden=true;exitFull75.onclick=()=>{surface.classList.remove('full75');exitFull75.hidden=true;fullButton.focus()};surface.append(top,status,host,exitFull75);document.body.append(surface)
@@ -162,7 +163,7 @@
   if(!surface.open){
    current=null;owner=active;if(mobile())surface.showModal();else{surface.show();document.body.classList.add('workPreview61')}
   }
-  reset();title.textContent='Design studio';previewButton.hidden=codeButton.hidden=downloadButton.hidden=photosButton.hidden=fullButton.hidden=refineButton.hidden=checksButton.hidden=viewport76.hidden=designButton.hidden=true
+  reset();title.textContent='Design studio';previewButton.hidden=codeButton.hidden=downloadButton.hidden=photosButton.hidden=fullButton.hidden=refineButton.hidden=checksButton.hidden=viewport76.hidden=designButton.hidden=gitButton.hidden=true
   setStatus('Choose an art direction · review the brief before generating')
   host.append(make('p','Choose a visual direction instead of a generic layout. These palette and wireframe examples are design briefs, not generated websites. Your actual content, colors and requirements take priority.'))
   const subject=make('textarea');subject.placeholder='Describe the website or app you want';subject.maxLength=1500;subject.rows=3;subject.setAttribute('aria-label','Website brief')
@@ -265,7 +266,7 @@
  function open(item){
   if(current!==item)photoController75?.abort();current=item;owner=active;title.textContent=item.title||'Work preview'
   controls.hidden=false;previewButton.hidden=codeButton.hidden=downloadButton.hidden=item.kind!=='html'
-  photosButton.hidden=item.kind!=='html'||!NoxSite75.slots(item.code).length;fullButton.hidden=refineButton.hidden=checksButton.hidden=viewport76.hidden=designButton.hidden=item.kind!=='html';viewport76.value='auto';surface.classList.remove('full75');exitFull75.hidden=true;close.hidden=false
+  photosButton.hidden=item.kind!=='html'||!NoxSite75.slots(item.code).length;fullButton.hidden=refineButton.hidden=checksButton.hidden=viewport76.hidden=designButton.hidden=gitButton.hidden=item.kind!=='html';viewport76.value='auto';surface.classList.remove('full75');exitFull75.hidden=true;close.hidden=false
   if(surface.open)surface.close()
   // close events are asynchronous; show the new content only after cleanup.
   if(mobile())surface.showModal()
@@ -274,7 +275,7 @@
  }
  function hub(){
   current=null;owner=active;reset();title.textContent='Nox work panel'
-  previewButton.hidden=codeButton.hidden=downloadButton.hidden=photosButton.hidden=fullButton.hidden=refineButton.hidden=checksButton.hidden=viewport76.hidden=designButton.hidden=true;surface.classList.remove('full75');exitFull75.hidden=true
+  previewButton.hidden=codeButton.hidden=downloadButton.hidden=photosButton.hidden=fullButton.hidden=refineButton.hidden=checksButton.hidden=viewport76.hidden=designButton.hidden=gitButton.hidden=true;surface.classList.remove('full75');exitFull75.hidden=true
   setStatus('Choose a task, or ask Nox to build something in chat.')
   const entries=[
    ['Create a website','Build a responsive website for ',null],
@@ -283,6 +284,7 @@
    ['Humanize writing','Humanize this text: ',null],
    ['Compare AI answers',null,()=>window.NoxCompare80?.open()],
    ['Model quality check',null,()=>window.NoxQuality81?.open()],
+   ['GitHub commit and push',null,()=>window.NoxGit82?.open()],
    ['Deep research','Deep research about ',null],
    ['Create / edit an image','Create an image of ',null],
    ['Analyze data',null,()=>by('attach').click()],
@@ -338,6 +340,7 @@
  function consume(){by('q').value='';by('q').oninput();remember()}
  function command(q){
   const s=normalized(q)
+  if(s==='/github push'||s==='/github commit'){consume();window.NoxGit82?.open();return true}
   if(s==='/quality test'||s==='/model quality'){consume();window.NoxQuality81?.open();return true}
   if(s==='/compare models'||s==='/compare answers'){consume();window.NoxCompare80?.open();return true}
   if(s==='/design'||s==='open design studio'){consume();studio76();return true}

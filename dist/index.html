@@ -2756,6 +2756,7 @@ window.Nox41=(()=>{
  const apps47=$('connectedApps')
  const description47=apps47.querySelector('p')
  if(description47)description47.textContent='Public GitHub lookup sends repository names and selected public file paths. Account connection permissions are listed below.'
+ control(apps47,'GitHub commit and push',()=>{apps47.close();window.NoxGit82?.open()})
  const linked47=el(apps47,'section');linked47.id='permissionReview77'
  el(linked47,'h3','Connection permissions')
  el(linked47,'p','Review requested scopes before connecting. Metadata is read only when you choose View metadata; it is not added to chat prompts. Local connection expires within one hour. Disconnect here does not revoke provider consent.')
@@ -3646,7 +3647,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='73.1',account=$('account')
+ const build='74',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
@@ -4452,7 +4453,7 @@ body.workPreview61 main{margin-right:min(51vw,840px)}
 </style>
 <script src="site-assets75.js?v=67.2"></script>
 <script src="design76.js?v=68"></script>
-<script src="work-actions61.js?v=73"></script>
+<script src="work-actions61.js?v=74"></script>
 
 <style>
 #quick45 .modelActions62{display:flex;flex-direction:column;gap:3px;padding:6px 0 8px;margin:0 0 6px;width:100%;border-bottom:1px solid var(--line)}
@@ -4663,3 +4664,17 @@ body.workPreview61 main{margin-right:min(51vw,840px)}
 @media(max-width:700px){#quality81[open]{position:fixed!important;inset:var(--phoneY,0px) 0 auto!important;width:100%!important;max-width:none!important;height:var(--phoneH,100dvh)!important;max-height:none!important;margin:0!important;border:0!important;border-radius:0!important;overflow:auto!important;box-sizing:border-box!important;padding:16px!important}}
 </style>
 <script src="quality81.js?v=73.1"></script>
+
+<style>
+#githubWrite82{width:min(850px,94vw);max-height:90dvh}
+#githubWrite82 header{display:flex;gap:10px;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--card);z-index:4}
+#githubWrite82 header h2{margin:0}
+.gitCard82,.gitFile82{border:1px solid var(--line);border-radius:14px;padding:12px;margin:12px 0;overflow-wrap:anywhere}
+#githubWrite82 input:not([type=checkbox]),#githubWrite82 textarea{width:100%;box-sizing:border-box;font-size:16px;margin:7px 0}
+#githubWrite82 input[type=checkbox]{width:18px!important;height:18px!important;flex:0 0 18px;margin:0 8px 0 0!important}
+#githubWrite82 pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:32vh;overflow:auto;font:12px/1.5 monospace}
+#githubWrite82 button{min-height:44px;margin:4px}
+#githubWrite82 button[hidden],#githubWrite82 section[hidden]{display:none!important}
+@media(max-width:700px){#githubWrite82[open]{position:fixed!important;inset:var(--phoneY,0px) 0 auto!important;width:100%!important;max-width:none!important;height:var(--phoneH,100dvh)!important;max-height:none!important;margin:0!important;border:0!important;border-radius:0!important;overflow:auto!important;box-sizing:border-box!important;padding:16px!important}}
+</style>
+<script src="github-write82.js?v=74"></script>
