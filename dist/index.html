@@ -1607,25 +1607,22 @@ $('native20').onclick=async()=>{
  catch(e){if(e.name!=='AbortError')$('shareNote').textContent='Sharing unavailable. Try Copy text.'}
 }
 function files20(row,m,i){
- const block=m.content.match(/```([a-z0-9#+.-]*)\n([\s\S]*?)```/i)
- const attachment=block?block[2]:m.content
-
- let refs=m.refs?.rows||[]
- if(!refs.length&&!block)return
+ const refs=m.refs?.rows||[]
+ // Code blocks already have their own toolbar.
+ if(!refs.length||row.querySelector('.code33'))return
  let card=add('div','',row);card.className='files20'
  function file(name,text){
  let b=action(card,name,()=>saveFile20(name,text));b.insertAdjacentHTML('afterbegin',icon('files'));add('span','↓',b);b.title='Download '+name
  }
  file('Nox-answer-'+(i+1)/2+'.md',m.content)
- if(refs.length)file('Sources.txt',refs.map((r,j)=>'['+(j+1)+'] '+r.name+(r.page?' · page '+r.page:'')+'\n'+r.text).join('\n\n'))
- if(block)file('Nox-code.'+({html:'html',css:'css',python:'py',javascript:'js',js:'js',json:'json'}[block[1].toLowerCase()]||'txt'),attachment)
+ file('Sources.txt',refs.map((r,j)=>'['+(j+1)+'] '+r.name+(r.page?' · page '+r.page:'')+'\n'+r.text).join('\n\n'))
  let open=add('div','',row);open.className='open20';open.insertAdjacentHTML('afterbegin',icon('grid'))
  let desc=add('div','',open)
- add('b',block?'Code in Canvas':refs.length?'File answer in Canvas':'Draft in Canvas',desc)
+ add('b','File answer in Canvas',desc)
  add('small',temporary?'Temporary chat':'Private in this browser',desc)
- let go=action(open,'↗',()=>canvasOpen(attachment))
+ let go=action(open,'↗',()=>canvasOpen(m.content))
  go.title='Open in Canvas';go.setAttribute('aria-label',go.title)
- action(open,'Share',()=>share20(attachment))
+ action(open,'Share',()=>share20(m.content))
 
 }
 function actions20(bar,m,i){
