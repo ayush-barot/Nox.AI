@@ -4,6 +4,29 @@ const el=id=>document.getElementById(id)
 const email=()=>el('email').value.trim(), pass=()=>el('password').value, otp=()=>el('otp').value.trim()
 let mode='login',busy=false,client
 const setStatus=s=>el('status').textContent=s
+// OAuth providers may prohibit framing, and the mobile preview deliberately
+// permits only same-origin frames. Navigate its top-level tab for OAuth.
+const previewReturnKey='nox.mobilePreviewReturn52'
+function inMobilePreview(){
+ try{return window.top!==window&&window.top.location.origin===location.origin&&window.top.location.pathname==='/mobile-preview.html'}catch{return false}
+}
+function openSocialURL(url){
+ if(inMobilePreview()){
+  // Keep the return flag in this tab only; no account identity or token.
+  try{sessionStorage.setItem(previewReturnKey,'1')}catch{}
+  window.top.location.assign(url.href)
+ }else location.assign(url.href)
+}
+function returnToMobilePreview(){
+ if(window.top!==window)return false
+ try{
+  if(sessionStorage.getItem(previewReturnKey)!=='1')return false
+  sessionStorage.removeItem(previewReturnKey)
+ }catch{return false}
+ location.replace('/mobile-preview.html')
+ return true
+}
+
 const show=(id,on)=>el(id).hidden=!on
 function screen(next){
  mode=next
@@ -68,6 +91,7 @@ async function enter(account){
  if(!html.startsWith('<!doctype html>'))throw Error('Workspace unavailable. Please reload.')
  const state=await fetch('/api/chat',{cache:'no-store'}).then(r=>r.json())
  if(!state.authenticated||state.account!==account.account)throw Error('Please allow cookies and log in again.')
+ if(returnToMobilePreview())return
  if(location.pathname==='/login.html')history.replaceState(null,'','/'+location.hash)
  window.noxIdentity52=account
  document.open();document.write(html);document.close()
@@ -96,7 +120,7 @@ for(const provider of ['google','apple'])el(provider).onclick=()=>run(async()=>{
  if(!data?.url)throw Error('Sign-in unavailable. Please try email.')
  const url=new URL(data.url)
  if(url.protocol!=='https:'||url.username||url.password||url.port)throw Error('Unexpected sign-in address.')
- location.assign(url.href)
+ openSocialURL(url)
 })
 el('form').onsubmit=e=>{
  e.preventDefault()
