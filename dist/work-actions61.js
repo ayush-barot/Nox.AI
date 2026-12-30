@@ -118,6 +118,7 @@
  const close=button('Close',()=>surface.close());close.setAttribute('aria-label','Close work preview')
  top.append(title,controls,close);const status=make('p','','workStatus61');status.setAttribute('role','status')
  const host=make('div','','workBody61');const exitFull75=make('button','Exit full view');exitFull75.type='button';exitFull75.className='exitFull75';exitFull75.hidden=true;exitFull75.onclick=()=>{surface.classList.remove('full75');exitFull75.hidden=true;fullButton.focus()};surface.append(top,status,host,exitFull75);document.body.append(surface)
+ const localDrafts89=new WeakMap()
  let current=null,owner=null,loadCount=0,frameGeneration=0,photoController75=null,observer76=null,previewInfo76=null
  async function downloadSite75(item){if(!item?.code)return;try{save40('Nox-website.html',(await NoxSite75.inline(item.code,item.reply?.sitePhotos75)).html,'text/html;charset=utf-8')}catch{notice('Unable to prepare website download.')}}
  async function downloadProject88(item){
@@ -165,7 +166,7 @@
   const target=viewport76.value==='auto'?available:Number(viewport76.value),scale=Math.min(1,available/target)
   f.style.width=target+'px';f.style.height=Math.round(height/scale)+'px';f.style.transform='scale('+scale+')';f.style.transformOrigin='top left'
   f.style.marginLeft=Math.max(0,(available-target*scale)/2)+'px';f.style.marginRight='0'
-  if(previewInfo76){setStatus('Local interactive preview · not published'+(previewInfo76.total?' · '+previewInfo76.ready+' / '+previewInfo76.total+' photos ready':'')+' · '+f.clientWidth+'px viewport'+(scale<1?' (scaled to fit)':'')+(photoController75?' · generating…':''))}
+  if(previewInfo76){setStatus((current?.original89?'Edited local draft · not saved or published':'Local interactive preview · not published')+(previewInfo76.total?' · '+previewInfo76.ready+' / '+previewInfo76.total+' photos ready':'')+' · '+f.clientWidth+'px viewport'+(scale<1?' (scaled to fit)':'')+(photoController75?' · generating…':''))}
  }
  function studio76(item=null){
   if(item?.kind!=='html')item=null
@@ -272,12 +273,53 @@
  function showCode(){
   if(!current?.code)return
   reset();previewButton.setAttribute('aria-pressed','false');codeButton.setAttribute('aria-pressed','true')
-  const pre=make('pre'),code=make('code',current.code);pre.append(code);host.append(pre);setStatus('Source code · download to edit outside Nox')
+  const pre=make('pre'),code=make('code',current.code);pre.append(code)
+  const options=make('div');button('Edit source',()=>editSource89(),options)
+  if(current.original89)button('Restore generated source',()=>restoreSource89(),options)
+  host.append(options,pre);setStatus(current.original89?'Edited draft source · original chat unchanged':'Generated source · edit a separate local draft')
+ }
+ function updateDraftControls89(){
+  if(!current)return
+  const draft=!!current.original89
+  photosButton.hidden=draft||!NoxSite75.slots(current.code).length
+  refineButton.hidden=designButton.hidden=draft
+  title.textContent=current.title+(draft?' · edited draft':'')
+ }
+ function restoreSource89(){
+  if(!current?.original89||!confirm('Discard this edited local draft and restore the original generated website?'))return
+  current=current.original89
+  if(current.reply)localDrafts89.delete(current.reply)
+  updateDraftControls89();showPreview()
+ }
+ function editSource89(){
+  if(!current?.code)return
+  if(photoController75){setStatus('Stop photo generation before editing source.');return}
+  const item=current;reset()
+  setStatus('Edit a local draft. Apply changes to run inside the private sandbox; original chat stays unchanged.')
+  const help=make('p','Drafts stay in this tab until reload. Download HTML or Project ZIP after applying to keep your edits. Changed photo descriptions may need new photos; draft photo generation is disabled.')
+  const input=make('textarea');input.setAttribute('aria-label','Website source editor');input.spellcheck=false;input.value=item.code;input.maxLength=100000;input.rows=18;input.style.cssText='display:block;width:100%;max-width:100%;min-height:240px;box-sizing:border-box;font-family:monospace;font-size:13px;resize:vertical;'
+  const actions=make('div');host.append(help,input,actions)
+  button('Apply edited source',()=>{
+   if(current!==item)return
+   const source=input.value.trim(),parsed=html(source)
+   if(!parsed||parsed.code!==source){setStatus('Enter one complete HTML document with opening/closing html and body tags. Original unchanged.');return}
+   const base=item.original89||item,oldSlots=NoxSite75.slots(item.code),photos={}
+   for(const slot of NoxSite75.slots(parsed.code)){
+    const matches=oldSlots.filter(v=>v.description===slot.description&&v.aspect===slot.aspect)
+    if(matches.length===1&&item.reply?.sitePhotos75?.[matches[0].index])photos[slot.index]=item.reply.sitePhotos75[matches[0].index]
+   }
+   current={...parsed,query:base.query,original89:base,reply:{sitePhotos75:photos}}
+   if(base.reply)localDrafts89.set(base.reply,current)
+   updateDraftControls89();showPreview()
+  },actions)
+  button('Cancel editing',()=>showCode(),actions)
+  input.focus()
  }
  function open(item){
-  if(current!==item)photoController75?.abort();current=item;owner=active;title.textContent=item.title||'Work preview'
+  if(current!==item)photoController75?.abort();item=item.reply&&localDrafts89.get(item.reply)||item;current=item;owner=active;title.textContent=item.title||'Work preview'
   controls.hidden=false;previewButton.hidden=codeButton.hidden=downloadButton.hidden=zipButton.hidden=item.kind!=='html'
   photosButton.hidden=item.kind!=='html'||!NoxSite75.slots(item.code).length;fullButton.hidden=refineButton.hidden=checksButton.hidden=viewport76.hidden=designButton.hidden=gitButton.hidden=item.kind!=='html';viewport76.value='auto';surface.classList.remove('full75');exitFull75.hidden=true;close.hidden=false
+  if(item.kind==='html')updateDraftControls89()
   if(surface.open)surface.close()
   // close events are asynchronous; show the new content only after cleanup.
   if(mobile())surface.showModal()
