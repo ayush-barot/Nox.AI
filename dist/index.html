@@ -432,13 +432,13 @@ main.empty.work34 #status{position:static;min-height:0;margin:6px auto}main.empt
  main:not(.dot25):not(.business34) footer #pick24{margin:0 auto 0 0;font:600 15px system-ui;width:auto;max-width:50%}
  main:not(.dot25):not(.business34) footer :is(#plus,#mic,#voiceOpen,#send){width:38px;height:38px}
  main:not(.dot25):not(.business34) footer :is(#plus,#mic) svg{height:22px;width:22px}
- main:not(.dot25):not(.business34) footer #refresh,main.empty:not(.dot25):not(.business34) footer #voiceOpen,main:not(.dot25) form.hasText #mic{display:none}
+ main:not(.dot25):not(.business34) footer #refresh,main.empty:not(.dot25):not(.business34) footer #voiceOpen{display:none}
  body main:not(.dot25):not(.business34) #status{position:static;order:0;margin:0 auto 5px;max-height:42px;overflow:auto;min-height:0}
  main:not(.dot25):not(.business34) form{order:5}
  main:not(.dot25):not(.business34) article{min-height:0;overscroll-behavior:contain}
 }
 </style>
-<script src="./office.js"></script><script src="./advanced.js"></script><script src="./context.js"></script><script src="./math.js"></script><script src="./data.js"></script><script src="./session.js"></script><script src="./backup.js"></script><script src="./transfer.js"></script><script src="./rag.js"></script><script src="./images-v35.js?v=44.3"></script><script>
+<script src="./office.js"></script><script src="./advanced.js"></script><script src="./context.js"></script><script src="./math.js"></script><script src="./data.js"></script><script src="./session.js"></script><script src="./backup.js"></script><script src="./transfer.js"></script><script src="./rag.js"></script><script src="./images-v35.js?v=45.0"></script><script>
 const $=id=>document.getElementById(id), mobile=()=>innerWidth<=700
 const business=['#business','#business-example'].includes(location.hash),ns=business?'biz.':''
 let company=JSON.parse(localStorage['biz.company']||'{}')
@@ -710,6 +710,17 @@ async function cloudGenerate(messages,out){
   if(!instruction41&&mode24[0]==='auto'&&deep40(messages.at(-1).content))base[0].content+=' Check assumptions and calculations. Give the result, supporting evidence and concrete verification steps. Identify uncertainties.'
   const multi44=mode24[0]==='auto'&&(base.length>2||latest44.length>100||/\d|\b(table|logic|steps|explain|samjhao|hisaab)\b/i.test(latest44))
   if(multi44&&!instruction41)base[0].content+=' On follow-ups, retain prior facts and apply only the changes requested. When quantities change, check the direction of each change and recompute the running balance. Verify the final answer agrees with any table. Preserve the user’s original script unless explicitly asked to change it.'
+  if(!instruction41){
+   if(base.length>2)base[0].content+=' For short edits or translations, revise the preceding result directly. Preserve its layout and requested row count unless the user changes them. Do not restart the topic.'
+   base[0].content+=' Explicit output constraints take priority over default verbosity. For comparisons requested as a table use Markdown with a header and separator, one item per row unless specified. Avoid repeating the table in prose.'
+   const count=latest44.match(/\b(one|two|three|four|five|six|seven|eight|nine|ten|[1-9]\d?)[ -]+(?:data[ -]+)?(rows?|columns?|bullets?|points?|sentences?|lines?)\b/i)
+   if(count){
+    const n=Number(count[1])||'zero one two three four five six seven eight nine ten'.split(' ').indexOf(count[1].toLowerCase())
+    const unit=count[2].toLowerCase()
+    base[0].content+=' The user requested exactly '+n+' '+unit+'. Count them before responding. Do not add a preamble or extra summary.'
+    if(unit.startsWith('row'))base[0].content+=' The Markdown table must have exactly '+n+' data rows plus header and separator unless the user explicitly counts headers. Combine details within those rows.'
+   }
+  }
   const context=[base[0],base.at(-1)];let used=context.reduce((n,m)=>n+m.content.length,0);
   if(used>16000)throw Error('Cloud message too long. Shorten the prompt.');
   for(let i=base.length-2;i>=2;i-=2){
@@ -854,13 +865,32 @@ $('ragAll').onclick=()=>{
 initImages35();
 
 $('q').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&(!mobile()||e.ctrlKey||e.metaKey)){e.preventDefault();document.querySelector('form').requestSubmit()}}
+function retry45(query,image=false){
+ if($('q').value&&$('q').value.trim()!==query&&!confirm('Replace the current draft with the previous request?'))return
+ window.resetMode45?.()
+ draft(query)
+ if(image)window.selectImage45?.()
+ $('q').form.requestSubmit()
+}
 document.querySelector('form').onsubmit=async e=>{
  e.preventDefault();let query=$('q').value.trim()
  if(!query||busy||reading)return
+ const raw45=query
+ const tool45=window.composerMode45?.()||''
+ if(tool45==='research'){
+  if(temporary||business||dot25)return notice('Open a regular chat for research.')
+  $('drTopic').value=query;$('deepResearch').showModal();resetMode45();return
+ }
+ if(tool45==='image'){
+  const request=imageIntent35('/image '+query)
+  if(!request)return notice('Describe the image you want to create.')
+  return await runImage35(query,request)
+ }
+ if(tool45==='study')query='Teach me step by step. Ask one question at a time about '+query
  if(Nox41.shortcuts(query))return
  if(/^\/agent\s/i.test(query)&&await Nox41.agent(query))return
- if(route40(query))return
- const imageRequest=imageIntent35(query);if(imageRequest)return await runImage35(query,imageRequest);
+ if(!tool45&&route40(query))return
+ const imageRequest=!tool45&&imageIntent35(query);if(imageRequest)return await runImage35(query,imageRequest);
  if(dot25&&runTask25(query))return
  if(dot25&&!mode24[2]&&!doc)select24('auto',false)
  let model=engine24(mode24,query,ready?loadedModel:'');$('model').value=model
@@ -871,7 +901,7 @@ document.querySelector('form').onsubmit=async e=>{
  if(!calculation&&!greeting&&model&&cloudEligible()&&(!cloudConsent||!cloudAccess)){if(cloudChecking){
    notice('Connecting…')
    for(let n=0;cloudChecking&&n<85;n++)await new Promise(resolve=>setTimeout(resolve,100))
-   if(busy||reading||$('q').value.trim()!==query||!cloudEligible())return
+   if(busy||reading||$('q').value.trim()!==raw45||!cloudEligible())return
    if(cloudAccess&&cloudConsent){notice('');document.querySelector('form').requestSubmit();return}
   }showCloudSetup();return}
  hideCloudSetup();
@@ -881,7 +911,8 @@ document.querySelector('form').onsubmit=async e=>{
  if(!active.length||$('thread').querySelector('[data-retry44]')){ $('thread').replaceChildren();active.forEach(message) }
  add('p',query).className='user'
  $('q').value='';$('q').oninput()
- for(let id of ['q','attach','remove','model','tools','plus','learn','code','write','temp'])$(id).disabled=true;$('send').disabled=true;notice('')
+ window.resetMode45?.()
+ for(let id of ['attach','remove','model','tools','plus','learn','code','write','temp'])$(id).disabled=true;$('send').disabled=true;notice('')
  try{
  refs=await retrieve(query);let text=refs?.text||''
  if(cancelled)throw Error()
@@ -912,16 +943,16 @@ document.querySelector('form').onsubmit=async e=>{
  if(refs)delete refs.text
  active.push({role:'user',content:query},{role:'assistant',content:answer,sources:links40.length?links40:citations.filter(v=>!refs||refs.rows.some(r=>r.name===v.name||r.text.includes(v.url))).map(({name,url})=>({name,url})),source:calculation?(arithmetic?'Arithmetic calculator':'Project calculator'):greeting?'Nox · Quick greeting':!model||doc&&!text?'File search':generatedSource||source24(),refs})
  if(dot25)meta(active).dot25=true;if(bot)active[0].bot=bot;if(!temporary){if(!meta(active).project&&active.length===2)meta(active).project=dot25?'':group;chats=[active,...chats.filter(c=>c!==active)];notice(dot25?'':'Aayush can make mistakes.');persist()}else notice('Temporary chat · Not saved')
- $('q').value='';render()
- speakTurn(answer)
+ render()
+ if(!$('q').value)speakTurn(answer)
  }catch(e){if(speechOn)quiet('Check chat for details.')
  if(partial.trim()){
  if(refs)delete refs.text
  active.push({role:'user',content:query},{role:'assistant',content:partial,source:(generatedSource||source24())+' · Incomplete',interrupted:true,refs})
  if(dot25)meta(active).dot25=true;if(bot)active[0].bot=bot
  if(!temporary){if(active.length===2)meta(active).project=dot25?'':group;chats=[active,...chats.filter(c=>c!==active)];persist()}
- $('q').value='';render();notice('Partial answer kept. Use Retry to generate a new branch.')
- }else{$('q').value=query;render();if(!cancelled){main.classList.remove('empty');add('p',query).className='user';add('p','No answer generated. '+e.message);action($('thread'),'Retry',()=>document.querySelector('form').requestSubmit()).dataset.retry44='1';action($('thread'),'Switch model',()=>{select24(model==='mini'?'storm':'hammer')});let a=document.querySelector('article');a.scrollTop=a.scrollHeight}notice(cancelled?'Stopped · Your draft is still here.':'Your message was kept. Retry or switch model.')}}finally{busy=false;inflight=null;controller=null;$('stop').hidden=true;$('send').hidden=false;for(let id of ['q','attach','remove','model','tools','plus','learn','code','write','temp'])$(id).disabled=false;$('send').disabled=false}
+ render();notice('Partial answer kept. Use Retry to generate a new branch.')
+ }else{if(!$('q').value)$('q').value=query;render();if(!cancelled){main.classList.remove('empty');add('p',query).className='user';add('p','No answer generated. '+e.message);action($('thread'),'Retry',()=>retry45(query)).dataset.retry44='1';action($('thread'),'Switch model',()=>{select24(model==='mini'?'storm':'hammer')});let a=document.querySelector('article');a.scrollTop=a.scrollHeight}notice(cancelled?'Stopped · Your draft is still here.':'Your message was kept. Retry or switch model.')}}finally{busy=false;inflight=null;controller=null;$('stop').hidden=true;$('send').hidden=false;for(let id of ['q','attach','remove','model','tools','plus','learn','code','write','temp'])$(id).disabled=false;$('send').disabled=false}
 }
 $('export').onclick=()=>{if(!active.length)return notice('Start a conversation to export it.');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([active.map(m=>(m.role==='user'?'You':'Nox')+'\n'+m.content+(m.refs?.rows?.length&&m.source!=='File search'?'\nSources\n'+NoxRAG.context(m.refs.rows):'')+(m.sources?.length?'\n'+m.sources.map(v=>v.url).join('\n'):'')).join('\n\n')],{type:'text/plain'}));a.download='Nox-chat.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 function action(parent,name,fn){let b=add('button',name,parent);b.onclick=()=>{if(!busy&&!reading)fn()};return b}
@@ -997,6 +1028,8 @@ function textPart33(parent,text){
    function row(line,tag){const tr=add('tr','',table);for(const v of cells(line))inline(add(tag,'',tr),v)}
    row(s,'th');i++
    while(lines[i+1]?.includes('|'))row(lines[++i],'td')
+   const btn=action(root,'Copy table',()=>copy(Array.from(table.rows,r=>Array.from(r.cells,c=>c.innerText.trim()).join('\t')).join('\n')))
+   btn.className='copyTable45';btn.title='Copy rows for a spreadsheet'
    kind='';continue
   }
   const head=s.match(/^(#{1,6})\s+(.+)/),list=s.match(/^(?:([-+*])|(\d+)[.)])\s+(.+)/)
@@ -1089,7 +1122,7 @@ $('mic').onclick=()=>{
  if(!R)return notice('Dictation unavailable in this browser.')
  if(!confirm('Use your microphone? Your browser may send audio to its speech provider.'))return
  recognition=new R();recognition.lang=navigator.language
- recognition.onresult=e=>{$('q').value+=e.results[0][0].transcript}
+ recognition.onresult=e=>{$('q').value+=e.results[0][0].transcript;$('q').oninput();remember()}
  recognition.onend=()=>{recognition=null;$('mic').innerHTML=icon('mic')}
  recognition.onerror=()=>notice('Dictation unavailable. Check microphone permissions.')
  recognition.start();$('mic').textContent='End mic'
@@ -1138,6 +1171,7 @@ $('wiki').onclick=async()=>{
  $('label').textContent='Wikipedia · '+term;$('remove').hidden=false;notice('Sources ')
  for(let p of pages){let a=add('a',p.title+' ',$('status'));a.href='https://en.wikipedia.org/?curid='+p.pageid;a.target='_blank';a.rel='noopener'}
  if(!$('q').value)$('q').value='Explain '+term
+ $('q').oninput();remember()
  }catch{notice('No Wikipedia results available. Try another topic.')}finally{reading=false}
 }
 
@@ -1448,7 +1482,7 @@ function files20(row,m,i){
  const attachment=block?block[2]:m.content
 
  let refs=m.refs?.rows||[]
- if(!refs.length&&!m.content.includes('```')&&m.content.length<550)return
+ if(!refs.length&&!block)return
  let card=add('div','',row);card.className='files20'
  function file(name,text){
  let b=action(card,name,()=>saveFile20(name,text));b.insertAdjacentHTML('afterbegin',icon('files'));add('span','↓',b);b.title='Download '+name
@@ -2901,7 +2935,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='44.5',account=$('account')
+ const build='45.0',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
@@ -2952,5 +2986,68 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
  document.addEventListener('visibilitychange',()=>check())
  window.addEventListener('pageshow',e=>{if(e.persisted)check()})
  window.addEventListener('online',()=>check(true))
+})()
+</script>
+
+<style>
+#quick45{position:fixed;margin:0;padding:7px;border:1px solid #8884;border-radius:22px;width:min(292px,calc(100vw - 24px));max-height:min(78dvh,470px);overflow:auto;background:var(--panel);color:inherit;box-shadow:0 12px 44px #0003}
+#quick45::backdrop{background:#0002}
+#quick45 button{display:flex;align-items:center;gap:13px;text-align:left;width:100%;background:transparent;color:inherit;padding:11px 13px;font-size:15px;border-radius:14px;min-height:44px}
+#quick45 button:is(:hover,:focus-visible){background:#8882}
+#quick45 button:last-child{border-top:1px solid #8883}
+#quick45 svg{height:20px;width:20px}
+#quick45 button[aria-pressed=true],form #mode45:not([hidden]){color:#2788e9;background:#248bf41a}
+form #mode45:not([hidden]){display:flex;align-items:center;width:fit-content;border-radius:18px;padding:6px 12px;font-size:14px;margin:3px 7px}
+#mode45[hidden]{display:none!important}
+#thread .copyTable45{font-size:13px;margin:-6px 0 12px;padding:6px 10px;border:1px solid #8884;border-radius:12px}
+@media(max-width:700px){#quick45{width:calc(100vw - 24px);padding:10px}#quick45 button{font-size:16px;min-height:48px}}
+</style>
+<script>
+;(()=>{
+ const q=$('q'),plus=$('plus'),menu=add('dialog','',document.body)
+ menu.id='quick45';menu.setAttribute('aria-label','Add files and more')
+ plus.setAttribute('aria-haspopup','dialog');plus.setAttribute('aria-controls',menu.id)
+ const chip=document.createElement('button')
+ chip.id='mode45';chip.type='button';chip.hidden=true;q.before(chip)
+ const labels={image:'Create image',study:'Study and learn',research:'Deep research'}
+ let owner=null
+ function select(key){
+  owner=active;chip.dataset.mode=key;chip.hidden=!key
+  chip.textContent=key?labels[key]+'  ×':''
+  chip.setAttribute('aria-label','Remove '+(labels[key]||'tool'))
+  for(const item of menu.querySelectorAll('[data-mode]'))item.setAttribute('aria-pressed',String(item.dataset.mode===key))
+ }
+ window.composerMode45=()=>owner===active?chip.dataset.mode||'':''
+ window.resetMode45=()=>select('')
+ window.selectImage45=()=>select('image')
+ chip.onclick=()=>{select('');q.focus()}
+ function item(name,glyph,fn){
+  const b=action(menu,name,()=>{menu.close();fn()})
+  b.insertAdjacentHTML('afterbegin',icon(glyph));return b
+ }
+ function tool(key,glyph){
+  const b=item(labels[key],glyph,()=>{select(composerMode45()===key?'':key);q.focus()})
+  b.dataset.mode=key;b.setAttribute('aria-pressed','false');return b
+ }
+ item('Add photos & files','clip',()=>$('attach').click())
+ const create=tool('image','grid')
+ item('Search Wikipedia','globe',()=>$('wiki').click())
+ const research=tool('research','search')
+ tool('study','book')
+ item('Canvas','write',()=>$('draw').click())
+ item('More tools','tools',()=>$('tools').click())
+ plus.onclick=()=>{
+  if(busy||reading)return
+  create.disabled=temporary||business||!!doc
+  research.disabled=temporary||business||dot25
+  const r=plus.getBoundingClientRect(),v=window.visualViewport
+  menu.showModal()
+  const x=v?.offsetLeft||0,y=v?.offsetTop||0,w=v?.width||innerWidth,h=v?.height||innerHeight
+  menu.style.maxHeight=Math.max(120,Math.min(470,h-24))+'px'
+  menu.style.left=Math.max(x+12,Math.min(r.left,x+w-menu.offsetWidth-12))+'px'
+  menu.style.top=Math.max(y+12,Math.min(r.top-8,y+h-12)-menu.offsetHeight)+'px'
+ }
+ menu.onclick=e=>{if(e.target===menu)menu.close()}
+ new MutationObserver(()=>{if(owner!==active&&!chip.hidden)select('')}).observe($('thread'),{childList:true})
 })()
 </script>

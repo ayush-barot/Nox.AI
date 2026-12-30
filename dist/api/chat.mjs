@@ -113,7 +113,7 @@ async function* lines(body){
  finally{try{await reader.cancel()}catch{}reader.releaseLock()}
 }
 export default {async fetch(req){
- if(req.method==='GET')return reply({cloud:enabled(),authenticated:authenticated(req),accessRequired:true,imageAvailable:imageEnabled(),imageEditing:imageEnabled(),version:'44.5',setup:enabled()?'ready':(process.env.NOX_ACCESS_CODE||'').length<16?'access-code-missing-or-too-short':'provider-configuration-missing'});
+ if(req.method==='GET')return reply({cloud:enabled(),authenticated:authenticated(req),accessRequired:true,imageAvailable:imageEnabled(),imageEditing:imageEnabled(),version:'45.0',setup:enabled()?'ready':(process.env.NOX_ACCESS_CODE||'').length<16?'access-code-missing-or-too-short':'provider-configuration-missing'});
  if(req.method!=='POST')return reply({error:'Method not allowed'},405);
  if(req.headers.get('origin')!==new URL(req.url).origin)return reply({error:'Origin denied'},403);
  if(req.headers.get('x-nox-session-action')==='logout')return Response.json({authenticated:false},{headers:{...headers,'set-cookie':cookieName+'=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict'}});

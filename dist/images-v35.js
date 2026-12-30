@@ -480,7 +480,9 @@ async function runImage35(query,request){
  }
  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),['matte','superres'].includes(request.op)?900000:request.count>1?155000:55000),results=[],refIds=[];let loader;
  busy=true;cancelled=false;inflight=()=>ctrl.abort();$('stop').hidden=false;$('send').hidden=true;
- for(const id of ['q','attach','remove','model','tools','plus','learn','code','write','temp'])$(id).disabled=true;
+ const explicit45=window.composerMode45?.()==='image'
+ window.resetMode45?.();$('q').value='';$('q').oninput()
+ for(const id of ['attach','remove','model','tools','plus','learn','code','write','temp'])$(id).disabled=true;
  main.classList.remove('empty');$('thread').replaceChildren();for(const [i,m] of active.entries())message(m,i);add('p',query).className='user';
  loader=imageLoader35(vision?'Reading image':local?'Processing image':request.op==='create'?'Creating image':'Editing image');notice('');
  try{
@@ -514,16 +516,16 @@ async function runImage35(query,request){
    }
   }
   if(cancelled||ctrl.signal.aborted)throw Error('Stopped');
- }catch(e){if(!results.length){render();if(!cancelled){main.classList.remove('empty');add('p',query).className='user';add('p',e.message||'Image request failed.').className='img35-error';action($('thread'),'Retry',()=>document.querySelector('form').requestSubmit())}notice(cancelled?'Stopped · Draft retained.':'Image request not completed. Draft retained.')}else notice('Partial batch completed: '+e.message)}
+ }catch(e){if(!results.length){if(!$('q').value){$('q').value=query;if(explicit45)window.selectImage45?.()}render();if(!cancelled){main.classList.remove('empty');add('p',query).className='user';add('p',e.message||'Image request failed.').className='img35-error';action($('thread'),'Retry',()=>retry45(query,explicit45))}notice(cancelled?'Stopped · Draft retained.':'Image request not completed. Draft retained.')}else notice('Partial batch completed: '+e.message)}
  finally{
   try{if(answer40&&!cancelled&&!ctrl.signal.aborted){
    active.push({role:'user',content:query,imageRefs:refIds},{role:'assistant',content:answer40,source:'Cloud vision'})
    if(dot25)meta(active).dot25=true
    if(bot)active[0].bot=bot
    if(active.length===2)meta(active).project=dot25?'':group
-   chats=[active,...chats.filter(c=>c!==active)];persist();resetImageRefs35();$('q').value='';render();notice('Check extracted text against the original image.')
-  }else if(results.length&&!cancelled){const ids=[];for(const r of results){const id=crypto.randomUUID();await imagePut32(id,r.blob);ids.push(id)}active.push({role:'user',content:query,imageRefs:refIds},{role:'assistant',content:results.map(r=>r.label).join('; '),imageId:ids[0],imageIds:ids,imagePrompt:request.prompt,imageLabel:results[0].label});if(dot25)meta(active).dot25=true;if(bot)active[0].bot=bot;if(!meta(active).project&&active.length===2)meta(active).project=dot25?'':group;chats=[active,...chats.filter(c=>c!==active)];persist();resetImageRefs35();$('q').value='';render();if(results.length===request.count)notice('')}}
-  catch(e){notice('Could not save the result locally. Your draft is retained.')}
+   chats=[active,...chats.filter(c=>c!==active)];persist();resetImageRefs35();render();notice('Check extracted text against the original image.')
+  }else if(results.length&&!cancelled){const ids=[];for(const r of results){const id=crypto.randomUUID();await imagePut32(id,r.blob);ids.push(id)}active.push({role:'user',content:query,imageRefs:refIds},{role:'assistant',content:results.map(r=>r.label).join('; '),imageId:ids[0],imageIds:ids,imagePrompt:request.prompt,imageLabel:results[0].label});if(dot25)meta(active).dot25=true;if(bot)active[0].bot=bot;if(!meta(active).project&&active.length===2)meta(active).project=dot25?'':group;chats=[active,...chats.filter(c=>c!==active)];persist();resetImageRefs35();render();if(results.length===request.count)notice('')}}
+  catch(e){if(!$('q').value){$('q').value=query;$('q').oninput();if(explicit45)window.selectImage45?.()}notice('Could not save the result locally.')}
   finally{loader?.stop();clearTimeout(timer);busy=false;inflight=null;$('stop').hidden=true;$('send').hidden=false;for(const id of ['q','attach','remove','model','tools','plus','learn','code','write','temp'])$(id).disabled=false;$('send').disabled=false}
  }
 }
