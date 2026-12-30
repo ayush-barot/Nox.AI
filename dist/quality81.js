@@ -49,7 +49,7 @@
   for(const row of rows){
    const test=cases.find(x=>x.id===row.caseId),card=node('section','',detail);card.className='qualityResult81'
    node('strong',test.label+' · '+row.route,card);node('p',(row.provider||'Provider not reported')+(row.model?' · '+row.model:'')+' · '+row.state,card)
-   if(row.state==='Completed')node('p',(row.match?'Match':'Mismatch')+' · '+(row.total/1000).toFixed(2)+'s · expected '+test.expected,card)
+   if(row.state==='Completed')node('p',(row.match?'Match':'Mismatch')+' · '+(row.total/1000).toFixed(2)+'s total'+(Number.isFinite(row.first)?' · '+(row.first/1000).toFixed(2)+'s first text':'')+' · expected '+test.expected,card)
    if(row.text)node('pre',row.text,card)
   }
  }

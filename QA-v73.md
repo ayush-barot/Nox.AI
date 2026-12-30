@@ -158,3 +158,7 @@ Delta to the [v55 baseline](QA-v55.md), not a percentage of ChatGPT parity or fr
 | 136 | Responsive/performance | Partial | Partial | P0 | v63 timing and v68 actual viewport reflow; no physical iOS benchmark. |
 | 137 | Cross-device sync/history/files | Partial | Partial | P0 | v60 separate encrypted Pages profile, revision-conflict/deletion checks; no actual multi-user/attachment sync or global tombstones. |
 | 138 | Offline behavior / reconnect | Partial | Partial (v55 baseline only) | P1 | Not reverified in this delta; see QA-v55.md. |
+
+## Live v73 smoke check (30 December 2026)
+
+Default Fast route, three fixed synthetic prompts, actual reported provider/model Groq / openai/gpt-oss-20b: arithmetic 782 (0.64 s), logic blue (0.49 s), structured JSON with exactly the expected keys/values (0.57 s). Three attempted, three completed, three matched; median total 0.57 s for this browser session. This is one narrow run, not a comparative intelligence benchmark. A visible mobile card overflow was observed and fixed in v73.1; width/layout regression exercises both phone and desktop.

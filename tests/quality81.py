@@ -35,6 +35,10 @@ with sync_playwright() as p:
   page.evaluate("cloudAccess=true;cloudConsent=true;cloudMode=true;document.querySelectorAll('dialog[open]').forEach(d=>d.close());active=[{role:'user',content:'PRIVATE_CHAT_FIXTURE'},{role:'assistant',content:'SECRET_ANSWER'}]")
   page.locator('#q').fill('/quality test');page.locator('#q').press('Enter')
   box=page.locator('#quality81');expect(box).to_be_visible()
+  assert box.evaluate('(d)=>d.scrollWidth<=d.clientWidth+1'), 'Quality dialog overflows horizontally'
+  for label in box.locator('.qualityPick81 label').all():
+   assert label.evaluate('(e)=>e.scrollWidth<=e.clientWidth+1')
+   assert label.locator('input').evaluate('(e)=>e.clientWidth<=20')
   box.get_by_label('Quality test route').select_option('both')
   expect(box).to_contain_text('6 planned model requests')
   box.get_by_label('Code reasoning').check()
