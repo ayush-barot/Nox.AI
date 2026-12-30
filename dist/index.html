@@ -670,7 +670,7 @@ function infer(messages,selected,out){
  function finish(status){
  if(settled)return false;settled=true;clearTimeout(timer);clearTimeout(deadline);flush();gate.end(id);inflight=null
  if(worker){worker.onmessage=null;worker.onerror=null;worker.onmessageerror=null}
- metric.finish(status,performance.now());if(messages)window.NoxUsage65?.record('Local chat',status,selected);attempts.push(metric.snapshot());if(attempts.length>30)attempts.shift();showDiagnostics();return true
+ metric.finish(status,performance.now());if(messages){window.NoxUsage65?.record('Local chat',status,selected);window.NoxPerf71?.record({...metric.snapshot(),kind:'Local',profile:mode24[0],provider:'Local'})}attempts.push(metric.snapshot());if(attempts.length>30)attempts.shift();showDiagnostics();return true
  }
  function fail(e,status='failed'){if(!gate.valid(id)||!finish(status))return;killEngine();reject(Error(e||'Worker failed'))}
  function reset(){clearTimeout(timer);timer=setTimeout(()=>fail('No model progress for 90 seconds. Retry or switch model.','idle timeout'),90000)}
@@ -766,6 +766,11 @@ function documentRequest52(kind,text){
 async function cloudGenerate(messages,out,retryingDocument=false){
  if(!cloudEligible())return null;
  let ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),55000),paint=0,completed=false,usageAttempt65=false,usageStatus65='interrupted',usageProvider65='Cloud';
+ let perfStart71=null,perfFirst71=null,perfReady71=null,perfModel71='',perfRecorded71=false
+ function perfRecord71(){
+  if(perfRecorded71||perfStart71===null)return;perfRecorded71=true
+  window.NoxPerf71?.record({kind:'Cloud',profile:mode24[0],provider:usageProvider65,model:perfModel71,status:usageStatus65==='HTTP 200'?'interrupted':usageStatus65,device:mobile()?'narrow viewport':'desktop viewport',firstMs:perfFirst71===null?null:Math.round(perfFirst71-perfStart71),readyMs:perfReady71===null?null:Math.round(perfReady71-perfStart71),totalMs:Math.round(performance.now()-perfStart71)})
+ }
  inflight=()=>ctrl.abort();
  function draw(){paint=0;const a=document.querySelector('article'),follow=a.scrollHeight-a.scrollTop-a.clientHeight<110;out.textContent=partial;if(follow)a.scrollTop=a.scrollHeight}
  try{
@@ -806,14 +811,14 @@ async function cloudGenerate(messages,out,retryingDocument=false){
    if((document52&&encodedDocument52(pair[1].content))||pair[0].role!=='user'||pair[1].role!=='assistant'||used+n>38000||pair.some(m=>m.content.length>16000))continue;
    context.splice(1,0,...pair);used+=n;
   }
-  usageAttempt65=true;const resp=await fetch('/api/chat',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({messages:context,deep:window.NoxModeProfiles60?window.NoxModeProfiles60.deep(mode24[0],messages.at(-1).content,multi44||!!window.NoxWork61?.classify(latest44,active.at(-1))):multi44||['strange','iron','storm'].includes(mode24[0])||deep40(messages.at(-1).content),maxTokens:instruction41||deep40(latest44)||messages.at(-1).content.startsWith('Write a concise research brief about ')?3000:[512,2048,2304,2600,3000][Number(range24.value)]||1024}),signal:ctrl.signal});
-  usageStatus65='HTTP '+resp.status;
+  usageAttempt65=true;perfStart71=performance.now();const resp=await fetch('/api/chat',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({messages:context,deep:window.NoxModeProfiles60?window.NoxModeProfiles60.deep(mode24[0],messages.at(-1).content,multi44||!!window.NoxWork61?.classify(latest44,active.at(-1))):multi44||['strange','iron','storm'].includes(mode24[0])||deep40(messages.at(-1).content),maxTokens:instruction41||deep40(latest44)||messages.at(-1).content.startsWith('Write a concise research brief about ')?3000:[512,2048,2304,2600,3000][Number(range24.value)]||1024}),signal:ctrl.signal});
+  perfReady71=performance.now();usageStatus65='HTTP '+resp.status;
   if(resp.status===401){cloudAccess=false;cloudConsent=false;updateCloudMode();showCloudSetup('Session expired. Sign in again.');throw Error('Session expired. Your draft is retained.');}
   if(!resp.ok||!resp.body)throw Error('Cloud AI unavailable ('+resp.status+').');
   const reader=resp.body.getReader(),decoder=new TextDecoder();let buffer='';
   function handle(line){if(!line.trim())return;const event=JSON.parse(line);
-   if(event.type==='provider'){usageProvider65=event.name;generatedSource=event.name+' · Cloud';waitLine.textContent='';notice('')}
-   if(event.type==='chunk'&&typeof event.text==='string'){const first=!partial;partial+=event.text;if(document52)return;if(first)draw();else if(!paint)paint=requestAnimationFrame(draw)}
+   if(event.type==='provider'){usageProvider65=event.name;perfModel71=event.model||'';generatedSource=event.name+' · Cloud';waitLine.textContent='';notice('')}
+   if(event.type==='chunk'&&typeof event.text==='string'){const first=!partial;if(event.text.trim()&&perfFirst71===null)perfFirst71=performance.now();partial+=event.text;if(document52)return;if(first)draw();else if(!paint)paint=requestAnimationFrame(draw)}
    if(event.type==='done'){completed=true;usageStatus65=event.truncated?'output limit':'complete';if(event.truncated)partial+='\n\n*Reply limit reached. Send “continue” to resume.*'}
    if(event.type==='error'){usageStatus65='provider error';throw Error(event.message||'Cloud error')}
   }
@@ -823,12 +828,12 @@ async function cloudGenerate(messages,out,retryingDocument=false){
   if(document52&&encodedDocument52(partial)){
    partial=''
    if(retryingDocument)throw Error('Document text unavailable. Please try again.')
-   clearTimeout(timer)
+   usageStatus65='invalid artifact';perfRecord71();clearTimeout(timer)
    return await cloudGenerate(messages,out,true)
   }
   return partial;
- }catch(e){if(retryingDocument||(['pdf','docx'].includes(Nox41.intent(messages.at(-1).content))&&encodedDocument52(partial)))partial='';throw e}
- finally{if(usageAttempt65)window.NoxUsage65?.record('Cloud chat',usageStatus65==='HTTP 200'?'interrupted':usageStatus65,usageProvider65);clearTimeout(timer);if(paint)cancelAnimationFrame(paint);draw();inflight=null}
+ }catch(e){if(retryingDocument||(['pdf','docx'].includes(Nox41.intent(messages.at(-1).content))&&encodedDocument52(partial)))partial='';if(ctrl.signal.aborted)usageStatus65=cancelled?'cancelled':'timeout';throw e}
+ finally{perfRecord71();if(usageAttempt65)window.NoxUsage65?.record('Cloud chat',usageStatus65==='HTTP 200'?'interrupted':usageStatus65,usageProvider65);clearTimeout(timer);if(paint)cancelAnimationFrame(paint);draw();inflight=null}
 }
 
 async function generate(messages){
@@ -3620,7 +3625,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='62.0',account=$('account')
+ const build='63.0',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
@@ -4090,7 +4095,7 @@ form #mode45:not([hidden]){display:flex;align-items:center;width:fit-content;bor
    for(const keys of [['look','prefs','voice','bell'],['lock','archive','cloud'],['tools','about']]){
     section();for(const id of keys)row(labels[id],()=>show(id),id)
    }
-   section();link('usage65','Usage & limits');const log=row('Log out',()=>launch('logout22'),'exit');log.classList.add('danger57');log.lastChild.remove()
+   section();link('usage65','Usage & limits');link('perf71','Performance dashboard');const log=row('Log out',()=>launch('logout22'),'exit');log.classList.add('danger57');log.lastChild.remove()
   }else if(key==='person'){
    link('profile22','Edit display name');link('identity22','Account & workspace')
    note('Your display name is saved in this browser.')
@@ -4424,7 +4429,7 @@ body.workPreview61 main{margin-right:min(51vw,840px)}
  body.workPreview61 main{margin-right:0}
 }
 </style>
-<script src="work-actions61.js?v=58"></script>
+<script src="work-actions61.js?v=63"></script>
 
 <style>
 #quick45 .modelActions62{display:flex;flex-direction:column;gap:3px;padding:6px 0 8px;margin:0 0 6px;width:100%;border-bottom:1px solid var(--line)}
@@ -4524,5 +4529,6 @@ body.workPreview61 main{margin-right:min(51vw,840px)}
 <script src="usage65.js?v=57"></script>
 
 <script src="pages66.js?v=59.1"></script>
-<script src="privacy69.js?v=61"></script>
+<script src="privacy69.js?v=63"></script>
 <script src="branches70.js?v=62"></script>
+<script src="performance71.js?v=63"></script>

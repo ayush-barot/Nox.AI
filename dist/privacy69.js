@@ -25,10 +25,10 @@
   const categories=NoxBackup.keys.filter(k=>business||k!=='company').map(k=>summarize(localStorage,ns+k,NoxBackup.labels[NoxBackup.keys.indexOf(k)],['profile','canvas'].includes(k)?'text':k==='company'?'object':'json'))
   let drafts={name:'Text drafts in this tab',count:0,bytes:0}
   try{for(const key of draftEntries()){const text=sessionStorage.getItem(key);if(text){drafts.count++;drafts.bytes+=size(text)}}}catch{drafts={name:drafts.name,count:null,bytes:0,status:'Unavailable'}}
-  const usage=summarize(localStorage,ns+'usage65','Local usage history')
+  const usage=summarize(localStorage,ns+'usage65','Local usage history'),performance=summarize(localStorage,ns+'performance71','Local timing history')
   let memoryRecall=false;try{memoryRecall=localStorage.getItem(ns+'recall41')==='yes'}catch{}
   return {format:'nox-local-privacy-report',version:1,workspace:business?'Business':'Personal',generatedAt:new Date().toISOString(),
-   categories,drafts,usage,backupBytes:categories.reduce((n,r)=>n+r.bytes,0),cloudSession:!!cloudAccess,
+   categories,drafts,usage,performance,backupBytes:categories.reduce((n,r)=>n+r.bytes,0),cloudSession:!!cloudAccess,
    cloudChatEligible:!!(cloudEligible()&&cloudAccess&&cloudConsent),memoryRecall,temporaryChat:!!temporary}
  }
  const box=make('dialog');box.id='privacyDialog69';box.setAttribute('aria-label','Local data overview')
@@ -57,7 +57,7 @@
   const second=make('div','',summary);make('small','Unsaved text drafts · this tab',second);make('strong',report.drafts.count===null?'Unavailable':String(report.drafts.count),second)
   make('p','Byte counts are UTF-8 text estimates, not browser quota. Images, original uploads, model downloads, session keys and other accounts are excluded.',content).className='note69'
   make('h3','Saved data',content)
-  for(const item of [...report.categories,report.drafts,report.usage]){
+  for(const item of [...report.categories,report.drafts,report.usage,report.performance]){
    const row=make('div','',content);row.className='row69';make('span',item.name,row);make('strong',item.status||item.count+' · '+fmt(item.bytes),row)
   }
   make('h3','Cloud and privacy',content)

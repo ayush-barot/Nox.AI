@@ -145,3 +145,7 @@ Settings → Privacy & Data Controls → Local data overview displays allowliste
 ### Saved conversation branches (v62)
 
 When branching a saved conversation with a copied message prefix, Nox keeps the parent chat ID and fork point. Each side surfaces direct links to the original/children and a local comparison of matching text-prefix counts and the two latest assistant replies, with an optional plain-text download. Drafts remain separate and are recovered when navigating. Missing originals are labeled unavailable; branches are never silently deleted with a parent. Attachments and images are not compared. Old branches created before this release and edits of the first message may lack lineage; temporary branches remain unsaved. No provider request is used for comparison.
+
+### Performance dashboard (v63)
+
+Settings → Performance dashboard (also Model manager) records observed regular model-request timings, including actual cloud provider/model identity when returned, first text, total time, and response headers/worker readiness. It shows local and cloud completion counts and median latencies for up to 100 local metadata-only attempts over seven days. Temporary chats are excluded; prompts, responses and credentials are never part of the timing log. It does not claim to measure model quality or compare against ChatGPT. Negated website-edit requests and short marketing-copy prompts now avoid an unwanted site preview; explicit positive site requests still work.

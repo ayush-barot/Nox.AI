@@ -21,9 +21,10 @@ with sync_playwright() as p:
      if 'incomplete' in query.lower():answer='Here is an incomplete draft: ```html\n<html><body>unfinished'
      elif 'Space page' in query:answer='# Fictional audit\n\nTest page generated for this fixture.'
      elif 'Word document' in query:answer='Fixture report\n\nA synthetic, downloadable report.'
+     elif 'welcoming tagline' in query:answer='Welcome, friends.'
      elif 'change the background' in query:answer='```html\n'+revised+'\n```'
      else:answer='```html\n'+html+'\n```'
-     return r.fulfill(content_type='application/x-ndjson',body='\n'.join(json.dumps(v) for v in [{'type':'provider','name':'Fixture'},{'type':'chunk','text':answer},{'type':'done'}])+'\n')
+     return r.fulfill(content_type='application/x-ndjson',body='\n'.join(json.dumps(v) for v in [{'type':'provider','name':'Groq','model':'fixture-model'},{'type':'chunk','text':answer},{'type':'done'}])+'\n')
     return r.fulfill(json={'authenticated':True,'cloud':True,'version':'54.1','imageAvailable':True})
    if not url.startswith(origin):return r.abort()
    f=root/(path or 'index.html')
@@ -57,6 +58,13 @@ with sync_playwright() as p:
   send('change the background color to blue')
   expect(surface).to_be_visible();expect(frame().get_by_role('heading',name='Updated Store')).to_be_visible()
   assert 'Create the requested usable browser website now' in requests[-1]['messages'][0]['content'];close()
+  assert page.evaluate("NoxWork61.classify('Make a short tagline for the website',active.at(-1))")==''
+  assert page.evaluate("NoxWork61.classify('Do not modify the website, but change the background color',active.at(-1))")=='site'
+  assert page.evaluate("NoxWork61.classify('Create a website without payments',active.at(-1))")=='site'
+  send('For this fictional cafe, write just one short welcoming tagline. Do not modify the website.')
+  expect(page.locator('#thread')).to_contain_text('Welcome, friends.')
+  expect(surface).to_be_hidden();assert 'Create the requested usable browser website now' not in requests[-1]['messages'][0]['content']
+  assert 'complete preview was not generated' not in page.locator('#status').inner_text()
   send('Create a Word document about a fictional project')
   expect(surface).to_be_visible();expect(surface).to_contain_text('Fixture report')
   with page.expect_download() as dl:surface.get_by_role('button',name='Download Word (.docx)').click()
@@ -74,6 +82,13 @@ with sync_playwright() as p:
   usage=page.evaluate("JSON.parse(localStorage.getItem('usage65')||'[]')")
   assert len(usage)==len(requests),(usage,requests)
   assert all(set(r)=={'at','kind','status','provider'} and r['kind']=='Cloud chat' for r in usage)
+  perf=page.evaluate("NoxPerf71.read()")
+  assert len(perf)==len(requests)
+  assert all(row['provider']=='Groq' and row['model']=='fixture-model' and row['firstMs'] is not None and row['totalMs']>=row['firstMs']>=0 for row in perf)
+  assert all(set(row)=={'at','kind','provider','model','profile','status','device','firstMs','readyMs','totalMs'} for row in perf)
+  assert all(row['device']==('Mobile layout' if w<700 else 'Desktop layout') for row in perf)
+  assert 'welcoming tagline' not in json.dumps(perf)
+  print(w,'PASS actual streamed timing records and negated website intent')
   print(w,'PASS natural panel, generated interactive website, sandbox, download, reopen, revision, Word artifact, incomplete and explanatory response, direct library',flush=True)
   assert not [e for e in errors if 'Service worker is disabled' not in e],errors
   ctx.close()

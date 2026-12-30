@@ -7,12 +7,20 @@
  const make=(tag,text='',cls='')=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e}
  const normalized=q=>String(q||'').trim().toLowerCase()
  function classify(q,previous){
-  const s=normalized(q)
+  let s=normalized(q)
   if(!s)return ''
   if(/^\/page\s+/.test(s)||/^(?:please\s+)?(?:create|make|draft|write|build)\s+(?:a\s+|an\s+|new\s+)?(?:nox\s+)?space page\b/.test(s))return 'page'
   if(/^\/(?:app)\b/.test(s))return 'app'
   if(/^\/(?:build|website)\s+/.test(s))return 'site'
   if(/^(?:how (?:to|do|does|can)|why|what (?:is|are|does)|explain|tell me how)\b|\b(?:kaise banaye|kaise banau|tutorial|sirf code|only (?:give |show )?(?:the )?code)\b/.test(s))return ''
+  // Ignore a forbidden action rather than treating it as a revision request.
+  s=s.replace(/\b(?:do not|don't|dont|never|no need to|without)\s+(?:create|build|make|generate|design|develop|implement|code|change|update|modify|fix|add|remove|replace|improve)\b[^,.!?;]*?(?=[,.!?;]|\b(?:but|instead)\b|$)/g,' ')
+     .replace(/\b(?:website|site|page|design|layout|background)\s+(?:ko\s+)?(?:mat|nahi|nhi)\s+(?:badlo|change|modify|update|banao|bana(?:o|na)?)\b[^.!?;]*/g,' ')
+     .trim()
+  if(!s)return ''
+  // Marketing copy about a page is not a request to build or edit that page.
+  if(/\b(?:write|draft|make|create|generate|suggest|give(?: me)?)\s+(?:(?:a|an|the|one|just|short|welcoming|new|simple|few|some)\s+){0,7}(?:tagline|slogan|headline|caption|description|copy)\b/.test(s)&&
+     !/\b(?:build|create|develop|design|change|update|modify|fix|add|remove|replace|improve)\s+(?:(?:the|a|an|new|this|its|my|responsive)\s+){0,5}(?:website|site|web app|page|header|footer|background|layout|button|hero)\b/.test(s))return ''
   const create=/\b(?:build|create|make|generate|design|develop|implement|code|bana(?:o|do|na|ni|de)?|banake|banakar)\b|\b(?:bana\s*(?:do|kr|kar)|bana\s*ke|krdo|kardo)\b/
   const artifact=/\b(?:web\s*(?:site|app)|website|landing\s*page|portfolio(?:\s+site)?|storefront|web\s*dashboard|dashboard|browser\s*game|html\s*app|interactive\s*app|prototype)\b/
   if(create.test(s)&&artifact.test(s)&&!/\b(?:ideas? for|suggestions? for|ideas? of|how to|kaise|features? list)\b/.test(s)){
