@@ -232,7 +232,7 @@ function openViewer38(blob,id,alt){
  const edit=button(bar,'Edit','M4 16 16 4a2.83 2.83 0 0 1 4 4L8 20l-5 1zM14 6l4 4',()=>{
   controls.hidden=!controls.hidden;
   edit.setAttribute('aria-expanded',String(!controls.hidden));
-  if(!controls.hidden)field.focus()
+  if(!controls.hidden)field.focus({preventScroll:true});else field.blur();fitViewer()
  });
  edit.append('Edit');edit.setAttribute('aria-expanded','false');
  const save=button(bar,'Download','M12 3v12m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4',()=>downloadImage35(blob,id));
@@ -253,7 +253,52 @@ function openViewer38(blob,id,alt){
  const reset=add('button','100%',zoom);reset.title='Reset zoom';reset.type='button';
  reset.onclick=()=>scaleTo(1);
  const plus=button(zoom,'Zoom in','M5 12h14M12 5v14',()=>scaleTo(scale*1.25));
- const counter=add('span','',zoom);counter.setAttribute('aria-live','polite');
+ const counter=add('button','',zoom);
+ counter.type='button';counter.className='photoIndex52';
+ counter.setAttribute('aria-haspopup','dialog');
+ counter.title='Browse chat images';
+ counter.onclick=()=>{
+  if(!viewer.open||$('photoGrid52'))return;
+  const grid=add('dialog','',document.body);
+  grid.id='photoGrid52';grid.setAttribute('aria-label','Chat images');
+  const head=add('div','',grid);
+  add('strong','Chat images',head);
+  button(head,'Close gallery','M6 6l12 12M18 6 6 18',()=>grid.close());
+  const tiles=add('div','',grid);
+  const urls=new Set();
+  // Fetch only nearby thumbnails. Release decoded images as tiles leave the viewport.
+  const observer=new IntersectionObserver(entries=>{
+   for(const {target:tile,isIntersecting} of entries){
+    const stamp=tile.generation=(tile.generation||0)+1;
+    if(!isIntersecting){
+     if(tile.url){URL.revokeObjectURL(tile.url);urls.delete(tile.url);tile.url=null}
+     tile.replaceChildren();continue
+    }
+    const n=Number(tile.dataset.index);
+    imageGet32(ids[n]).then(photo=>{
+     if(!grid.open||tile.generation!==stamp)return;
+     if(!(photo instanceof Blob))throw Error();
+     const pic=add('img','',tile);pic.alt='';pic.decoding='async';
+     pic.onerror=()=>{if(grid.open&&tile.generation===stamp)tile.textContent='Unavailable'};
+     tile.url=URL.createObjectURL(photo);urls.add(tile.url);pic.src=tile.url
+    }).catch(()=>{if(grid.open&&tile.generation===stamp)tile.textContent='Unavailable'})
+   }
+  },{root:tiles,rootMargin:'100px'});
+  ids.forEach((_,n)=>{
+   const tile=add('button','',tiles);
+   tile.type='button';tile.dataset.index=String(n);
+   tile.setAttribute('aria-label','Open image '+(n+1));
+   if(n===index)tile.setAttribute('aria-current','true');
+   tile.onclick=()=>{grid.close();move(n-target)};
+   observer.observe(tile)
+  });
+  grid.onclose=()=>{
+   observer.disconnect();for(const u of urls)URL.revokeObjectURL(u);
+   grid.remove()
+  };
+  grid.showModal();
+  tiles.children[index].scrollIntoView({block:'nearest'})
+ };
  const drafts=new Map();
  async function move(step){
   const dest=target+step;
@@ -299,6 +344,7 @@ function openViewer38(blob,id,alt){
   prev.hidden=next.hidden=counter.hidden=ids.length<2;
   prev.setAttribute('aria-disabled',String(target===0));next.setAttribute('aria-disabled',String(target===ids.length-1));
   counter.textContent=(index+1)+' / '+ids.length;
+  counter.setAttribute('aria-label','Browse chat images, '+(index+1)+' of '+ids.length);
   draw()
  }
  const clampZoom=v=>Math.max(1,Math.min(5,v));
@@ -389,7 +435,7 @@ function openViewer38(blob,id,alt){
  field.placeholder='Describe your edit…';field.maxLength=2048;field.setAttribute('aria-label','Describe your edit');
  function submitEdit(){
   const prompt=field.value.trim();
-  if(!prompt||busy||reading)return;
+  if(!prompt||busy||reading||target!==index)return;
   viewer.close();
   clearFile();
   imageRefs35=[{id,blob,name:'Previous image'}];
@@ -399,7 +445,18 @@ function openViewer38(blob,id,alt){
  button(controls,'Apply edit','M12 20V4m-7 7 7-7 7 7',submitEdit);
  field.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();submitEdit()}};
  edit.disabled=busy||reading;
- viewer.onclose=()=>{revision++;cancelAnimationFrame(frame);resize.disconnect();URL.revokeObjectURL(url);viewer.remove()};
+ // Track the visible iOS keyboard area without resizing during browser pinch.
+ const viewport=window.visualViewport;
+ const events=new AbortController();
+ function fitViewer(){
+  if(!viewport||Math.abs(viewport.scale-1)>.02)return;
+  viewer.style.height=viewport.height+'px';
+  viewer.style.top=viewport.offsetTop+'px';
+  viewer.classList.toggle('editing52',!controls.hidden&&viewport.height<550)
+ }
+ for(const name of ['scroll','resize'])viewport?.addEventListener(name,fitViewer,{signal:events.signal,passive:true});
+ fitViewer();
+ viewer.onclose=()=>{events.abort();$('photoGrid52')?.close();revision++;cancelAnimationFrame(frame);resize.disconnect();URL.revokeObjectURL(url);viewer.remove()};
  viewer.showModal();refresh()
 }
 
@@ -550,7 +607,25 @@ function initImages35(){
  #viewer38 .galleryZoom{display:flex;align-items:center;justify-self:center;gap:2px;border-radius:28px;padding:3px;background:#222;margin:10px auto calc(10px + env(safe-area-inset-bottom));font:13px system-ui;font-variant-numeric:tabular-nums}
  #viewer38 .galleryZoom button{background:transparent;padding:0;min-width:42px}
  #viewer38 .galleryZoom button:hover:not(:disabled){background:#ffffff18}
- #viewer38 .galleryZoom span{padding:0 14px;border-left:1px solid #ffffff30;color:#ddd}
+ #viewer38 .galleryZoom .photoIndex52{padding:0 13px 0 8px;gap:7px;font-size:13px;color:#eee}
+ #viewer38 .photoIndex52:before{content:'';width:6px;height:6px;border-radius:1px;background:currentColor;box-shadow:8px 0,0 8px,8px 8px;margin:-8px 9px 0 0}
+ #viewer38.editing52 .galleryZoom{display:none}
+ #viewer38.editing52 .viewerEdit{grid-row:4;margin-bottom:8px}
+ #viewer38.editing52 .viewerBar{padding-block:5px}
+ #viewer38.editing52 .galleryPrev,#viewer38.editing52 .galleryNext{display:none}
+ #photoGrid52{box-sizing:border-box;width:min(520px,96vw);max-width:none;max-height:80dvh;border:1px solid #ffffff24;border-radius:24px;background:#19191b;color:#fafafa;padding:12px;overflow:hidden;font:16px system-ui}
+ #photoGrid52::backdrop{background:#000b}
+ #photoGrid52>div:first-child{display:flex;align-items:center;justify-content:space-between;margin:0 0 10px 6px}
+ #photoGrid52 button{border:none;color:white;background:#ffffff0f;padding:0;cursor:pointer;width:40px;height:40px;border-radius:50%;display:grid;place-items:center}
+ #photoGrid52>div:last-child{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;max-height:calc(80dvh - 80px);overflow:auto;overscroll-behavior:contain;padding:3px}
+ #photoGrid52>div:last-child button{width:100%;height:auto;aspect-ratio:1;overflow:hidden;border-radius:12px;font-size:11px}
+ #photoGrid52 img{width:100%;height:100%;object-fit:cover;min-height:0}
+ #photoGrid52 [aria-current=true]{outline:2px solid #75bcff;outline-offset:1px}
+ #photoGrid52 button:focus-visible{outline:2px solid white}
+ #viewer38 .viewerEdit input{scroll-margin-bottom:8px}
+ @media(max-width:700px){#viewer38 .viewerBar button,#viewer38 .galleryZoom button{min-height:44px;min-width:44px}}
+ @media(max-height:440px){#viewer38 .viewerBar{padding-block:4px}#viewer38 .galleryZoom{margin-block:3px}}
+
  #viewer38 .viewerEdit{border-radius:32px;background:#292929;padding:7px;width:min(570px,94vw);box-sizing:border-box;margin:0 auto calc(16px + env(safe-area-inset-bottom))}
  #viewer38 .viewerEdit[hidden]{display:none}
  #viewer38 .viewerEdit input{margin:0;min-width:0;flex:1;padding:6px 0;background:none;color:white;border:0;font-size:16px}
