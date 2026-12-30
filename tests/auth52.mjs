@@ -4,6 +4,10 @@ import chat from '../dist/api/chat.mjs'
 process.env.NOX_ACCESS_CODE=randomBytes(32).toString('hex')
 process.env.GROQ_API_KEY='test'
 const base='https://nox.devs.surf'
+process.env.VERCEL='1'
+process.env.NOX_SESSION_SECRET=randomBytes(32).toString('hex')
+const old=await chat.fetch(new Request(base+'/api/chat',{method:'POST',headers:{origin:base,'x-nox-session-action':'login','x-nox-access':process.env.NOX_ACCESS_CODE}}))
+assert.equal(old.status,410)
 const exchange=(origin=base,cookie='__Host-noxid-test=managed; private=do-not-forward')=>chat.fetch(new Request(base+'/api/auth/exchange',{method:'POST',headers:{origin,cookie}}))
 const state=cookie=>chat.fetch(new Request(base+'/api/chat',{headers:{cookie}})).then(r=>r.json())
 let verified=false,user='alice'

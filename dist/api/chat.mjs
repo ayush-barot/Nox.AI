@@ -6,7 +6,7 @@ const reply=(body,status=200)=>Response.json(body,{status,headers});
 const digest=s=>createHash('sha256').update(s).digest();
 let windowStart=0,requests=0,active=0,loginWindow=0,loginAttempts=0;
 const cookieName='__Host-nox_session',sessionSeconds=30*24*60*60;
-const signature=payload=>createHmac('sha256',process.env.NOX_ACCESS_CODE).update('nox-session-v30:'+payload).digest('base64url');
+const signature=payload=>createHmac('sha256',payload.length>50?(process.env.NOX_SESSION_SECRET||process.env.BLOB_READ_WRITE_TOKEN||process.env.NOX_ACCESS_CODE):process.env.NOX_ACCESS_CODE).update('nox-session-v30:'+payload).digest('base64url');
 const same=(a,b)=>timingSafeEqual(digest(a),digest(b));
 function identity52(req){
  if((process.env.NOX_ACCESS_CODE||'').length<16)return false;
@@ -126,7 +126,7 @@ export default {async fetch(req){
  const parsed47=new URL(req.url)
  if(parsed47.pathname.startsWith('/api/auth/')||parsed47.searchParams.has('auth52'))return account52(req,(user,h,expires)=>issue52(req,user,h,expires))
  if(req.method==='GET'&&parsed47.searchParams.has('state'))return callbackHandler47(req,parsed47)
- if(req.method==='GET')return reply({cloud:enabled(),authenticated:authenticated(req),syncSession:authenticated(req)?owner47(req):null,account:identity52(req)||null,accessRequired:false,imageAvailable:imageEnabled(),imageEditing:imageEnabled(),version:'52.0',setup:enabled()?'ready':(process.env.NOX_ACCESS_CODE||'').length<16?'access-code-missing-or-too-short':'provider-configuration-missing'});
+ if(req.method==='GET')return reply({cloud:enabled(),authenticated:authenticated(req),syncSession:authenticated(req)?owner47(req):null,account:identity52(req)||null,accessRequired:false,appleSignIn:process.env.NOX_APPLE_LOGIN==='enabled',imageAvailable:imageEnabled(),imageEditing:imageEnabled(),version:'52.0',setup:enabled()?'ready':(process.env.NOX_ACCESS_CODE||'').length<16?'access-code-missing-or-too-short':'provider-configuration-missing'});
  if(req.method!=='POST')return reply({error:'Method not allowed'},405);
  if(req.headers.get('origin')!==new URL(req.url).origin)return reply({error:'Origin denied'},403);
  if(req.headers.get('x-nox-session-action')==='logout'){
@@ -137,6 +137,7 @@ export default {async fetch(req){
  }
  if(!enabled())return reply({error:'Cloud access not configured'},503);
  if(req.headers.get('x-nox-session-action')==='login'){
+  if(process.env.VERCEL==='1'||process.env.VERCEL_ENV)return reply({error:'Sign in with your Nox account.'},410);
   const token=req.headers.get('x-nox-access')||'';
   if(Date.now()-loginWindow>60000){loginWindow=Date.now();loginAttempts=0}
   if(loginAttempts>=8)return reply({error:'Too many attempts. Try again shortly.'},429);

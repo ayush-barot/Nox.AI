@@ -19,7 +19,7 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;padding:0
 <div id="names" hidden><label for="name">Your name</label><input id="name" autocomplete="name" maxlength="55"></div>
 <div id="emails"><label for="email">Email address</label><input id="email" type="email" autocomplete="username" autocapitalize="none" placeholder="you@example.com" maxlength="254" required></div>
 <div id="codes" hidden><label for="otp">Email code</label><input id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="10"></div>
-<div id="passwords"><label for="password"><button type="button" id="forgot">Forgot password?</button><span id="passlabel">Password</span></label><div class="pwd"><input id="password" type="password" required maxlength="128" autocomplete="current-password"><button type="button" id="show">Show</button></div></div>
+<div id="passwords"><button type="button" id="forgot">Forgot password?</button><label for="password" id="passlabel">Password</label><div class="pwd"><input id="password" type="password" required maxlength="128" autocomplete="current-password"><button type="button" id="show">Show</button></div></div>
 <button class="wide" id="submit">Log in</button></form>
 <footer><span id="hint"></span><button id="toggle">Sign up</button><button id="resend" hidden>Resend code</button></footer>
 <details><summary>How Nox uses your data</summary>Neon manages sign-in. Cloud chat sends messages and recent context to Groq, Gemini or OpenRouter. Cloudflare processes image requests. Providers may retain prompts. Avoid sharing sensitive data.</details></section>

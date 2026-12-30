@@ -63,6 +63,7 @@ async function enter(account){
  if(!html.startsWith('<!doctype html>'))throw Error('Workspace unavailable. Please reload.')
  const state=await fetch('/api/chat',{cache:'no-store'}).then(r=>r.json())
  if(!state.authenticated||state.account!==account.account)throw Error('Please allow cookies and log in again.')
+ if(location.pathname==='/login.html')history.replaceState(null,'','/'+location.hash)
  window.noxIdentity52=account
  document.open();document.write(html);document.close()
 }
@@ -118,6 +119,7 @@ async function boot(){
   if(current)return enter(current)
  }
  await new Promise((ok,fail)=>{const s=document.createElement('script');s.src='/identity52.js';s.onload=ok;s.onerror=()=>fail(Error('Login service could not load.'));document.head.append(s)})
+ if(a.appleSignIn){el('apple').disabled=false;el('apple').querySelector('small').remove()}
  client=window.noxAuthClient
  if(!client)throw Error('Sign-in unavailable.')
  if(callback){
