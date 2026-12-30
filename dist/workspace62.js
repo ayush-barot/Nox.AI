@@ -78,7 +78,7 @@
   title.append(el('h1','Space'),el('p','Your files, projects and creative work'))
   heading.append(title,button('About Space',spaceWelcome,'minimal62'))
   const counts=el('div','','spaceStats62')
-  for(const [label,value] of [['Projects',projects.length],['Saved files',shelf.length],['Chats',chats.length]]){
+  for(const [label,value] of [['Projects',projects.length],['Saved files',shelf.length],['Chats',chats.length],['Pages',window.NoxPages66?.count()||0]]){
    const tile=el('div','','spaceStat62');tile.append(el('small',label),el('strong',String(value)));counts.append(tile)
   }
   const grid=el('div','','spaceGrid62')
@@ -87,6 +87,11 @@
    const b=button('',()=>action(space,name),'spaceTile62')
    b.setAttribute('aria-label',name)
    b.append(el('span',name.slice(0,1),'spaceTileIcon62'),el('strong',name),el('small',desc));grid.append(b)
+  }
+  if(window.NoxPages66){
+   const pages=button('',direct(space,()=>window.NoxPages66.open()),'spaceTile62')
+   pages.setAttribute('aria-label','Pages')
+   pages.append(el('span','P','spaceTileIcon62'),el('strong','Pages'),el('small','Create editable notes, plans and child pages.'));grid.prepend(pages)
   }
   const shared=button('Shared project boards',direct(space,()=>window.openProjects51?.()),'primary')
   const recent=el('section','','spaceRecent62');recent.append(el('h2','Recent saved files'))

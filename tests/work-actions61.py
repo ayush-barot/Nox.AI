@@ -19,6 +19,7 @@ with sync_playwright() as p:
     if req.method=='POST':
      body=req.post_data_json;requests.append(body);query=body['messages'][-1]['content']
      if 'incomplete' in query.lower():answer='Here is an incomplete draft: ```html\n<html><body>unfinished'
+     elif 'Space page' in query:answer='# Fictional audit\n\nTest page generated for this fixture.'
      elif 'Word document' in query:answer='Fixture report\n\nA synthetic, downloadable report.'
      elif 'change the background' in query:answer='```html\n'+revised+'\n```'
      else:answer='```html\n'+html+'\n```'
@@ -65,6 +66,11 @@ with sync_playwright() as p:
   send('Explain how HTML works')
   expect(page.locator('#send')).to_be_enabled();expect(surface).to_be_hidden()
   before=len(requests);send('open library');expect(page.locator('#lib')).to_be_visible();assert len(requests)==before;page.locator('#lib .close').click()
+  send('Create a Space page about a fictional audit')
+  pages=page.locator('#pages66')
+  expect(pages).to_be_visible()
+  expect(pages.get_by_label('Page title')).to_have_value('Fictional audit')
+  pages.get_by_role('button',name='Close Pages').click()
   usage=page.evaluate("JSON.parse(localStorage.getItem('usage65')||'[]')")
   assert len(usage)==len(requests),(usage,requests)
   assert all(set(r)=={'at','kind','status','provider'} and r['kind']=='Cloud chat' for r in usage)

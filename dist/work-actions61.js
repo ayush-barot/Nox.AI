@@ -9,6 +9,7 @@
  function classify(q,previous){
   const s=normalized(q)
   if(!s)return ''
+  if(/^\/page\s+/.test(s)||/^(?:please\s+)?(?:create|make|draft|write|build)\s+(?:a\s+|an\s+|new\s+)?(?:nox\s+)?space page\b/.test(s))return 'page'
   if(/^\/(?:app)\b/.test(s))return 'app'
   if(/^\/(?:build|website)\s+/.test(s))return 'site'
   if(/^(?:how (?:to|do|does|can)|why|what (?:is|are|does)|explain|tell me how)\b|\b(?:kaise banaye|kaise banau|tutorial|sirf code|only (?:give |show )?(?:the )?code)\b/.test(s))return ''
@@ -25,6 +26,7 @@
  }
  function guide(q){
   const kind=classify(q,active.at(-1))
+  if(kind==='page')return 'Draft the requested Space document now. Output a concise first-line title followed by complete editable Markdown content. Do not output HTML, file bytes or instructions to create the page. The app saves the result as a local Space page.'
   if(kind==='app')return Nox41.guide('/app '+q)
   if(kind!=='site')return ''
   return 'Create the requested usable browser website now, not instructions or a plan. Return exactly one complete fenced html document starting with <!doctype html> and ending with </html>, with viewport meta, responsive inline CSS and working inline JavaScript where needed. No external libraries, network, secrets, sign-ins, remote assets or real payments; use safe demo data. Include appropriate interactions. Keep the whole page under 11,000 characters and make it polished but compact. Nox will open this HTML inside a restricted private preview, not deploy it. Do not add prose outside the code block.'
@@ -163,6 +165,7 @@
    ['Create / edit an image','Create an image of ',null],
    ['Analyze data',null,()=>by('attach').click()],
    ['Open library',null,()=>by('library').click()],
+   ['Open Space pages',null,()=>window.NoxPages66?.open()],
    ['Private app previews',null,()=>window.NoxPreview49.list()]
   ]
   for(const [name,prompt,fn] of entries){
@@ -189,6 +192,10 @@
  }
  function afterReply(q,reply){
   const k=classify(q,active.at(-3)),docKind=Nox41.intent(q)
+  if(k==='page'){
+   const conversation=active
+   requestAnimationFrame(()=>{if(active===conversation&&active.at(-1)===reply&&!busy&&!reading&&!reply.interrupted&&!temporary&&!document.querySelector('dialog[open]')){if(window.NoxPages66?.createFromReply(reply.content)){notice('Space page saved locally.');}else notice('Page could not be saved. Your response is preserved.')}});return
+  }
   if(!k&&!['pdf','docx','xlsx','pptx'].includes(docKind))return
   const item=findArtifact(q,reply)
   if(!item){if(k)notice('A complete preview was not generated. Your answer is kept; use Retry or ask for a complete HTML document.');return}
@@ -198,6 +205,7 @@
  function consume(){by('q').value='';by('q').oninput();remember()}
  function command(q){
   const s=normalized(q)
+  if(temporary&&classify(q)==='page'){notice('Leave temporary chat before saving a Space page. Draft retained.');return true}
   if(/^(?:\/preview|\/panel)$/.test(s)||/\b(?:open|show|kholo|khol do|open karo|open krdo|dikhao|open kr)\b/.test(s)&&/\b(?:side\s*panel|work\s*panel|preview)\b/.test(s)&&!classify(q)&&!/\b(?:deploy|publish|payment|checkout|external|github|vercel)\b/.test(s)){
    const item=latest()
    if(item)open(item);else hub()
@@ -205,9 +213,9 @@
   }
   // Never silently activate a camera, microphone, external connection or job.
   // Explicit commands only open their existing controls.
-  if(/^(?:open|show|kholo|khol do)\s+(?:my\s+)?(?:library|canvas|model manager|settings|voice chat|video analysis|camera|background jobs|private app previews|shared projects)\s*[.!]?$/i.test(s)){
-   const key=s.match(/(?:library|canvas|model manager|settings|voice chat|video analysis|camera|background jobs|private app previews|shared projects)/)[0]
-   const handlers={'library':()=>by('library').click(),'canvas':()=>by('canvas').click(),'model manager':()=>by('refresh').click(),'settings':()=>by('settings').click(),'voice chat':()=>openVoice(),'video analysis':()=>Nox41.shortcuts('/video'),'camera':()=>Nox41.shortcuts('/camera'),'background jobs':()=>Nox41.shortcuts('/jobs'),'private app previews':()=>Nox41.shortcuts('/previews'),'shared projects':()=>window.openProjects51?.()}
+  if(/^(?:open|show|kholo|khol do)\s+(?:my\s+)?(?:space pages|library|canvas|model manager|settings|voice chat|video analysis|camera|background jobs|private app previews|shared projects)\s*[.!]?$/i.test(s)){
+   const key=s.match(/(?:space pages|library|canvas|model manager|settings|voice chat|video analysis|camera|background jobs|private app previews|shared projects)/)[0]
+   const handlers={'space pages':()=>window.NoxPages66?.open(),'library':()=>by('library').click(),'canvas':()=>by('canvas').click(),'model manager':()=>by('refresh').click(),'settings':()=>by('settings').click(),'voice chat':()=>openVoice(),'video analysis':()=>Nox41.shortcuts('/video'),'camera':()=>Nox41.shortcuts('/camera'),'background jobs':()=>Nox41.shortcuts('/jobs'),'private app previews':()=>Nox41.shortcuts('/previews'),'shared projects':()=>window.openProjects51?.()}
    if((temporary||business)&&['video analysis','camera','background jobs','private app previews','shared projects'].includes(key)){notice('Open a regular chat to use this tool.');return true}
    consume();handlers[key]();return true
   }
