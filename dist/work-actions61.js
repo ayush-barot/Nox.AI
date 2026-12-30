@@ -32,7 +32,7 @@
   }
   // Revise the immediately preceding generated website when the user
   // explicitly asks to change its UI, not on unrelated chat questions.
-  if(previous?.role==='assistant'&&!previous.interrupted&&/\b(?:change|update|modify|fix|add|remove|replace|improve|make|badlo|hatao|lagao|krdo|kardo)\b/.test(s)&&/\b(?:it|this|design|layout|colour|color|background|header|footer|button|animation|website|site|page|responsive|font|hero|navbar|theme|photos?|images?|pictures?|visuals?|ui|ux|isme|isko|usme|waha)\b/.test(s)&&html(previous.content))return 'site'
+  if(previous?.role==='assistant'&&!previous.interrupted&&/\b(?:change|update|modify|fix|add|remove|replace|improve|polish|refine|make|badlo|hatao|lagao|krdo|kardo)\b/.test(s)&&/\b(?:it|this|design|layout|colour|color|background|header|footer|button|animation|website|site|page|responsive|font|hero|navbar|theme|photos?|images?|pictures?|visuals?|ui|ux|isme|isko|usme|waha)\b/.test(s)&&html(previous.content))return 'site'
   return ''
  }
  function guide(q){
@@ -41,7 +41,7 @@
   if(kind==='page')return 'Draft the requested Space document now. Output a concise first-line title followed by complete editable Markdown content. Do not output HTML, file bytes or instructions to create the page. The app saves the result as a local Space page.'
   if(kind==='app')return Nox41.guide('/app '+q)
   if(kind!=='site')return ''
-  return 'Create the requested usable browser website now, not instructions or a plan. Return exactly one complete fenced html document starting with <!doctype html> and ending with </html>, with viewport meta, responsive inline CSS and working inline JavaScript where needed. Premium design: choose a distinct brand concept, intentional typographic hierarchy with contrasting weights, restrained palette, generous spacing and coherent responsive grid. Use editorial hero, clear navigation, authentic product sections, visible focus states, touch-friendly controls, and a meaningful working interaction. Avoid generic gradients, excessive rounded cards, fake reviews, emoji illustrations, stock icons as photos, and invented metrics. For relevant photo-based designs use 1–3 actual image elements, first the primary hero photo with data-nox-photo="specific photographic subject, setting, lighting and composition" and data-nox-aspect="landscape|portrait|square", descriptive alt, fixed aspect ratio and object-fit:cover. Do not provide src URLs or fake illustrations: Nox generates or attaches the photographs separately. No external libraries, network, secrets, sign-ins, remote assets or real payments; use safe demo data. Keep the whole page under 11,000 characters; prioritize polished, complete, usable design. Nox will open this HTML inside a restricted private preview, not deploy it. Do not add prose outside the code block.'
+  return 'Create the requested usable browser website now, not instructions or a plan. Return exactly one complete fenced html document starting with <!doctype html> and ending with </html>, with viewport meta, responsive inline CSS and working inline JavaScript where needed. Premium design: choose a distinct brand concept, intentional typographic hierarchy with contrasting weights, restrained palette, generous spacing and coherent responsive grid. Use editorial hero, clear navigation, authentic product sections, visible focus states, touch-friendly controls, and a meaningful working interaction. Mobile-first: keep the brand and primary action in a compact single-row header (use a working hamburger menu if needed), avoid repeated large navigation rows. Make the first screen a strong art-directed composition. Keep photographs rich and natural rather than washing them out; put copy in a solid-color panel or use a deliberate dark gradient and accessible high-contrast light type. Use hierarchy, editorial detail, balanced asymmetric whitespace and section rhythm; make buttons and navigation visibly functional. Avoid generic gradients, excessive rounded cards, fake reviews, emoji illustrations, stock icons as photos, and invented metrics. For relevant photo-based designs use 1–3 actual image elements, first the primary hero photo with data-nox-photo="specific photographic subject, setting, lighting and composition" and data-nox-aspect="landscape|portrait|square", descriptive alt, fixed aspect ratio and object-fit:cover. Do not provide src URLs or fake illustrations: Nox generates or attaches the photographs separately. No external libraries, network, secrets, sign-ins, remote assets or real payments; use safe demo data. Keep the whole page under 11,000 characters; prioritize polished, complete, usable design. Nox will open this HTML inside a restricted private preview, not deploy it. If revising an existing website, keep unchanged photograph slots’ data-nox-photo descriptions and aspect values exactly the same unless asked to change them; preserve working functionality. Do not add prose outside the code block.'
  }
  // Accept only complete documents; incomplete code is kept as text.
  function html(text){
@@ -108,9 +108,11 @@
  const previewButton=button('Preview',()=>showPreview()),codeButton=button('Code',()=>showCode()),downloadButton=button('Download HTML',()=>downloadSite75(current))
  const photosButton=button('Photos',()=>showPhotos75());photosButton.hidden=true
  const stopPhotoButton=button('Stop photo',()=>photoController75?.abort());stopPhotoButton.hidden=true
+ const fullButton=button('Full view',()=>{if(!host.querySelector('iframe'))showPreview();surface.classList.add('full75');exitFull75.hidden=false;exitFull75.focus()});fullButton.hidden=true
+ const refineButton=button('Polish design',()=>{if(!current?.code)return;if(by('q').value.trim()&&!confirm('Replace the current draft with a website design refinement request?'))return;surface.close();draft('Polish the website design: make it visually distinctive, premium and mobile-first. Improve the hero composition, typography, spacing and responsive navigation. Keep existing photographs and all working functionality unchanged. ')});refineButton.hidden=true
  const close=button('Close',()=>surface.close());close.setAttribute('aria-label','Close work preview')
  top.append(title,controls);const status=make('p','','workStatus61');status.setAttribute('role','status')
- const host=make('div','','workBody61');surface.append(top,status,host);document.body.append(surface)
+ const host=make('div','','workBody61');const exitFull75=make('button','Exit full view');exitFull75.type='button';exitFull75.className='exitFull75';exitFull75.hidden=true;exitFull75.onclick=()=>{surface.classList.remove('full75');exitFull75.hidden=true;fullButton.focus()};surface.append(top,status,host,exitFull75);document.body.append(surface)
  let current=null,owner=null,loadCount=0,frameGeneration=0,photoController75=null
  async function downloadSite75(item){if(!item?.code)return;try{save40('Nox-website.html',(await NoxSite75.inline(item.code,item.reply?.sitePhotos75)).html,'text/html;charset=utf-8')}catch{notice('Unable to prepare website download.')}}
  function setStatus(t){status.textContent=t}
@@ -130,7 +132,16 @@
   const policy=t.content.ownerDocument.createElement('meta')
   policy.httpEquiv='Content-Security-Policy'
   policy.content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
-  t.content.prepend(policy)
+  const navigation=t.content.ownerDocument.createElement('script')
+  navigation.textContent=`document.addEventListener('click',function(event){
+   const a=event.target.closest?.('a[href],area[href]');if(!a)return;
+   const href=(a.getAttribute('href')||'').trim();
+   if(!href.startsWith('#'))return;event.preventDefault();
+   if(href==='#'){window.scrollTo({top:0,behavior:'smooth'});return}
+   let id;try{id=decodeURIComponent(href.slice(1))}catch{return}
+   const target=document.getElementById(id);if(target)target.scrollIntoView({block:'start',behavior:'smooth'});
+  },true);`
+  t.content.prepend(navigation);t.content.prepend(policy)
   return '<!doctype html>'+t.innerHTML
  }
  function showPhotos75(){
@@ -210,7 +221,7 @@
  function open(item){
   if(current!==item)photoController75?.abort();current=item;owner=active;title.textContent=item.title||'Work preview'
   controls.hidden=false;previewButton.hidden=codeButton.hidden=downloadButton.hidden=item.kind!=='html'
-  photosButton.hidden=item.kind!=='html'||!NoxSite75.slots(item.code).length;close.hidden=false
+  photosButton.hidden=item.kind!=='html'||!NoxSite75.slots(item.code).length;fullButton.hidden=refineButton.hidden=item.kind!=='html';surface.classList.remove('full75');exitFull75.hidden=true;close.hidden=false
   if(surface.open)surface.close()
   // close events are asynchronous; show the new content only after cleanup.
   if(mobile())surface.showModal()
@@ -219,7 +230,7 @@
  }
  function hub(){
   current=null;owner=active;reset();title.textContent='Nox work panel'
-  previewButton.hidden=codeButton.hidden=downloadButton.hidden=photosButton.hidden=true
+  previewButton.hidden=codeButton.hidden=downloadButton.hidden=photosButton.hidden=fullButton.hidden=refineButton.hidden=true;surface.classList.remove('full75');exitFull75.hidden=true
   setStatus('Choose a task, or ask Nox to build something in chat.')
   const entries=[
    ['Create a website','Build a responsive website for ',null],
@@ -238,7 +249,7 @@
   }
   if(!surface.open){if(mobile())surface.showModal();else{surface.show();document.body.classList.add('workPreview61')}}
  }
- surface.addEventListener('close',()=>{if(surface.open)return;photoController75?.abort();reset();document.body.classList.remove('workPreview61');current=null;owner=null})
+ surface.addEventListener('close',()=>{if(surface.open)return;photoController75?.abort();surface.classList.remove('full75');exitFull75.hidden=true;reset();document.body.classList.remove('workPreview61');current=null;owner=null})
  const update=matchMedia('(max-width:700px)')
  update.addEventListener('change',()=>{if(surface.open)surface.close()})
  new MutationObserver(()=>{if(surface.open&&owner!==active)surface.close()}).observe(by('thread'),{childList:true})
@@ -263,6 +274,17 @@
   if(!k&&!['pdf','docx','xlsx','pptx'].includes(docKind))return
   const item=findArtifact(q,reply)
   if(!item){if(k)notice('A complete preview was not generated. Your answer is kept; use Retry or ask for a complete HTML document.');return}
+  if(k==='site'&&item.reply&&!temporary&&/\b(?:polish|refine|change|update|modify|fix|improve|adjust)\b/i.test(q)){
+   const previous=active.at(-3),old=previous&&html(previous.content)
+   if(old&&previous.sitePhotos75){
+    const oldSlots=NoxSite75.slots(old.code),assets={}
+    for(const slot of NoxSite75.slots(item.code)){
+     const match=oldSlots.find(v=>v.description===slot.description&&v.aspect===slot.aspect)
+     if(match&&previous.sitePhotos75[match.index])assets[slot.index]=previous.sitePhotos75[match.index]
+    }
+    if(Object.keys(assets).length){item.reply.sitePhotos75=assets;persist()}
+   }
+  }
   const conversation=active
   requestAnimationFrame(()=>{if(active===conversation&&active.at(-1)===reply&&!busy&&!reading&&!document.querySelector('dialog[open]:not(#workSurface61)'))try{open(item);if(k==='site'&&item.reply&&!temporary&&imageConsent35&&/\b(?:photos?|photographs?|photography|realistic images?|real images?|images?|tasveer|photo|pics)\b/i.test(q)){const slot=NoxSite75.slots(item.code).find(v=>!item.reply.sitePhotos75?.[v.index]);if(slot)makePhoto75(item,slot,slot.description,status,null)}}catch{notice('Preview is available in the answer.')}})
  }

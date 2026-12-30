@@ -3636,7 +3636,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='67',account=$('account')
+ const build='67.1',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
@@ -4441,7 +4441,7 @@ body.workPreview61 main{margin-right:min(51vw,840px)}
 }
 </style>
 <script src="site-assets75.js?v=67"></script>
-<script src="work-actions61.js?v=67"></script>
+<script src="work-actions61.js?v=67.1"></script>
 
 <style>
 #quick45 .modelActions62{display:flex;flex-direction:column;gap:3px;padding:6px 0 8px;margin:0 0 6px;width:100%;border-bottom:1px solid var(--line)}
@@ -4563,4 +4563,17 @@ body.workPreview61 main{margin-right:min(51vw,840px)}
 .sitePhotoCard75{border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0;display:grid;gap:10px}
 .sitePhotoCard75 textarea{width:100%;min-height:80px;box-sizing:border-box;font-size:16px}
 .sitePhotoCard75 input{width:100%;box-sizing:border-box}.sitePhotoCard75 p{font-size:13px;color:var(--muted)}
+</style>
+
+<style>
+#workSurface61.full75{width:100vw!important;max-width:none!important}
+#workSurface61.full75>header,#workSurface61.full75>.workStatus61{display:none!important}
+#workSurface61 .exitFull75{position:absolute;top:calc(8px + env(safe-area-inset-top));right:10px;z-index:8;background:#111;color:#fff;box-shadow:0 2px 12px #0005;font-size:12px;opacity:.94}
+#workSurface61:not(.full75) .exitFull75{display:none!important}
+@media(max-width:700px){
+ #workSurface61 header{gap:4px;padding:calc(5px + env(safe-area-inset-top)) 8px 6px}
+ #workSurface61 .workControls61{display:flex;flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;scrollbar-width:none;gap:4px}
+ #workSurface61 .workControls61 button{flex:none;padding:7px 9px;font-size:12px;min-height:40px;white-space:nowrap}
+ #workSurface61 .workStatus61{padding:5px 10px}
+}
 </style>

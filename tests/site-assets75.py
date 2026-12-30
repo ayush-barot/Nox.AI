@@ -3,7 +3,7 @@ import os,json,base64
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
 root=Path(__file__).resolve().parents[1]/'dist'
-html='''<!doctype html><html><head><title>Chai fixture</title><meta name="viewport" content="width=device-width"></head><body><h1>Chai house</h1><img data-nox-photo="Editorial photo of masala chai in a clay cup" data-nox-aspect="landscape" alt="Chai" style="width:100%;height:180px"><img src="https://example.invalid/broken.jpg" alt="Tea leaves"><button onclick="this.textContent='Added'">Add</button></body></html>'''
+html='''<!doctype html><html><head><title>Chai fixture</title><meta name="viewport" content="width=device-width"></head><body><h1 id="home">Chai house</h1><a href="#menu">Menu</a><img data-nox-photo="Editorial photo of masala chai in a clay cup" data-nox-aspect="landscape" alt="Chai" style="width:100%;height:180px"><img src="https://example.invalid/broken.jpg" alt="Tea leaves"><h2 id="menu">Menu section</h2><button onclick="this.textContent='Added'">Add</button></body></html>'''
 # Generate a small valid PNG fixture with Python stdlib, not real AI output.
 import zlib,struct
 def chunk(t,d):return struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d)&0xffffffff)
@@ -44,6 +44,10 @@ with sync_playwright() as p:
   frame=page.frame_locator('#workSurface61 iframe')
   expect(frame.locator('img').first).to_have_attribute('src',__import__('re').compile('^data:image/jpeg;base64,'))
   expect(frame.locator('img').nth(1)).to_have_attribute('src',__import__('re').compile('^data:image/svg'))
+  frame.get_by_role('link',name='Menu').click();expect(frame.get_by_role('heading',name='Menu section')).to_be_visible();assert page.locator('#workSurface61 iframe').get_attribute('srcdoc') is not None
+  assert page.evaluate("document.querySelector('#workSurface61 iframe').getAttribute('sandbox')==='allow-scripts'")
+  surface.get_by_role('button',name='Full view',exact=True).click();expect(surface.get_by_role('button',name='Exit full view')).to_be_visible();expect(frame.get_by_role('heading',name='Chai house')).to_be_visible()
+  surface.get_by_role('button',name='Exit full view').click()
   frame.get_by_role('button',name='Add').click();expect(frame.get_by_role('button',name='Added')).to_be_visible()
   surface.get_by_role('button',name='Photos',exact=True).click()
   expect(surface).to_contain_text('Realistic website imagery')
@@ -58,6 +62,12 @@ with sync_playwright() as p:
   page.reload()
   page.get_by_role('button',name='Open preview',exact=True).click()
   expect(surface.locator('.workStatus61')).to_contain_text('2 / 2 photos ready')
+  surface.get_by_role('button',name='Polish design').click()
+  expect(page.locator('#q')).to_have_value(__import__('re').compile('^Polish the website design'))
+  page.evaluate("cloudAccess=true;cloudConsent=true;cloudMode=true;select24('storm',false)")
+  page.locator('#q').press('Enter')
+  expect(surface.locator('.workStatus61')).to_contain_text('2 / 2 photos ready')
+  assert page.evaluate("Object.keys(active.at(-1).sitePhotos75).length===2") and len(assets)==1
   surface.get_by_role('button',name='Close work preview').click()
   page.evaluate("cloudAccess=true;cloudConsent=true;cloudMode=true;select24('storm',false)")
   page.locator('#q').fill('Humanize this text: We provide innovative outcomes.');page.locator('#q').press('Enter')
