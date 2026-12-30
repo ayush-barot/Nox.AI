@@ -60,7 +60,7 @@
  }
  // Export a portable site folder without contacting external hosts. Keep
  // inline code intact (externalizing scripts can change their load order).
- async function projectZip(code,assets={}){
+ async function projectFiles(code,assets={}){
   const rendered=await inline(code,assets),t=doc(rendered.html),files=[],seen=new Map()
   let size=0
   for(const node of t.content.querySelectorAll('img[src]')){
@@ -81,6 +81,10 @@
   t.content.querySelectorAll('title,meta[charset],meta[name="viewport" i]').forEach(n=>n.remove())
   const html='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'+title.outerHTML+'</head><body>'+t.innerHTML+'</body></html>'
   if(new TextEncoder().encode(html).length>4000000)throw Error('Website source is too large for project ZIP. Use Download HTML instead.')
+  return {html,files}
+ }
+ async function projectZip(code,assets={}){
+  const {html,files}=await projectFiles(code,assets)
   const readme=['NOX WEBSITE PROJECT','', 'Extract the ZIP and keep index.html alongside the assets folder.', 'Open index.html, or serve this folder with a local static HTTP server.', 'There are '+files.length+' separate embedded raster photo asset(s). Inline styles and scripts remain in index.html to preserve their original load order.', 'Photos without a saved asset may still show placeholders.', 'Review generated HTML and JavaScript before running or publishing. The downloaded site is not sandboxed by Nox. External scripts, forms, links or APIs in the generated code may require network access. No hosting or backend is included.'].join('\n')
   return {archive:await archive40([['index.html',html],['README.txt',readme],...files]),count:files.length}
  }
@@ -133,5 +137,5 @@
   return issues
  }
  function ids(message){return [...Object.values(message?.sitePhotos75||{}),...Object.values(message?.siteDraft90?.photos||{})].map(x=>x?.id).filter(x=>typeof x==='string'&&/^[a-f0-9-]{36}$/i.test(x))}
- window.NoxSite75={slots,inline,projectZip,jpeg,generate,ids,audit,repairNavigation,max}
+ window.NoxSite75={slots,inline,projectFiles,projectZip,jpeg,generate,ids,audit,repairNavigation,max}
 })()

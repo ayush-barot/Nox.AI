@@ -5,7 +5,7 @@
  const header=el('header','',d);el('h2','GitHub commit and push',header)
  function button(parent,label,fn){const b=el('button',label,parent);b.type='button';b.onclick=fn;return b}
  const closeButton=button(header,'Close',()=>{if(!busy82)d.close()})
- el('p','Write only to a repository you select using a fine-grained GitHub token with Contents read/write. Review the exact text changes and branch head before pushing. Create a new branch or update an existing one, then separately review an optional pull request. No force push, hidden files, secrets, or deletions. Nox never sends the token or source files to an AI model.',d)
+ el('p','Write only to a repository you select using a fine-grained GitHub token with Contents read/write. Review exact text changes, staged photo assets and branch head before pushing. Create a new branch or update an existing one, then separately review an optional pull request. No force push, hidden files, secrets, or deletions. Nox never sends the token or source files to an AI model.',d)
  const setup=el('section','',d);setup.className='gitCard82'
  const repo=el('input','',setup);repo.placeholder='owner/repository';repo.setAttribute('aria-label','Target GitHub repository')
  const token=el('input','',setup);token.type='password';token.autocomplete='off';token.spellcheck=false;token.placeholder='Fine-grained token (github_pat_…)';token.setAttribute('aria-label','GitHub fine-grained token')
@@ -73,6 +73,9 @@
   const removed=a.slice(start,a.length-end),added=b.slice(start,b.length-end)
   return {start,removed,added}
  }
+ function imagePreview94(parent,mime,base64,alt){
+  const img=el('img','',parent);img.alt=alt;img.style.cssText='display:block;max-width:100%;max-height:220px;object-fit:contain;border-radius:8px;';img.src='data:'+mime+';base64,'+base64
+ }
  function changeSummary(parent,before,after){
   const {start,removed,added}=changedBlock(before,after),section=el('section','',parent);section.setAttribute('aria-label','Changed line region')
   el('p','Changed region from line '+(start+1)+' · '+removed.length+' old / '+added.length+' new lines (unchanged outer lines omitted)',section)
@@ -82,11 +85,12 @@
   el('p','Full before and after text below; summary is a bounded changed region, not a complete diff.',section)
  }
  function clearReview(){lease82=null;reviewBox.hidden=true;reviewBox.replaceChildren()}
- function appendFile82(path='',content=''){
+ function appendFile82(path='',content='',image=null){
   const row=el('div','',filesBox);row.className='gitFile82'
   const name=el('input','',row);name.placeholder='Relative path e.g. index.html';name.value=path;name.setAttribute('aria-label','File path')
   const text=el('textarea','',row);text.rows=7;text.maxLength=150000;text.value=content;text.spellcheck=false;text.setAttribute('aria-label','File content')
-  const record={row,name,text};rows.push(record)
+  const record={row,name,text,image};rows.push(record)
+  if(image){text.hidden=true;el('p','Raster photo asset · '+image.bytes+' bytes',row);imagePreview94(row,image.mime,content,'Staged website photo')}
   name.oninput=text.oninput=clearReview
   button(row,'Remove file',()=>{if(busy82)return;rows.splice(rows.indexOf(record),1);row.remove();clearReview();if(!rows.length)appendFile82();addFile.disabled=rows.length>=4})
   addFile.disabled=rows.length>=4
@@ -123,7 +127,7 @@
   lock(true);clearReview();clearPR()
   try{await api({op:'disconnect'});showSession({connected:false});status.textContent='Disconnected locally. Token revocation is managed in GitHub.'}catch(e){status.textContent=e.message}finally{lock(false)}
  }
- function request82(){return {branch:target.value.trim(),...(newBranch.checked?{newBranch:true,baseBranch:branchSource.value.trim()}:{}),message:message.value.trim(),files:rows.map(r=>({path:r.name.value.trim(),content:r.text.value}))}}
+ function request82(){return {branch:target.value.trim(),...(newBranch.checked?{newBranch:true,baseBranch:branchSource.value.trim()}:{}),message:message.value.trim(),files:rows.map(r=>({path:r.name.value.trim(),content:r.text.value,...(r.image?{encoding:'base64'}:{})}))}}
  async function review82(){
   if(busy82||!session82)return
   clearReview();lock(true);status.textContent='Reading selected files and current branch head…';const epoch=epoch82
@@ -135,9 +139,17 @@
    el('p',data.message,reviewBox)
    for(const f of v.files){
     const detail=el('details','',reviewBox);detail.open=v.files.length===1;el('summary',f.kind+' · '+f.path,detail)
-    changeSummary(detail,f.previous,data.files.find(x=>x.path===f.path).content)
-    el('h4',v.source?'Before (reviewed source branch)':'Before (current branch)',detail);el('pre',f.previous===null?'New file':f.previous,detail)
-    el('h4','After (your proposed text)',detail);el('pre',data.files.find(x=>x.path===f.path).content,detail)
+    const proposed=data.files.find(x=>x.path===f.path)
+    if(proposed.encoding==='base64'){
+     const ext=f.path.split('.').at(-1).toLowerCase(),mime='image/'+(['jpg','jpeg'].includes(ext)?'jpeg':ext)
+     el('p',f.bytes+' bytes · Git blob '+f.newSHA,detail)
+     el('h4','Before (reviewed branch)',detail);if(f.previous===null)el('p','New file',detail);else imagePreview94(detail,mime,f.previous,'Previous image')
+     el('h4','After (exact staged photo)',detail);imagePreview94(detail,mime,proposed.content,'Proposed image')
+    }else{
+     changeSummary(detail,f.previous,proposed.content)
+     el('h4',v.source?'Before (reviewed source branch)':'Before (current branch)',detail);el('pre',f.previous===null?'New file':f.previous,detail)
+     el('h4','After (your proposed text)',detail);el('pre',proposed.content,detail)
+    }
    }
    const agree=el('label','',reviewBox),check=el('input','',agree);check.type='checkbox';check.setAttribute('aria-label','I reviewed these exact files and branch');el('span','I reviewed these exact file contents and branch.',agree)
    const push=button(reviewBox,'Commit & push',()=>push82(check,push));push.disabled=true;check.onchange=()=>push.disabled=!check.checked
@@ -191,12 +203,22 @@
   if(d.open)return
   d.showModal();await refresh82()
   if(!item?.code||!d.open)return
+  const epoch=epoch82;lock(true)
   try{
-   const rendered=await NoxSite75.inline(item.code,item.reply?.sitePhotos75)
-   if(!d.open)return
-   if(new TextEncoder().encode(rendered.html).length>150000){status.textContent='Website HTML with embedded photos exceeds the upload limit. Download it and prepare smaller text files first.';return}
-   filesBox.replaceChildren();rows.length=0;appendFile82('index.html',rendered.html);message.value='Update website';status.textContent='Website HTML staged for your review; nothing pushed.'
-  }catch(e){status.textContent='Could not stage this website. Paste text files manually.'}
+   const project=await NoxSite75.projectFiles(item.code,item.reply?.sitePhotos75)
+   if(!d.open||epoch!==epoch82)return
+   if(new TextEncoder().encode(project.html).length>150000||project.files.length>3||project.files.some(([,blob])=>blob.size>600000)){status.textContent='Project exceeds GitHub writer limits (one HTML and up to three photos, 600 KB each). Download the full Project ZIP instead.';return}
+   const photos=[]
+   for(const [path,blob] of project.files){
+    const base64=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=reject;reader.readAsDataURL(blob)})
+    photos.push({path,content:base64,image:{bytes:blob.size,mime:blob.type}})
+   }
+   if(!d.open||epoch!==epoch82)return
+   if(new TextEncoder().encode(JSON.stringify([{path:'index.html',content:project.html},...photos.map(f=>({path:f.path,content:f.content,encoding:'base64'}))])).length>2300000){status.textContent='Project exceeds total GitHub review size. Download Project ZIP instead.';return}
+   filesBox.replaceChildren();rows.length=0;appendFile82('index.html',project.html)
+   for(const photo of photos)appendFile82(photo.path,photo.content,photo.image)
+   message.value='Update website';status.textContent='Website and '+photos.length+' separate photo asset(s) staged for explicit review; nothing pushed. Review photo content and metadata before sharing.'
+  }catch(e){if(d.open&&epoch===epoch82)status.textContent='Could not stage this website. Download Project ZIP or paste text files manually.'}finally{lock(false)}
  }
  window.NoxGit82={open:open82}
 })()

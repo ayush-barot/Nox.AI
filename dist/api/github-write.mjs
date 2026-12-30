@@ -22,30 +22,43 @@ const branch=s=>{
  if(typeof s!=='string'||s.length>128||!/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(s)||s.includes('..')||s.includes('//')||s.endsWith('/')||s.endsWith('.')||s.split('/').some(v=>v.startsWith('.')||v.endsWith('.lock')))throw fail('Choose a valid branch name.')
  return s
 }
-const path=s=>{
+const path=(s,binary=false)=>{
  if(typeof s!=='string'||s.length>220||!s||s.startsWith('/')||s.includes('\\')||!/^[A-Za-z0-9_. /-]+$/.test(s)||s.split('/').some(v=>!v||v==='.'||v==='..'||v.startsWith('.')||v.trim()!==v))throw fail('Use a safe relative file path; hidden paths are excluded.')
  if(/(?:^|\/)(?:credentials|secrets?|id_rsa|id_ed25519)(?:[._/-]|$)|\.(?:pem|key|p12|pfx|kdbx)$/i.test(s))throw fail('Secret and key paths are not supported.')
+ if(binary){if(!/\.(?:jpe?g|png|webp|gif)$/i.test(s))throw fail('Choose a supported raster image path.');return s}
  if(!/\.(?:html?|css|js|mjs|cjs|tsx?|jsx|md|txt|json|py|java|sql|svg|ya?ml|toml|xml|csv)$/i.test(s))throw fail('Choose a supported text source file.')
  return s
 }
+const imageBytes=(name,content)=>{
+ if(typeof content!=='string'||!content.length||content.length>800000||!/^[A-Za-z0-9+/]+={0,2}$/.test(content))throw fail('Image must be canonical base64, up to 600 KB.')
+ const bytes=Buffer.from(content,'base64')
+ if(bytes.length>600000||bytes.toString('base64')!==content)throw fail('Invalid or oversized image.')
+ const ext=name.split('.').at(-1).toLowerCase()
+ const valid=ext==='png'?bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])):ext==='jpg'||ext==='jpeg'?bytes[0]===255&&bytes[1]===216&&bytes[2]===255:ext==='gif'?['GIF87a','GIF89a'].includes(bytes.subarray(0,6).toString()):ext==='webp'?bytes.subarray(0,4).toString()==='RIFF'&&bytes.subarray(8,12).toString()==='WEBP':false
+ if(!valid||secretPattern.test(bytes.toString('latin1')))throw fail('Image signature does not match the path, or potential secret detected.')
+ return bytes
+}
+const fileBytes=f=>f.encoding==='base64'?imageBytes(f.path,f.content):Buffer.from(f.content)
 const encodePath=s=>s.split('/').map(encodeURIComponent).join('/')
 function payload(b){
  const target=branch(b.branch),source=b.newBranch===true?branch(b.baseBranch):null,message=typeof b.message==='string'?b.message.trim():''
  if(source===target)throw fail('New branch must differ from its base.')
  if(!message||message.length>240||/[\u0000-\u001f]/.test(message))throw fail('Use a commit message of 1–240 characters on one line.')
- if(!Array.isArray(b.files)||!b.files.length||b.files.length>4)throw fail('Select one to four text files.')
+ if(!Array.isArray(b.files)||!b.files.length||b.files.length>4)throw fail('Select one to four source or raster image files.')
  const files=b.files.map(f=>{
-  const name=path(f?.path),content=f?.content
+  const binary=f?.encoding==='base64',name=path(f?.path,binary),content=f?.content
+  if(binary){imageBytes(name,content);return {path:name,content,encoding:'base64'}}
+  if(f?.encoding!==undefined)throw fail('Unsupported file encoding.')
   if(typeof content!=='string'||!content.length||content.includes('\0')||Buffer.byteLength(content)>150000)throw fail('Each text file must be 1–150 KB. Empty files and deletions are not supported.')
   if(/github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/i.test(content))throw fail('Potential access token or private key detected; remove it before continuing.')
   return {path:name,content}
  }).sort((a,b)=>a.path.localeCompare(b.path))
- if(new Set(files.map(x=>x.path)).size!==files.length||Buffer.byteLength(JSON.stringify(files))>260000)throw fail('Use unique files within the 260 KB total text limit.')
+ if(new Set(files.map(x=>x.path)).size!==files.length||Buffer.byteLength(JSON.stringify(files.filter(f=>!f.encoding)))>260000||Buffer.byteLength(JSON.stringify(files))>2300000)throw fail('Use unique files within the 260 KB text and 2.3 MB serialized project limits.')
  for(let i=0;i<files.length;i++)for(let j=i+1;j<files.length;j++)if(files[j].path.startsWith(files[i].path+'/'))throw fail('File paths conflict.')
  return {branch:target,source,message,files}
 }
 async function readBody(req){
- const max=280000;if(Number(req.headers.get('content-length'))>max)throw fail('Request too large.',413)
+ const max=2400000;if(Number(req.headers.get('content-length'))>max)throw fail('Request too large.',413)
  const reader=req.body?.getReader();if(!reader)throw fail('Expected JSON.')
  let n=0,buf='';const decoder=new TextDecoder()
  try{while(true){const {done,value}=await reader.read();if(done)break;n+=value.byteLength;if(n>max){await reader.cancel();throw fail('Request too large.',413)}buf+=decoder.decode(value,{stream:true})}buf+=decoder.decode();return JSON.parse(buf)}catch(e){if(e.status)throw e;throw fail('Invalid JSON.') }finally{reader.releaseLock()}
@@ -75,21 +88,26 @@ async function plan(get,repo,p){
  const files=[]
  for(const f of p.files){
   const old=map.get(f.path)
-  if(old&&(old.type!=='blob'||!['100644','100755'].includes(old.mode)||!sha(old.sha)))throw fail('Existing target is not a regular text file: '+f.path,409)
+  if(old&&(old.type!=='blob'||!['100644','100755'].includes(old.mode)||!sha(old.sha)))throw fail('Existing target is not a regular file: '+f.path,409)
   const segments=f.path.split('/')
   for(let i=1;i<segments.length;i++){const parent=map.get(segments.slice(0,i).join('/'));if(parent&&parent.type!=='tree')throw fail('Parent path is not a regular directory: '+f.path,409)}
   let previous=null
+  const binary=f.encoding==='base64',limit=binary?600000:150000
   if(old){
-   if(old.size>150000)throw fail('Existing file exceeds the review limit: '+f.path,409)
+   if(old.size>limit)throw fail('Existing file exceeds the review limit: '+f.path,409)
    const blob=await get('/repos/'+repo+'/git/blobs/'+old.sha)
    if(blob?.encoding!=='base64'||typeof blob.content!=='string')throw fail('Cannot review existing text: '+f.path,409)
    const bytes=Buffer.from(blob.content,'base64')
-   if(blobHash(bytes)!==old.sha||bytes.includes(0)||bytes.length>150000)throw fail('Existing file is binary or too large: '+f.path,409)
+   if(blobHash(bytes)!==old.sha||bytes.length>limit)throw fail('Existing file failed integrity or size check: '+f.path,409)
+   if(binary){previous=bytes.toString('base64');try{imageBytes(f.path,previous)}catch{throw fail('Existing image does not match supported raster signature: '+f.path,409)}}
+   else{
+   if(bytes.includes(0))throw fail('Existing file is binary: '+f.path,409)
    try{previous=new TextDecoder('utf-8',{fatal:true}).decode(bytes)}catch{throw fail('Existing file is not UTF-8 text: '+f.path,409)}
    if(/github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/i.test(previous))throw fail('Existing file may contain secrets. Use GitHub directly to review it.',409)
+   }
   }
   if(previous===f.content)continue
-  files.push({path:f.path,kind:old?'Replace':'Add',previous,mode:old?.mode||'100644',oldSHA:old?.sha||null})
+  files.push({path:f.path,kind:old?'Replace':'Add',previous,...(binary?{encoding:'base64',newSHA:blobHash(fileBytes(f)),oldSHA:old?.sha||null,bytes:fileBytes(f).length}:{}),mode:old?.mode||'100644',oldSHA:old?.sha||null})
  }
  if(!files.length)throw fail('No file changes to commit.')
  return {expected,tree:commit.tree.sha,files}
@@ -150,7 +168,7 @@ export default {async fetch(req){
   const p=payload(b)
   if(b.op==='review'){
    const details=await plan(get,session.repo,p),lease={connection:session.connection,repo:session.repo,branch:p.branch,source:p.source,expected:details.expected,tree:details.tree,payloadHash:hash(JSON.stringify(p)),files:details.files.map(({path,mode,oldSHA})=>({path,mode,oldSHA})),exp:Date.now()+5*60000}
-   return reply({repo:session.repo,branch:p.branch,source:p.source,expected:details.expected,files:details.files.map(({path,kind,previous})=>({path,kind,previous})),review:seal47(secret,'gitreview82/'+owner(req),lease),expiresAt:lease.exp})
+   return reply({repo:session.repo,branch:p.branch,source:p.source,expected:details.expected,files:details.files.map(({path,kind,previous,encoding,newSHA,oldSHA,bytes})=>({path,kind,previous,...(encoding?{encoding,newSHA,oldSHA,bytes}:{})})),review:seal47(secret,'gitreview82/'+owner(req),lease),expiresAt:lease.exp})
   }
   if(b.op!=='commit')throw fail('Unknown operation.')
   const review=unseal47(secret,'gitreview82/'+owner(req),b.review)
@@ -159,8 +177,8 @@ export default {async fetch(req){
   const changes=[]
   for(const f of p.files){
    const accepted=review.files.find(v=>v.path===f.path);if(!accepted)continue
-   const blob=await get('/repos/'+session.repo+'/git/blobs','POST',{content:Buffer.from(f.content).toString('base64'),encoding:'base64'})
-   if(blob.sha!==blobHash(Buffer.from(f.content)))throw fail('GitHub did not confirm the exact file content.',502)
+   const bytes=fileBytes(f),blob=await get('/repos/'+session.repo+'/git/blobs','POST',{content:bytes.toString('base64'),encoding:'base64'})
+   if(blob.sha!==blobHash(bytes))throw fail('GitHub did not confirm the exact file content.',502)
    changes.push({path:f.path,mode:accepted.mode,type:'blob',sha:blob.sha})
   }
   const tree=await get('/repos/'+session.repo+'/git/trees','POST',{base_tree:review.tree,tree:changes})
