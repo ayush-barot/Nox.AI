@@ -21,6 +21,9 @@
  const message=el('input','',editor);message.placeholder='Commit message';message.setAttribute('aria-label','Commit message');message.maxLength=240
  const filesBox=el('div','',editor),rows=[]
  const addFile=button(editor,'Add text file',()=>{if(rows.length<4)appendFile82()});addFile.type='button'
+ const importLabel=el('label','',editor);el('span','Import local text files (up to four)',importLabel)
+ const importer=el('input','',importLabel);importer.type='file';importer.multiple=true;importer.accept='.html,.htm,.css,.js,.mjs,.cjs,.ts,.tsx,.jsx,.md,.txt,.json,.py,.java,.sql,.svg,.yaml,.yml,.toml,.xml,.csv';importer.setAttribute('aria-label','Import local text files');importer.onchange=import82
+ el('p','Selected source files stay in this editor until you request review. Review sends them to the GitHub write endpoint only. Imported line endings are normalized to LF; edit the destination paths as needed.',editor)
  const reviewButton=button(editor,'Review changes',()=>review82())
  const reviewBox=el('section','',d);reviewBox.hidden=true;reviewBox.className='gitCard82'
  const prPanel=el('details','',d);prPanel.className='gitCard82';prPanel.hidden=true;el('summary','Create a pull request (optional)',prPanel)
@@ -37,6 +40,47 @@
  let session82=null,lease82=null,prLease=null,busy82=false,epoch82=0
  function clearPR(){prLease=null;prReviewBox.hidden=true;prReviewBox.replaceChildren()}
  for(const f of [prHead,prBase,prTitle,prBody,prDraft])f.oninput=f.onchange=clearPR
+ async function import82(){
+  const selected=Array.from(importer.files||[]);importer.value=''
+  if(!selected.length||busy82)return
+  const filled=rows.filter(r=>r.name.value||r.text.value);const epoch=epoch82
+  if(selected.length+filled.length>4){status.textContent='Import up to four text files total. Remove an existing file first.';return}
+  lock(true)
+  try{
+   const pending=[],seen=new Set(filled.map(r=>r.name.value.trim()))
+   for(const file of selected){
+    const name=file.name
+    if(!/^[A-Za-z0-9][A-Za-z0-9_. -]*\.(?:html?|css|js|mjs|cjs|tsx?|jsx|md|txt|json|py|java|sql|svg|ya?ml|toml|xml|csv)$/i.test(name)||name.length>220||/^(?:credentials|secrets?|id_rsa|id_ed25519)(?:[._-]|$)/i.test(name))throw Error('Unsupported or sensitive filename: '+name)
+    if(seen.has(name))throw Error('Duplicate destination path: '+name)
+    if(file.size<1||file.size>150000)throw Error('Each file must be 1–150 KB: '+name)
+    let content
+    try{content=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await file.arrayBuffer()).replace(/\r\n?/g,'\n')}catch{throw Error('Not valid UTF-8 text: '+name)}
+    if(content.includes('\0')||/github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/i.test(content))throw Error('Binary content or potential secret detected: '+name)
+    seen.add(name);pending.push({path:name,content})
+   }
+   const combined=[...filled.map(r=>({path:r.name.value.trim(),content:r.text.value})),...pending]
+   if(new TextEncoder().encode(JSON.stringify(combined)).length>260000)throw Error('The selected files exceed the 260 KB total limit.')
+   if(!d.open||epoch!==epoch82)return
+   for(const r of rows.slice())if(!r.name.value&&!r.text.value){r.row.remove();rows.splice(rows.indexOf(r),1)}
+   for(const f of pending)appendFile82(f.path,f.content)
+   clearReview();status.textContent=pending.length+' local file(s) staged. Nothing sent or pushed. Check paths and exact text.'
+  }catch(e){if(d.open&&epoch===epoch82)status.textContent=e.message+' No files imported.'}finally{lock(false)}
+ }
+ function changedBlock(before,after){
+  const a=before===null?[]:before.split('\n'),b=after.split('\n');let start=0,end=0
+  while(start<Math.min(a.length,b.length)&&a[start]===b[start])start++
+  while(end<Math.min(a.length-start,b.length-start)&&a[a.length-1-end]===b[b.length-1-end])end++
+  const removed=a.slice(start,a.length-end),added=b.slice(start,b.length-end)
+  return {start,removed,added}
+ }
+ function changeSummary(parent,before,after){
+  const {start,removed,added}=changedBlock(before,after),section=el('section','',parent);section.setAttribute('aria-label','Changed line region')
+  el('p','Changed region from line '+(start+1)+' · '+removed.length+' old / '+added.length+' new lines (unchanged outer lines omitted)',section)
+  const preview=el('pre','',section)
+  const sample=(rows,sign)=>rows.slice(0,40).map(line=>sign+' '+(line.length>400?line.slice(0,400)+'…':line)).join('\n')+(rows.length>40?'\n… '+(rows.length-40)+' more lines':'')
+  preview.textContent=[sample(removed,'−'),sample(added,'+')].filter(Boolean).join('\n')
+  el('p','Full before and after text below; summary is a bounded changed region, not a complete diff.',section)
+ }
  function clearReview(){lease82=null;reviewBox.hidden=true;reviewBox.replaceChildren()}
  function appendFile82(path='',content=''){
   const row=el('div','',filesBox);row.className='gitFile82'
@@ -55,7 +99,7 @@
   if(!r.ok)throw Error(v.error||'GitHub request failed.')
   return v
  }
- function lock(value){busy82=value;for(const b of [connect,disconnect,reviewButton,reviewPRButton,addFile,closeButton])b.disabled=value||(b===addFile&&rows.length>=4);for(const x of [repo,token,target,message,newBranch,branchSource,prHead,prBase,prTitle,prBody,prDraft,...rows.flatMap(r=>[r.name,r.text])])x.disabled=value}
+ function lock(value){busy82=value;for(const b of [connect,disconnect,reviewButton,reviewPRButton,addFile,closeButton])b.disabled=value||(b===addFile&&rows.length>=4);for(const x of [repo,token,target,message,newBranch,branchSource,importer,prHead,prBase,prTitle,prBody,prDraft,...rows.flatMap(r=>[r.name,r.text])])x.disabled=value}
  function showSession(v){
   session82=v.connected?v:null
   setup.hidden=!!session82;editor.hidden=!session82;disconnect.hidden=!session82;prPanel.hidden=!session82
@@ -91,6 +135,7 @@
    el('p',data.message,reviewBox)
    for(const f of v.files){
     const detail=el('details','',reviewBox);detail.open=v.files.length===1;el('summary',f.kind+' · '+f.path,detail)
+    changeSummary(detail,f.previous,data.files.find(x=>x.path===f.path).content)
     el('h4',v.source?'Before (reviewed source branch)':'Before (current branch)',detail);el('pre',f.previous===null?'New file':f.previous,detail)
     el('h4','After (your proposed text)',detail);el('pre',data.files.find(x=>x.path===f.path).content,detail)
    }
