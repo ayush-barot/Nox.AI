@@ -23,10 +23,16 @@
  const attachButton=button('Attach selected as references',attachSelection,selectBar);attachButton.hidden=true
  const selectionText=make('small','',selectBar);selectionText.setAttribute('aria-live','polite');selectionText.hidden=true
  const status=make('p','',D);status.setAttribute('role','status')
+ const recovery=make('section','',D);recovery.className='galleryRecovery118';recovery.hidden=true
+ const recoveryText=make('p','',recovery)
+ button('Open Backup & restore',()=>{
+  if(busy||reading||temporary||attaching||zipping)return
+  D.close();by('transferButton').click()
+ },recovery)
  const grid=make('div','',D);grid.className='galleryGrid118'
  const pager=make('nav','',D);pager.setAttribute('aria-label','Image gallery pages')
  const previous=button('Previous',()=>{page--;render()},pager),next=button('Next',()=>{page++;render()},pager)
- let urls=[],page=0,revision=0,selectionMode=false,zipping=false,attaching=false
+ let urls=[],page=0,revision=0,selectionMode=false,zipping=false,attaching=false,unavailable=0
  const selected=new Map()
  const purge=()=>{for(const u of urls)URL.revokeObjectURL(u);urls=[]}
  D.addEventListener('close',()=>{if(!D.open){revision++;purge();grid.replaceChildren();selected.clear();selectionMode=false}})
@@ -150,7 +156,7 @@
   D.close();if(mobile())sidebar(true)
  }
  async function render(){
-  const ticket=++revision;purge();grid.replaceChildren();selected.clear();updateSelection()
+  const ticket=++revision;purge();grid.replaceChildren();selected.clear();unavailable=0;recovery.hidden=true;updateSelection()
   const q=search.value.trim().toLowerCase(),kind=filter.value,found=collect().filter(x=>(!kind||x.kind===kind)&&(!q||(x.title+' '+x.caption+' '+x.project+' '+x.kind).toLowerCase().includes(q)))
   const size=12,last=Math.max(0,Math.ceil(found.length/size)-1);page=Math.max(0,Math.min(last,page))
   previous.disabled=page===0;next.disabled=page===last
@@ -163,17 +169,22 @@
    const bar=make('div','',card);bar.className='galleryActions118';button('Open chat',()=>openChatFor(item),bar)
    work.push({item,place,bar,card})
   }
+  function missing(){
+   if(ticket!==revision||!D.open)return
+   unavailable++;recovery.hidden=false
+   recoveryText.textContent=unavailable+' image'+(unavailable===1?'':'s')+' on this page unavailable here. Cloud sync transfers chat history, not original photo files. On your previous device, export chats with images; on this device, restore missing originals from that ZIP. Existing files, including unreadable ones, are not overwritten.'
+  }
   // Three concurrent reads, bounded page. A changed filter closes old object URLs.
   for(let i=0;i<work.length;i+=3){
    await Promise.all(work.slice(i,i+3).map(async({item,place,bar,card})=>{
     let blob
     try{blob=await imageGet32(item.id)}catch{}
     if(ticket!==revision||!D.open)return
-    if(!(blob instanceof Blob)||!/^image\/(png|jpeg|gif|webp)$/.test(blob.type)){place.textContent='Image unavailable on this device';return}
+    if(!(blob instanceof Blob)||!/^image\/(png|jpeg|gif|webp)$/.test(blob.type)){place.textContent='Image unavailable on this device';missing();return}
     const u=URL.createObjectURL(blob);urls.push(u)
     place.replaceChildren();const thumb=button('',()=>view(blob,item),place);thumb.setAttribute('aria-label','View '+item.kind.toLowerCase()+' image')
     const img=make('img','',thumb);img.alt=item.kind+' image';img.loading='lazy';img.src=u
-    img.onerror=()=>{if(ticket===revision){thumb.remove();place.textContent='Image could not be decoded'}}
+    img.onerror=()=>{if(ticket===revision){thumb.remove();place.textContent='Image could not be decoded';missing()}}
     if(selectionMode){
      const selectLabel=make('label','',card);selectLabel.className='galleryPick118'
      const check=make('input','',selectLabel);check.type='checkbox';check.disabled=attaching||zipping;check.setAttribute('aria-label','Select '+item.kind.toLowerCase()+' image: '+item.caption)
@@ -202,6 +213,7 @@
  #imageGallery118 header,#imageGalleryView118 header{position:sticky;top:0;background:var(--card);z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 0}
  #imageGallery118 h2,#imageGalleryView118 h2{margin:0;font-size:22px}#imageGallery118 button,#imageGalleryView118 button{min-height:44px;border-radius:10px}
  .galleryControls118{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:8px;margin:8px 0}.galleryControls118 input,.galleryControls118 select{width:100%;min-width:0;min-height:44px;font-size:16px;box-sizing:border-box}
+ .galleryRecovery118{border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0;background:var(--panel)}.galleryRecovery118 p{margin:0 0 6px;line-height:1.4}.galleryRecovery118 button{border:1px solid var(--line);padding:6px 12px}
  .galleryGrid118{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.galleryCard118{border:1px solid var(--line);border-radius:14px;padding:9px;min-width:0;background:var(--panel)}
  .galleryPhoto118{aspect-ratio:1.25;display:flex;align-items:center;justify-content:center;text-align:center;background:var(--hover);border-radius:9px;overflow:hidden;padding:5px;box-sizing:border-box;color:var(--muted)}
  .galleryPhoto118>button{padding:0;width:100%;height:100%;display:block}.galleryPhoto118 img{width:100%;height:100%;object-fit:contain;display:block}
