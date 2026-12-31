@@ -7,9 +7,29 @@ function setImageConsent116(allow){
 }
 refreshImageConsent116()
 window.addEventListener?.('storage',refreshImageConsent116)
-function imageDb32(){return new Promise((resolve,reject)=>{const r=indexedDB.open('nox-generated-images-v32',1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('images'))r.result.createObjectStore('images')};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
+// Separate image bytes and personalized home backgrounds for each account.
+const imageAccount110=window.noxIdentity52?.account==='legacy'?'legacy':/^[a-f0-9]{64}$/.test(window.noxIdentity52?.account||'')?window.noxIdentity52.account:'anonymous'
+const imageStore110='nox-generated-images-v110.'+imageAccount110
+function openImageDb110(name){return new Promise((resolve,reject)=>{const r=indexedDB.open(name,1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('images'))r.result.createObjectStore('images')};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
+function imageDb32(){return openImageDb110(imageStore110)}
 async function imagePut32(id,blob){const db=await imageDb32();try{await new Promise((resolve,reject)=>{const tx=db.transaction('images','readwrite');tx.objectStore('images').put(blob,id);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error)})}finally{db.close()}}
-async function imageGet32(id){const db=await imageDb32();try{return await new Promise((resolve,reject)=>{const r=db.transaction('images','readonly').objectStore('images').get(id);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}finally{db.close()}}
+async function readImage110(db,id){try{return await new Promise((resolve,reject)=>{const r=db.transaction('images','readonly').objectStore('images').get(id);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}finally{db.close()}}
+async function imageGet32(id){
+ const current=await readImage110(await imageDb32(),id)
+ if(current!==undefined)return current
+ // Do not read arbitrary old IDs, including the shared non-UUID home backdrop.
+ if(!window.noxLegacyImageAllowed110?.(id))return undefined
+ const old=await readImage110(await openImageDb110('nox-generated-images-v32'),id)
+ if(!(old instanceof Blob))return undefined
+ try{
+  const db=await imageDb32()
+  try{await new Promise((resolve,reject)=>{const tx=db.transaction('images','readwrite');tx.objectStore('images').add(old,id);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error)})}finally{db.close()}
+ }catch{
+  // A concurrent restore may have added the preferred new copy.
+  try{const newer=await readImage110(await imageDb32(),id);if(newer!==undefined)return newer}catch{}
+ }
+ return old
+}
 function imageNoticeText35(text,allow=false){
  const box=$('imageNotice35');box.replaceChildren();box.hidden=!text;if(!text)return;box.append(document.createTextNode(text));
  if(allow){const b=add('button','Allow cloud image processing',box);b.type='button';b.onclick=()=>{if(!setImageConsent116(true)){imageNoticeText35('Could not save image permission. Your draft is unchanged.',true);return}imageNoticeText35('Cloud image processing enabled.');document.querySelector('form').requestSubmit()}}

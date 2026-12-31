@@ -463,7 +463,7 @@ main.empty.work34 #status{position:static;min-height:0;margin:6px auto}main.empt
  main:not(.dot25):not(.business34) article{min-height:0;overscroll-behavior:contain}
 }
 </style>
-<script src="./office.js"></script><script src="./advanced.js?v=70"></script><script src="./context.js?v=66"></script><script src="./math.js"></script><script src="./data.js"></script><script src="./session.js"></script><script src="./backup.js?v=101"></script><script src="./transfer.js"></script><script src="./rag.js"></script><script src="./images-v35.js?v=109"></script><script>
+<script src="./office.js"></script><script src="./advanced.js?v=70"></script><script src="./context.js?v=66"></script><script src="./math.js"></script><script src="./data.js"></script><script src="./session.js"></script><script src="./backup.js?v=101"></script><script src="./transfer.js"></script><script src="./rag.js"></script><script src="./images-v35.js?v=110"></script><script>
 const $=id=>document.getElementById(id), mobile=()=>innerWidth<=700
 const business=['#business','#business-example'].includes(location.hash),ns=business?'biz.':''
 let company=JSON.parse(localStorage['biz.company']||'{}')
@@ -3737,6 +3737,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
   current=state;paint(main,state,liveURL)
  }
  const ready=imageGet32(key).then(v=>{if(v&&(Object.hasOwn(presets,v.name)||v.photo instanceof Blob))install(v)}).catch(()=>{})
+ const oldBackgroundNote=add('small','Home backgrounds are now saved separately for each account. If an older shared background is missing, choose it again.',d);oldBackgroundNote.style.cssText='display:block;color:var(--muted);margin-top:8px'
  new MutationObserver(()=>paint(main,current,liveURL)).observe(document.body,{attributes:true,attributeFilter:['class']})
  const refresh=()=>paint(preview,draft43,draftURL||liveURL)
  for(const name of Object.keys(presets))action($('wallChoices43'),name,()=>{
@@ -3799,7 +3800,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='109',account=$('account')
+ const build='110',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
