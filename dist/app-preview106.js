@@ -204,17 +204,19 @@
  document.body.append(edit108)
  css.textContent+='@media(max-width:700px){#appEdit108[open]{position:fixed!important;inset:var(--phoneY,0px) 0 auto!important;width:100%!important;height:var(--phoneH,100dvh)!important;max-height:none!important;margin:0!important;border-radius:0!important}}'
  let selection108=null
- function edit(reply,chat,entries){
+ function edit(reply,chat,entries,initialGoal=''){
   if(temporary||business||busy||reading||active!==chat||!active.includes(reply)||!chats.includes(active))throw Error('Open an idle saved personal app chat first.')
   if(!sourceSafe108(entries))throw Error('Use 2–8 source files, at most 4,500 source characters, without embedded photos or apparent credentials.')
+  if(typeof initialGoal!=='string'||initialGoal.length>500||NoxBackup.appSecret107(initialGoal))throw Error('Shorten or sanitize the repair brief before drafting.')
   selection108={reply,chat,files:copy107(entries)}
-  goal108.value='';source108.textContent=JSON.stringify(selection108.files,null,2);editStatus108.textContent=entries.length+' selected files · nothing sent'
+  goal108.value=initialGoal;source108.textContent=JSON.stringify(selection108.files,null,2);editStatus108.textContent=entries.length+' selected files · nothing sent'
   edit108.showModal()
  }
  draft108.onclick=()=>{
   const selection=selection108
   if(!selection||temporary||business||busy||reading||active!==selection.chat||!active.includes(selection.reply)||!chats.includes(active))return
   try{
+   if(doc||imageRefs35.length)throw Error('Remove current attachments before drafting a text-only app revision. Existing attachments and draft are kept.')
    const prompt=revisionPrefix108+'\n'+JSON.stringify({change:goal108.value.trim(),files:selection.files})
    revisionRequest(prompt)
    if(document.getElementById('q').value.trim()&&!confirm('Replace the unsent chat draft?'))return
