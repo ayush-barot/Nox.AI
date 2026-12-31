@@ -9,6 +9,21 @@
   return [...document.querySelectorAll('img')].map((node,index)=>({node,index,description:(node.getAttribute('data-nox-photo')||node.getAttribute('alt')||'Website illustration').trim().slice(0,320),aspect:['landscape','portrait','square'].includes(node.dataset.noxAspect)?node.dataset.noxAspect:'landscape'})).filter(({node})=>node.hasAttribute('data-nox-photo')||!usable(node.getAttribute('src')))
  }
  function slots(code){return candidates(doc(code).content).slice(0,max).map(({index,description,aspect})=>({index,description,aspect}))}
+ const slotCount=code=>candidates(doc(code).content).length
+ // Keep the reference even when its bytes are absent on this device, e.g.
+ // after a chat backup restore. Do not silently replace it with a new image.
+ async function readPhoto99(item){
+  if(!item)return {state:'missing'}
+  if(typeof item.id!=='string'||! /^[a-f0-9-]{36}$/i.test(item.id))return {state:'unavailable'}
+  try{
+   const blob=await imageGet32(item.id)
+   if(!(blob instanceof Blob)||blob.type!=='image/jpeg'||blob.size<4||blob.size>1500000)return {state:'unavailable'}
+   const bytes=new Uint8Array(await blob.slice(0,3).arrayBuffer())
+   if(bytes[0]!==255||bytes[1]!==216||bytes[2]!==255)return {state:'unavailable'}
+   return {state:'ready',blob}
+  }catch{return {state:'unknown'}}
+ }
+ async function photoState(item){return (await readPhoto99(item)).state}
  const placeholder=aspect=>{
   const [w,h]=aspect==='portrait'?[768,1024]:aspect==='square'?[800,800]:[1024,768]
   return 'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+w+' '+h+'"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#c8b7a0"/><stop offset="1" stop-color="#5c5146"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/><text x="50%" y="50%" text-anchor="middle" fill="#fff" font-family="sans-serif" font-size="24">Photo placeholder</text></svg>')
@@ -19,10 +34,10 @@
   for(const {node,index,description,aspect} of all){
    node.removeAttribute('srcset')
    node.closest('picture')?.querySelectorAll('source').forEach(n=>n.remove())
-   const item=assets[index];let value=''
-   if(item&&typeof item.id==='string'&&/^[a-f0-9-]{36}$/i.test(item.id))try{
-    const blob=await imageGet32(item.id)
-    if(blob instanceof Blob&&blob.type==='image/jpeg'&&blob.size<=1500000)value=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result));r.onerror=reject;r.readAsDataURL(blob)})
+   let value=''
+   const {state,blob}=await readPhoto99(assets[index])
+   if(state==='ready')try{
+    value=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result));r.onerror=reject;r.readAsDataURL(blob)})
    }catch{}
    if(value)ready++;node.setAttribute('src',value||placeholder(aspect))
    if(!node.hasAttribute('alt'))node.alt=description
@@ -56,7 +71,7 @@
    })();`
    d.content.append(enhancement)
   }
-  return {html:'<!doctype html><html><head><meta charset="utf-8"></head><body>'+d.innerHTML+'</body></html',ready,total:Math.min(all.length,max)}
+  return {html:'<!doctype html><html><head><meta charset="utf-8"></head><body>'+d.innerHTML+'</body></html',ready,total:all.length}
  }
  // Export a portable site folder without contacting external hosts. Keep
  // inline code intact (externalizing scripts can change their load order).
@@ -137,5 +152,5 @@
   return issues
  }
  function ids(message){return [...Object.values(message?.sitePhotos75||{}),...Object.values(message?.siteDraft90?.photos||{})].map(x=>x?.id).filter(x=>typeof x==='string'&&/^[a-f0-9-]{36}$/i.test(x))}
- window.NoxSite75={slots,inline,projectFiles,projectZip,jpeg,generate,ids,audit,repairNavigation,max}
+ window.NoxSite75={slots,slotCount,photoState,inline,projectFiles,projectZip,jpeg,generate,ids,audit,repairNavigation,max}
 })()
