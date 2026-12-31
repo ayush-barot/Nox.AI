@@ -106,8 +106,13 @@ export default {async fetch(req){
    const exp=Date.now()+1800000,value=seal47(key,ctx(req,n),{token:b.token,exp})
    return respond({connected:true,expiresAt:exp},200,{'set-cookie':cookie(n,value,1800)})
   }
-  if(!['list','browse','inspect'].includes(b.op))return respond({error:'Unknown operation.'},400)
+  if(!['list','browse','inspect','verify'].includes(b.op))return respond({error:'Unknown operation.'},400)
   if(!session)return respond({error:'Connect this plugin first.'},401)
+  if(b.op==='verify'){
+   if(b.confirm!==true)return respond({error:'Confirm the read-only access check.'},400)
+   await read(cfg,session.token)
+   return respond({verified:true})
+  }
   if(b.op==='list')return respond({items:await read(cfg,session.token)})
   let selection=null
   if(b.op==='inspect'){

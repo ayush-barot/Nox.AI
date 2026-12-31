@@ -1,0 +1,12 @@
+# Connector readiness and explicit live access checks
+
+The existing Plugins catalog lists 13 external connection workflows. A local session shown as Connected does not establish that its provider credential still works, has every expected permission, or supports write operations. The new **Connection readiness** dialog summarizes local sessions and app-setup blockers, provides a next step per service and a direct route to its existing setup controls.
+
+The **Check [service] access** action appears only for a present local session, requires explicit confirmation, and invokes the same fixed, bounded provider metadata access already supported. OAuth and scoped-token services discard their returned metadata at the server and return only `{"verified":true}`. GitHub commit/push verification checks repository metadata and the reported push permission only; it makes no write request and does not prove a commit can succeed (branch protection, token permissions or other provider conditions can still prevent writes). No token, provider contents, or verification state is persisted in a chat, sent to a model, or exported. Refresh clears results. Error, expiry and unavailability remain distinct from a successful check.
+
+## Verification (synthetic; no live third-party accounts used)
+
+- `node tests/connector-readiness135.mjs`: pass explicit confirmation, owner and origin guards, local status without provider reads, exact read-only provider requests, boolean-only response, denied provider/read permission, GitHub push flag, no cookie change or write.
+- `CHROMIUM=/tmp/chromium python tests/connector-readiness135.py`: 390px and 1280px pass local session checklist, declined consent, selected access verification, failure/no-write labels, no displayed/stored metadata, refresh reset and no overflow.
+- Existing regressions: `plugin-center85.py`, `plugin-browse91.py`, `plugin-browse92.py`, `permissions77.py`, `github-write82.py`, `plugin-browse91.mjs`, `github-write82.mjs` all pass.
+- JS syntax checks pass. No third-party provider credentials were added or changed. Real authorization and endpoint verification remain user-controlled, provider-specific tasks. This is not full plugin parity, certified access, or actual provider testing; third-party OAuth app registration/API consent and scoped user tokens remain prerequisites, and some providers may require organizational administration or paid plans.

@@ -126,7 +126,7 @@ export default {async fetch(req){
  const parsed47=new URL(req.url)
  if(parsed47.pathname.startsWith('/api/auth/')||parsed47.searchParams.has('auth52'))return account52(req,(user,h,expires)=>issue52(req,user,h,expires))
  if(req.method==='GET'&&parsed47.searchParams.has('state'))return callbackHandler47(req,parsed47)
- if(req.method==='GET')return reply({cloud:enabled(),authenticated:authenticated(req),syncSession:authenticated(req)?owner47(req):null,account:identity52(req)||null,accessRequired:false,appleSignIn:process.env.NOX_APPLE_LOGIN==='enabled',imageAvailable:imageEnabled(),imageEditing:imageEnabled(),version:'124',setup:enabled()?'ready':(process.env.NOX_ACCESS_CODE||'').length<16?'access-code-missing-or-too-short':'provider-configuration-missing'});
+ if(req.method==='GET')return reply({cloud:enabled(),authenticated:authenticated(req),syncSession:authenticated(req)?owner47(req):null,account:identity52(req)||null,accessRequired:false,appleSignIn:process.env.NOX_APPLE_LOGIN==='enabled',imageAvailable:imageEnabled(),imageEditing:imageEnabled(),version:'125',setup:enabled()?'ready':(process.env.NOX_ACCESS_CODE||'').length<16?'access-code-missing-or-too-short':'provider-configuration-missing'});
  if(req.method!=='POST')return reply({error:'Method not allowed'},405);
  if(req.headers.get('origin')!==new URL(req.url).origin)return reply({error:'Origin denied'},403);
  if(req.headers.get('x-nox-session-action')==='logout'){
@@ -244,6 +244,12 @@ async function sync41(body,account=null){
  const scope=body.scope??'legacy'
  if(!['legacy','account-v3'].includes(scope))return reply({error:'Invalid sync workspace profile'},400)
  if(scope==='account-v3'&&(typeof account!=='string'||! /^[a-f0-9]{64}$/.test(account)))return reply({error:'Sign in with your verified Nox account to use account-only sync.'},403)
+ // A current client pins each account-scoped request to the identity used to derive the key.
+ // Reject stale tabs if the cookie switches accounts. Older clients omit this field.
+ if(scope==='account-v3'&&body.accountBinding!==undefined){
+  if(typeof body.accountBinding!=='string'||! /^[a-f0-9]{64}$/.test(body.accountBinding))return reply({error:'Invalid sync account binding.'},400)
+  if(body.accountBinding!==account)return reply({error:'Account changed. Reopen Nox before syncing.'},409)
+ }
  const namespace=scope==='account-v3'?'nox/account-v3/'+account:'nox/v1'
  if(Date.now()-syncWindow>60000){syncWindow=Date.now();syncRequests=0}
  if(++syncRequests>24)return reply({error:'Sync rate limit. Retry in a minute.'},429)
@@ -393,7 +399,9 @@ async function connected47(req,body){
   const value=seal47(p.client_secret,'pending/'+name,{state,verifier,owner,exp:Date.now()+600000})
   return Response.json({url:p.authorize+'?'+params},{headers:{...headers,'set-cookie':set47('pending',value,600,true)}})
  }
- if(body.op!=='list')return reply({error:'Invalid action'},400)
+ if(!['list','verify'].includes(body.op))return reply({error:'Invalid action'},400)
+ if(body.op==='verify'&&body.confirm!==true)return reply({error:'Confirm the read-only access check.'},400)
+ const metadataReply=items=>reply(body.op==='verify'?{verified:true}:{items})
  const auth=unseal47(p.client_secret,name+'/'+owner,cookie47(req,name))
  if(!auth)return reply({error:'Reconnect this provider.'},401)
  async function read(url){
@@ -405,40 +413,40 @@ async function connected47(req,body){
   if(name==='calendar'){
    const q=new URLSearchParams({timeMin:new Date().toISOString(),maxResults:'10',singleEvents:'true',orderBy:'startTime',fields:'items(summary,start)'})
    const d=await read('https://www.googleapis.com/calendar/v3/calendars/primary/events?'+q)
-   return reply({items:(d.items||[]).slice(0,10).map(e=>(e.summary||'Untitled event')+' · '+(e.start?.dateTime||e.start?.date||''))})
+   return metadataReply((d.items||[]).slice(0,10).map(e=>(e.summary||'Untitled event')+' · '+(e.start?.dateTime||e.start?.date||'')))
   }
   if(name==='outlookcal'){
    const q=new URLSearchParams({startDateTime:new Date().toISOString(),endDateTime:new Date(Date.now()+7*86400000).toISOString(),'$top':'10','$select':'subject,start','$orderby':'start/dateTime'})
    const d=await read('https://graph.microsoft.com/v1.0/me/calendarView?'+q)
-   return reply({items:(d.value||[]).slice(0,10).map(e=>(e.subject||'Untitled event')+' · '+(e.start?.dateTime||'')+' '+(e.start?.timeZone||''))})
+   return metadataReply((d.value||[]).slice(0,10).map(e=>(e.subject||'Untitled event')+' · '+(e.start?.dateTime||'')+' '+(e.start?.timeZone||'')))
   }
   if(name==='outlook'){
    const d=await read('https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messages?$top=5&$select=subject,from')
-   return reply({items:(d.value||[]).slice(0,5).map(e=>(e.from?.emailAddress?.name||'Unknown sender')+' — '+(e.subject||'No subject'))})
+   return metadataReply((d.value||[]).slice(0,5).map(e=>(e.from?.emailAddress?.name||'Unknown sender')+' — '+(e.subject||'No subject')))
   }
   if(name==='teams'){
    const d=await read('https://graph.microsoft.com/v1.0/me/joinedTeams')
-   return reply({items:(d.value||[]).slice(0,15).map(e=>e.displayName||'Unnamed team')})
+   return metadataReply((d.value||[]).slice(0,15).map(e=>e.displayName||'Unnamed team'))
   }
   if(name==='gmail'){
    const root='https://gmail.googleapis.com/gmail/v1/users/me/messages'
    const m=await read(root+'?maxResults=5&labelIds=INBOX')
-   return reply({items:await Promise.all((m.messages||[]).slice(0,5).map(async item=>{
+   return metadataReply(await Promise.all((m.messages||[]).slice(0,5).map(async item=>{
     const mail=await read(root+'/'+encodeURIComponent(item.id)+'?format=metadata&metadataHeaders=From&metadataHeaders=Subject')
     const header=n=>mail.payload?.headers?.find(h=>h.name.toLowerCase()===n)?.value||''
     return header('from')+' — '+header('subject')
-   }))})
+   })))
   }
   if(name==='drive'){
    const d=await read('https://www.googleapis.com/drive/v3/files?pageSize=15&orderBy=modifiedTime%20desc&q=trashed%3Dfalse&fields=files(name,modifiedTime)')
-   return reply({items:(d.files||[]).slice(0,15).map(f=>f.name+' · '+f.modifiedTime)})
+   return metadataReply((d.files||[]).slice(0,15).map(f=>f.name+' · '+f.modifiedTime))
   }
   if(name==='linkedin'){
    const l=await read('https://api.linkedin.com/v2/userinfo')
-   return reply({items:[l.name||[l.given_name,l.family_name].join(' ')]})
+   return metadataReply([l.name||[l.given_name,l.family_name].join(' ')])
   }
   const repos=await read('https://api.github.com/user/repos?visibility=public&per_page=30&sort=updated')
-  return reply({items:repos.filter(repo=>repo.private===false&&typeof repo.full_name==='string').slice(0,30).map(repo=>repo.full_name+' · '+repo.default_branch)})
+  return metadataReply(repos.filter(repo=>repo.private===false&&typeof repo.full_name==='string').slice(0,30).map(repo=>repo.full_name+' · '+repo.default_branch))
  }catch{return reply({error:'Provider request failed. Check permissions or reconnect.'},502)}
 }
 

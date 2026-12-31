@@ -208,7 +208,7 @@
   }
   tabs.append(button(showMine?'Show all':'Manage',()=>{showMine=!showMine;tab='plugins';query='';renderCatalog()},'manage62'),button('Connections',connection,'minimal62'))
   wrap.append(head,tabs)
-  if(tab==='plugins'){const overview=el('div','','pluginOverview85');const summary=el('span','Checking account connections…');summary.setAttribute('role','status');overview.append(summary,button('Refresh status',refreshStatus85));wrap.append(overview)}
+  if(tab==='plugins'){const overview=el('div','','pluginOverview85');const summary=el('span','Checking account connections…');summary.setAttribute('role','status');overview.append(summary,button('Refresh status',refreshStatus85),button('Connection readiness',direct(plugins,()=>window.NoxPlugin85?.openReadiness())));wrap.append(overview)}
   if(addOpen){
    const options=el('div','','pluginAddMenu62')
    options.append(button('Browse built-in tools',()=>{tab='plugins';query='Nox built-in';showMine=false;addOpen=false;renderCatalog()}),button('Create custom skill',()=>action(plugins,'Explore GPTs')),button('Connect supported app',connection))

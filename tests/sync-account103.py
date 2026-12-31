@@ -23,7 +23,7 @@ with sync_playwright() as p:
     if path=='api/chat':
      if r.request.headers.get('x-nox-session-action')=='sync':
       req=r.request.post_data_json;calls.append(req)
-      assert req['scope']=='account-v3' and req['id']==key[:32].hex() and 'account' not in req
+      assert req['scope']=='account-v3' and req['accountBinding']==account and req['id']==key[:32].hex() and 'account' not in req
       tag=(account,req['id']);old=blobs.get(tag)
       if req['op']=='read':return r.fulfill(json=old or {'empty':True})
       if req['op']=='write':

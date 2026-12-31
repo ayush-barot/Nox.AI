@@ -146,6 +146,13 @@ export default {async fetch(req){
   }
   if(!session)return reply({error:'Connect GitHub write session first.'},401)
   const get=api(session.token)
+  if(b.op==='verify'){
+   if(b.confirm!==true)throw fail('Confirm the repository permission check.')
+   // Verify only repository metadata and advertised push permission, not a write.
+   const repo=repository(session.repo),info=await get('/repos/'+repo)
+   if(info.full_name?.toLowerCase()!==repo.toLowerCase()||info.archived||info.disabled||info.permissions?.push!==true)throw fail('Repository permission unavailable or push permission not reported. Reconnect before reviewing a write.',403)
+   return reply({verified:true})
+  }
   if(b.op==='browseFiles'||b.op==='readFile'){
    const scope='gitfiles95/'+owner(req)
    if(b.confirm!==true)throw fail('Confirm the intended repository and source branch.')

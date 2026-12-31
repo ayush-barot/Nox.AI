@@ -34,6 +34,14 @@ const same=await sync({id,op:'read',scope},identity(a2));assert.equal(same.body.
 assert.equal((await sync({id,op:'read',scope,account:a},identity(b1))).body.empty,true)
 assert.equal((await sync({id,op:'read'},identity(a1))).body.empty,true)
 assert(calls.includes('nox/account-v3/'+a+'/'+id+'.enc')&&calls.includes('nox/account-v3/'+b+'/'+id+'.enc')&&calls.includes('nox/v1/'+id+'.enc'))
+// V125 current clients pin the account used to derive their key.
+assert.equal((await sync({id,op:'read',scope,accountBinding:a},identity(a2))).body.data,data)
+const boundBefore=calls.length
+for(const op of ['read','write','probe']){
+ assert.equal((await sync({id,op,scope,accountBinding:a,data,etag:''},identity(b1))).status,409)
+}
+assert.equal((await sync({id,op:'read',scope,accountBinding:'invalid'},identity(a1))).status,400)
+assert.equal(calls.length,boundBefore,'stale tab reached storage')
 const before=calls.length
 assert.equal((await sync({id,op:'read',scope},'legacy')).status,403)
 assert.equal((await sync({id,op:'read',scope:'unknown'},a)).status,400)
@@ -44,5 +52,7 @@ const legacy=login.headers.get('set-cookie').split(';')[0]
 assert.equal((await post('sync',{id,op:'read',scope},legacy)).status,403)
 assert.equal((await post('sync',{id,op:'read',scope:'wrong'},a1)).status,400)
 assert.equal((await post('sync',{id,op:'read',scope})).status,401)
+assert.equal((await post('sync',{id,op:'read',scope,accountBinding:a},b1)).status,409)
+assert.equal((await post('sync',{id,op:'probe',scope,accountBinding:'invalid'},a1)).status,400)
 assert(text.includes("if(syncing)return await sync41(body,identity52(req))"))
-console.log('PASS stable signed account isolation, separate legacy path, untrusted account field ignored, legacy/unauthenticated denial')
+console.log('PASS stable signed account isolation, separate legacy path, untrusted account field ignored, current account binding and stale tab denial before storage, legacy/unauthenticated denial')
