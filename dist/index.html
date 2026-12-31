@@ -1776,6 +1776,7 @@ function actions20(bar,m,i){
  const extra=add('details','',bar),summary=add('summary','•••',extra)
  summary.title='More actions';summary.setAttribute('aria-label','More actions')
  extra.append(retry,branch,canvas)
+ action(extra,'Quote excerpt',()=>{extra.open=false;window.NoxQuote118?.open(m,i)})
  action(extra,'Save .md',()=>saveFile20('Nox-reply.md',m.content))
  action(extra,'Close',()=>extra.open=false)
  if(m.interrupted)extra.open=true
@@ -3801,7 +3802,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='117',account=$('account')
+ const build='118',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
@@ -4864,3 +4865,4 @@ body.workPreview61 main{margin-right:min(51vw,840px)}
 <script src="plugin-center85.js?v=77"></script>
 
 <script src="image-gallery118.js?v=117"></script>
+<script src="quote-excerpt118.js"></script>
