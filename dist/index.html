@@ -2661,6 +2661,22 @@ function manualSyncPlan102(storage,prefix,selected,local,remote){
  return {merged,entries}
 }
 
+function syncReview104(local,remote,selected){
+ const labels={'projects':'Projects','nox':'Chats','memories':'Memories','v11.canvasFiles':'Canvas files and revisions','canvas':'Canvas text','space.pages66':'Space Pages'}
+ const count=v=>Array.isArray(v)?v.length:typeof v==='string'&&v.length?1:0
+ return selected.map(k=>{
+  const a=local[k],b=remote[k];let status
+  if(JSON.stringify(a)===JSON.stringify(b))status='Same'
+  else if(a===undefined)status='Cloud only'
+  else if(b===undefined)status='Local only'
+  else{
+   try{const merged=merge46({[k]:a},{[k]:b})[k];status=JSON.stringify(merged)===JSON.stringify(a)?'Local has newer or additional items':'Can merge safely'}
+   catch{status='Conflict — keep both copies'}
+  }
+  return {label:labels[k],local:count(a),cloud:count(b),status}
+ })
+}
+
 window.Nox41=(()=>{
  const el=(p,t,s='')=>add(t,s,p)
  function control(p,label,fn){
@@ -2704,13 +2720,13 @@ window.Nox41=(()=>{
  el(s,'small','Account-only uses your verified Nox account and passphrase across devices. Existing passphrase/passkey snapshots remain separate; merge the old snapshot on this device first, then explicitly save a new account-only snapshot. No automatic migration.')
  accountOpt103.onchange=()=>{
   if(working||auto){accountOpt103.checked=auto?auto.accountScoped===true:activeAccountScope103;sync.status.textContent='Stop sync before changing the workspace profile.';return}
-  activeAccountScope103=accountOpt103.checked
+  activeAccountScope103=accountOpt103.checked;clearReview104()
  }
  let activeAccountScope103=false
  const scope103=accountScoped=>accountScoped?{scope:'account-v3'}:{}
  pagesOpt68.onchange=()=>{
   if(working||auto){pagesOpt68.checked=keys.includes('space.pages66');sync.status.textContent='Stop sync before changing the workspace profile.';return}
-  useProfile68(pagesOpt68.checked)
+  useProfile68(pagesOpt68.checked);clearReview104()
  }
  async function rpc(op,id,extra={}){
   const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),35000)
@@ -2722,11 +2738,36 @@ window.Nox41=(()=>{
   }finally{clearTimeout(timer)}
  }
  let working=false
- async function transfer(write){
+ const reviewBox104=el(s,'section');reviewBox104.hidden=true;reviewBox104.setAttribute('aria-label','Reviewed sync copies')
+ let reviewState104=null
+ function clearReview104(){reviewState104=null;reviewBox104.hidden=true;reviewBox104.replaceChildren()}
+ secret.addEventListener('input',clearReview104)
+ function showReview104(local,remote,found){
+  clearReview104()
+  const snapshot=data=>({format:'nox-workspace',version:1,space,created:new Date().toISOString(),data:structuredClone(data)})
+  const state=reviewState104={local:Object.keys(local).length?snapshot(local):null,remote:found?snapshot(remote):null}
+  reviewBox104.hidden=false;el(reviewBox104,'h3','Reviewed copies — no changes applied')
+  el(reviewBox104,'p','Counts only. Conflicts require manual resolution; download both reviewed copies before changing either. Downloads contain unencrypted private text. Keep them safe.')
+  if(!found)el(reviewBox104,'p','No cloud snapshot exists for this profile and passphrase.')
+  for(const row of syncReview104(local,remote,keys))el(reviewBox104,'p',row.label+': Local '+row.local+' · Cloud '+row.cloud+' · '+row.status)
+  const export104=(which)=>{
+   if(reviewState104!==state||!s.open||!state[which])throw Error('Review the copies again.')
+   if(!confirm('Download the reviewed '+which+' copy as an unencrypted private JSON backup? This does not apply changes.'))return
+   if(reviewState104!==state||!s.open)return
+   save40('Nox-'+which+'-review.json',JSON.stringify(state[which],null,2),'application/json')
+   sync.status.textContent='Reviewed '+which+' backup downloaded. Nothing changed.'
+  }
+  const here=control(reviewBox104,'Download reviewed local backup',()=>export104('local'))
+  const there=control(reviewBox104,'Download reviewed cloud backup',()=>export104('remote'))
+  here.hidden=!state.local;there.hidden=!state.remote
+  control(reviewBox104,'Clear reviewed copies',clearReview104)
+  sync.status.textContent='Reviewed local and cloud data without merging or uploading.'
+ }
+ async function transfer(write,review=false){
   if(auto)throw Error("Stop two-way sync before switching snapshots.")
   if(working||temporary||busy||reading)return
   if(secret.value.length<16||!secret.value.trim())throw Error('Use at least 16 characters, ideally a unique random passphrase.')
-  working=true
+  working=true;clearReview104()
   try{
    const pass=secret.value,withPages=pagesOpt68.checked,accountScoped=accountOpt103.checked
    activeAccountScope103=accountScoped
@@ -2747,6 +2788,7 @@ window.Nox41=(()=>{
    }
    if(!valid())return
    const local=local46(),baseline=signature46(local)
+   if(review){showReview104(local,source,!remote.empty);return}
    if(JSON.stringify(chats)!==JSON.stringify(local.nox||[]))throw Error('Chats changed in another tab. Reopen Nox to review.')
    const {merged,entries}=manualSyncPlan102(localStorage,ns,keys,local,source)
    if(Object.keys(merged).length)NoxBackup.validate({format:'nox-workspace',version:1,space,data:merged},space)
@@ -2770,12 +2812,13 @@ window.Nox41=(()=>{
  }
  control(s,'Save to cloud',()=>transfer(true))
  control(s,'Merge from cloud',()=>transfer(false))
+ control(s,'Review local and cloud copies',()=>transfer(false,true))
  control(s,'Test storage',async()=>{
   sync.status.textContent='Testing with random data only…'
   const result=await rpc('probe','0'.repeat(64),scope103(accountOpt103.checked))
   sync.status.textContent=result.ok?'Private write, read and cleanup passed.':'Storage test failed.'
  })
- s.onclose=()=>{secret.value='';sync.status.textContent=''}
+ s.onclose=()=>{secret.value='';clearReview104();sync.status.textContent=''}
  control($('account'),'Private cloud sync',()=>{$('account').close();s.showModal()})
  const prefs=$('box')
  const recall=field(prefs,'Use matching saved memories in cloud answers','checkbox')
@@ -3466,7 +3509,7 @@ window.Nox41=(()=>{
   stopAuto();const run=epoch
   working=true
   try{
-   const auth=await identity(secret.value,withPages,accountScoped);secret.value='';await forget47().catch(()=>{})
+   const auth=await identity(secret.value,withPages,accountScoped);secret.value='';clearReview104();await forget47().catch(()=>{})
    if(epoch!==run||!s.open)return
    auto={...auth,etag:'',base:undefined,withPages,accountScoped}
    autoNote.textContent='Checking private storage…'
@@ -3698,7 +3741,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='96',account=$('account')
+ const build='97',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
