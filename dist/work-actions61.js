@@ -119,7 +119,7 @@
  top.append(title,controls,close);const status=make('p','','workStatus61');status.setAttribute('role','status')
  const host=make('div','','workBody61');const exitFull75=make('button','Exit full view');exitFull75.type='button';exitFull75.className='exitFull75';exitFull75.hidden=true;exitFull75.onclick=()=>{surface.classList.remove('full75');exitFull75.hidden=true;fullButton.focus()};surface.append(top,status,host,exitFull75);document.body.append(surface)
  const localDrafts89=new WeakMap()
- let current=null,owner=null,loadCount=0,frameGeneration=0,photoController75=null,observer76=null,previewInfo76=null
+ let current=null,owner=null,loadCount=0,frameGeneration=0,photoController75=null,batchPhoto98=null,observer76=null,previewInfo76=null
  async function downloadSite75(item){if(!item?.code)return;try{save40('Nox-website.html',(await NoxSite75.inline(item.code,item.reply?.sitePhotos75)).html,'text/html;charset=utf-8')}catch{notice('Unable to prepare website download.')}}
  async function downloadProject88(item){
   if(!item?.code||zipButton.disabled)return
@@ -132,7 +132,7 @@
   }catch(e){if(current===item&&surface.open)setStatus(e.message||'Unable to package project. Use Download HTML instead.')}finally{zipButton.disabled=false}
  }
  function setStatus(t){status.textContent=t}
- function reset(){frameGeneration++;loadCount=0;observer76?.disconnect();observer76=null;previewInfo76=null;host.replaceChildren();host.classList.remove('viewport76')}
+ function reset(){batchPhoto98?.abort();frameGeneration++;loadCount=0;observer76?.disconnect();observer76=null;previewInfo76=null;host.replaceChildren();host.classList.remove('viewport76')}
  function safeHtml(code){
   const t=document.createElement('template');t.innerHTML=code
   t.content.querySelectorAll('base,meta[http-equiv],iframe,frame,object,embed,portal,script[src],link[href]').forEach(e=>e.remove())
@@ -208,6 +208,12 @@
   setStatus('Website photos · original AI-generated or your uploads')
   host.append(make('h3','Realistic website imagery'),make('p','Choose a photo slot. Generate an original photograph using the configured Cloudflare image provider, or upload your own. No arbitrary remote image downloads. The HTML download embeds available photos.'))
   if(!slots.length){host.append(make('p','No editable image slots. Ask Nox to add photographic image slots to the website.'));return}
+  const records=[],missing=slots.filter(slot=>!item.reply?.sitePhotos75?.[slot.index]).slice(0,3)
+  const group=make('div');host.append(group)
+  const batch=button('Generate missing photos ('+missing.length+')',()=>makeMissing98(item,records,batch),group)
+  const refreshBatch=()=>{const count=slots.filter(slot=>!item.reply?.sitePhotos75?.[slot.index]).slice(0,3).length;batch.textContent='Generate missing photos ('+count+')';batch.hidden=!count;batch.disabled=!!photoController75}
+  refreshBatch()
+  if(missing.length)group.append(make('p','Generate up to three missing photo slots in sequence. Existing photos stay unchanged; stop at any time.'))
   for(const slot of slots){
    const card=make('section','','sitePhotoCard75'),name=make('strong','Photo '+(slot.index+1)),description=make('textarea');description.value=slot.description;description.maxLength=320;description.rows=3;description.setAttribute('aria-label','Photo '+(slot.index+1)+' description')
    const msg=make('p',item.reply?.sitePhotos75?.[slot.index]?'Saved photo available':'No photo generated yet');msg.setAttribute('role','status')
@@ -218,19 +224,56 @@
     if(temporary||!item.reply)return msg.textContent='Use a saved regular website chat.'
     const text=description.value.trim();if(!text)return msg.textContent='Describe the photo first.'
     if(!confirm('Generate an original photo? Only this photo description is sent to Cloudflare Workers AI; free-provider limits apply.'))return
-    await makePhoto75(item,slot,text,msg,gen)
+    await makePhoto75(item,slot,text,msg,gen);refreshBatch()
    },card)
-   input.onchange=async()=>{if(!input.files[0]||photoController75)return;try{if(temporary||!item.reply)throw Error('Use a saved regular chat.');const blob=await NoxSite75.jpeg(input.files[0]);if(current!==item||!surface.open)return;await savePhoto75(item,slot,blob,'Upload');msg.textContent='Uploaded and saved. Open Preview to view.'}catch(e){msg.textContent=e.message}finally{input.value=''}}
+   input.onchange=async()=>{if(!input.files[0]||photoController75)return;try{if(temporary||!item.reply)throw Error('Use a saved regular chat.');const blob=await NoxSite75.jpeg(input.files[0]);if(current!==item||!surface.open)return;await savePhoto75(item,slot,blob,'Upload');msg.textContent='Uploaded and saved. Open Preview to view.';refreshBatch()}catch(e){msg.textContent=e.message}finally{input.value=''}}
+   records.push({slot,description,msg,gen,input})
    host.append(card)
   }
   button('Back to preview',()=>showPreview(),host)
  }
- async function savePhoto75(item,slot,blob,source){
-  if(current!==item||!surface.open)return false
+ async function savePhoto75(item,slot,blob,source,guard=()=>true){
+  if(current!==item||!surface.open||owner!==active||!guard())return false
   const id=crypto.randomUUID();await imagePut32(id,blob)
-  if(current!==item||!surface.open)return false
+  if(current!==item||!surface.open||owner!==active||!guard())return false
   item.reply.sitePhotos75={...(item.reply.sitePhotos75||{}),[slot.index]:{id,source}}
   persist();return true
+ }
+ async function makeMissing98(item,records,batch){
+  if(photoController75||current!==item||owner!==active||!surface.open)return
+  if(temporary||business||!item.reply){setStatus('Use a saved personal website chat.');return}
+  const selected=records.filter(r=>!item.reply.sitePhotos75?.[r.slot.index]).slice(0,3).map(r=>({...r,text:r.description.value.trim()}))
+  if(!selected.length){showPhotos75();return}
+  if(selected.some(r=>!r.text)){setStatus('Describe each selected missing photo first.');return}
+  if(!confirm('Generate '+selected.length+' missing original photo(s)? Only each displayed photo description is sent to Cloudflare Workers AI, one at a time. Existing photos are not replaced. Free-provider limits apply.'))return
+  const c=photoController75=batchPhoto98=new AbortController(),view=frameGeneration
+  const same=()=>current===item&&owner===active&&surface.open&&frameGeneration===view
+  const eligible=()=>same()&&!c.signal.aborted
+  let done=0,error=''
+  batch.disabled=true;stopPhotoButton.hidden=false
+  for(const r of records){r.gen.disabled=r.input.disabled=r.description.disabled=true}
+  try{
+   for(const r of selected){
+    if(!eligible())break
+    if(item.reply.sitePhotos75?.[r.slot.index])continue
+    setStatus('Generating missing photo '+(done+1)+' of '+selected.length+'…')
+    r.msg.textContent='Creating photorealistic image…'
+    const timer=setTimeout(()=>c.abort(),55000)
+    try{
+     const blob=await NoxSite75.generate(r.text,r.slot.aspect,c.signal)
+     c.signal.throwIfAborted()
+     if(await savePhoto75(item,r.slot,blob,'AI-generated',()=>eligible()&&!item.reply.sitePhotos75?.[r.slot.index])){done++;r.msg.textContent='AI-generated photo saved.'}
+    }finally{clearTimeout(timer)}
+   }
+  }catch(e){error=c.signal.aborted?'Stopped or timed out.':String(e.message||'Photo unavailable.').slice(0,160)}
+  finally{
+   if(photoController75===c){photoController75=null;stopPhotoButton.hidden=true}
+   if(batchPhoto98===c)batchPhoto98=null
+   if(same()){
+    showPhotos75()
+    setStatus(done+' of '+selected.length+' missing photos generated. '+(error|| (c.signal.aborted?'Stopped.':'Existing photos preserved.'))+' Remaining slots can be retried.')
+   }
+  }
  }
  async function makePhoto75(item,slot,description,msg,gen){
   if(photoController75||current!==item)return
@@ -239,7 +282,7 @@
   try{
    const blob=await NoxSite75.generate(description,slot.aspect,c.signal)
    c.signal.throwIfAborted()
-   if(await savePhoto75(item,slot,blob,'AI-generated')){
+   if(await savePhoto75(item,slot,blob,'AI-generated',()=>!c.signal.aborted)){
     msg.textContent='AI-generated photo saved.'
     if(msg===status)showPreview()
    }
