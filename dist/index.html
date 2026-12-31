@@ -820,14 +820,17 @@ async function cloudGenerate(messages,out,retryingDocument=false){
   if(resp.status===401){cloudAccess=false;cloudConsent=false;updateCloudMode();showCloudSetup('Session expired. Sign in again.');throw Error('Session expired. Your draft is retained.');}
   if(!resp.ok||!resp.body)throw Error('Cloud AI unavailable ('+resp.status+').');
   const reader=resp.body.getReader(),decoder=new TextDecoder();let buffer='';
-  function handle(line){if(!line.trim())return;const event=JSON.parse(line);
+  function handle(line){if(!line.trim()||completed)return;let event;try{event=JSON.parse(line)}catch{usageStatus65='failed';throw Error('Cloud response could not be read.')}
+   if(!event||typeof event!=='object'){usageStatus65='failed';throw Error('Cloud response could not be read.')}
    if(event.type==='provider'){usageProvider65=event.name;perfModel71=event.model||'';generatedSource=event.name+' · Cloud';waitLine.textContent='';notice('')}
-   if(event.type==='chunk'&&typeof event.text==='string'){const first=!partial;if(event.text.trim()&&perfFirst71===null)perfFirst71=performance.now();partial+=event.text;if(document52)return;if(first)draw();else if(!paint)paint=requestAnimationFrame(draw)}
-   if(event.type==='done'){completed=true;usageStatus65=event.truncated?'output limit':'complete';if(event.truncated)partial+='\n\n*Reply limit reached. Send “continue” to resume.*'}
+   if(event.type==='chunk'&&typeof event.text==='string'){if(partial.length+event.text.length>120000){usageStatus65='failed';throw Error('Cloud response exceeded the safe size limit.')}const first=!partial;if(event.text.trim()&&perfFirst71===null)perfFirst71=performance.now();partial+=event.text;if(document52)return;if(first)draw();else if(!paint)paint=requestAnimationFrame(draw)}
+   if(event.type==='done'){if(!partial.trim()){usageStatus65='empty reply';throw Error('Cloud reply incomplete.')}completed=true;usageStatus65=event.truncated?'output limit':'complete';if(event.truncated)partial+='\n\n*Reply limit reached. Send “continue” to resume.*'}
    if(event.type==='error'){usageStatus65='provider error';throw Error(event.message||'Cloud error')}
   }
-  try{while(true){const {done,value}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});let i;while((i=buffer.indexOf('\n'))>=0){handle(buffer.slice(0,i));buffer=buffer.slice(i+1)}if(buffer.length>1000000)throw Error('Cloud stream too large')}buffer+=decoder.decode();if(buffer.trim())handle(buffer)}
-  finally{try{await reader.cancel()}catch{}reader.releaseLock()}
+  // A valid done event is terminal. Do not wait for an idle proxy or
+  // provider to close its transport, and do not consume trailing events.
+  try{while(!completed){const {done,value}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});let i;while(!completed&&(i=buffer.indexOf('\n'))>=0){handle(buffer.slice(0,i));buffer=buffer.slice(i+1)}if(buffer.length>1000000&&!completed)throw Error('Cloud stream too large')}if(!completed){buffer+=decoder.decode();if(buffer.trim())handle(buffer)}}
+  finally{try{reader.cancel().catch(()=>{})}catch{}reader.releaseLock()}
   if(!completed||!partial.trim())throw Error('Cloud reply incomplete.');
   if(document52&&encodedDocument52(partial)){
    partial=''
@@ -836,7 +839,7 @@ async function cloudGenerate(messages,out,retryingDocument=false){
    return await cloudGenerate(messages,out,true)
   }
   return partial;
- }catch(e){if(retryingDocument||(['pdf','docx'].includes(Nox41.intent(messages.at(-1).content))&&encodedDocument52(partial)))partial='';if(ctrl.signal.aborted)usageStatus65=cancelled?'cancelled':'timeout';throw e}
+ }catch(e){if(retryingDocument||(['pdf','docx'].includes(Nox41.intent(messages.at(-1).content))&&encodedDocument52(partial)))partial='';if(ctrl.signal.aborted){usageStatus65=cancelled?'cancelled':'timeout';if(!cancelled)throw Error('Cloud request timed out.')}throw e}
  finally{perfRecord71();if(usageAttempt65)window.NoxUsage65?.record('Cloud chat',usageStatus65==='HTTP 200'?'interrupted':usageStatus65,usageProvider65);clearTimeout(timer);if(paint)cancelAnimationFrame(paint);draw();inflight=null}
 }
 
@@ -3659,7 +3662,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='93',account=$('account')
+ const build='94',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)

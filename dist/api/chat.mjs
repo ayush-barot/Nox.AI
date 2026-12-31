@@ -120,13 +120,13 @@ async function* lines(body){
   if(buffer.length>1000000)throw Error('Oversized stream');
   let i;while((i=buffer.indexOf('\n'))>=0){yield buffer.slice(0,i).trim();buffer=buffer.slice(i+1)}
  }buffer+=decoder.decode();if(buffer.trim())yield buffer.trim()}
- finally{try{await reader.cancel()}catch{}reader.releaseLock()}
+ finally{try{reader.cancel().catch(()=>{})}catch{}reader.releaseLock()}
 }
 export default {async fetch(req){
  const parsed47=new URL(req.url)
  if(parsed47.pathname.startsWith('/api/auth/')||parsed47.searchParams.has('auth52'))return account52(req,(user,h,expires)=>issue52(req,user,h,expires))
  if(req.method==='GET'&&parsed47.searchParams.has('state'))return callbackHandler47(req,parsed47)
- if(req.method==='GET')return reply({cloud:enabled(),authenticated:authenticated(req),syncSession:authenticated(req)?owner47(req):null,account:identity52(req)||null,accessRequired:false,appleSignIn:process.env.NOX_APPLE_LOGIN==='enabled',imageAvailable:imageEnabled(),imageEditing:imageEnabled(),version:'93',setup:enabled()?'ready':(process.env.NOX_ACCESS_CODE||'').length<16?'access-code-missing-or-too-short':'provider-configuration-missing'});
+ if(req.method==='GET')return reply({cloud:enabled(),authenticated:authenticated(req),syncSession:authenticated(req)?owner47(req):null,account:identity52(req)||null,accessRequired:false,appleSignIn:process.env.NOX_APPLE_LOGIN==='enabled',imageAvailable:imageEnabled(),imageEditing:imageEnabled(),version:'94',setup:enabled()?'ready':(process.env.NOX_ACCESS_CODE||'').length<16?'access-code-missing-or-too-short':'provider-configuration-missing'});
  if(req.method!=='POST')return reply({error:'Method not allowed'},405);
  if(req.headers.get('origin')!==new URL(req.url).origin)return reply({error:'Origin denied'},403);
  if(req.headers.get('x-nox-session-action')==='logout'){
@@ -215,7 +215,13 @@ export default {async fetch(req){
         if(!started){started=true;clearTimeout(timeout);send({type:'provider',name:p.name,model:p.model})}
         send({type:'chunk',text:chunk});
        }
-       if(event.choices?.[0]?.finish_reason!=null){end=true;truncated=event.choices[0].finish_reason==='length'}
+       const reason=event.choices?.[0]?.finish_reason;
+       if(reason!=null){
+        // Normal OpenAI-compatible finish reason is a terminal event even
+        // when [DONE] or EOF is delayed. Other reasons are not success.
+        if(!['stop','length'].includes(reason))throw Error('Uncompleted provider response');
+        end=true;truncated=reason==='length';break;
+       }
       }
       if(started&&end){send({type:'done',truncated});finished=true;break}
       if(started)throw Error('Interrupted stream');
