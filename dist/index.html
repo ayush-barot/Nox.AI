@@ -3246,6 +3246,7 @@ window.Nox41=(()=>{
    control(card,'Plan Vercel preview',()=>{kind47.value='preview';kind47.onchange();job47.showModal()})
    const repair=control(card,'Review source repair',()=>run(()=>window.NoxApp106.reviewRepair109(data,false)))
    control(card,'Review project changes',()=>run(()=>window.NoxAppReview120.open(reply,owner,original,data)))
+   if(window.NoxApp106?.isRevision(q))control(card,'Compare AI revision',()=>window.NoxAppReview120.openRevision(reply,owner))
    control(card,'Check app project',()=>run(()=>window.NoxAppChecks121.open(reply,owner,data)))
    control(card,'Preview app',()=>run(()=>window.NoxApp106.open(data)))
    if(!temporary&&!business)control(card,'AI edit project',()=>run(()=>window.NoxApp106.edit(reply,owner,data)))
@@ -3804,7 +3805,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='122',account=$('account')
+ const build='123',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
@@ -4617,7 +4618,7 @@ body.workPreview61 main{margin-right:min(51vw,840px)}
 <script src="site-assets75.js?v=92"></script>
 <script src="design76.js?v=68"></script>
 <script src="app-preview106.js?v=122"></script>
-<script src="app-review120.js"></script>
+<script src="app-review120.js?v=123"></script>
 <script src="app-checks121.js?v=122"></script>
 <script src="work-actions61.js?v=104"></script>
 

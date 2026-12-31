@@ -3,15 +3,15 @@
  const el=(tag,text='',parent)=>{const node=document.createElement(tag);node.textContent=text;parent?.append(node);return node}
  const btn=(label,fn,parent)=>{const e=el('button',label,parent);e.type='button';e.onclick=fn;return e}
  const d=el('dialog','',document.body);d.id='appReview120';d.setAttribute('aria-label','Review project changes')
- const header=el('header','',d);el('h2','Review project changes',header);btn('Close review',()=>d.close(),header)
- el('p','Compare the original generated or imported source with the current working files. Read-only, local comparison; nothing is saved, sent or deployed.',d)
+ const header=el('header','',d),heading=el('h2','Review project changes',header);btn('Close review',()=>d.close(),header)
+ const explanation=el('p','',d)
  const status=el('p','',d);status.setAttribute('role','status')
  const picker=el('select','',d);picker.setAttribute('aria-label','Changed project file')
  const note=el('p','',d);note.id='appDiffNote120'
  const diff=el('pre','',d);diff.setAttribute('aria-label','Line changes')
- const raw=el('details','',d);el('summary','View exact original and working file',raw)
+ const raw=el('details','',d),rawTitle=el('summary','View exact original and working file',raw)
  const panes=el('div','',raw);panes.className='appReviewPanes120'
- const areas=['Original file','Working file'].map(label=>{const box=el('label',label,panes),area=el('textarea','',box);area.readOnly=true;area.rows=10;area.setAttribute('aria-label',label);return area})
+ const labels=[];const areas=['Original file','Working file'].map(label=>{const box=el('label',label,panes),area=el('textarea','',box);area.readOnly=true;area.rows=10;area.setAttribute('aria-label',label);labels.push(box.firstChild);return area})
  let review=null
  // Bounded LCS of actual source lines. Never claim a minimal diff if too large.
  function lines(a,b){
@@ -37,7 +37,7 @@
   diff.replaceChildren();raw.open=false
   if(!item){note.textContent='No source changes to review.';raw.hidden=true;return}
   raw.hidden=false;areas[0].value=item.original??'';areas[1].value=item.working??''
-  const label=item.kind+' · '+item.path
+  const label=item.kind+' · '+item.path+(item.trailing?' · Trailing whitespace only':'')
   const result=item.kind==='Modified'?lines(item.original,item.working):null
   if(!result){
    note.textContent=label+(item.kind==='Modified'?' · Large or compact source: inspect the exact full files below.':' · Inspect the exact file below.')
@@ -52,17 +52,23 @@
   if(result.suffix)el('span','… '+result.suffix+' unchanged trailing line(s)',diff)
  }
  picker.onchange=renderFile
- function open(reply,owner,original,working){
+ function open(reply,owner,original,working,revision=false){
   if(busy||reading||active!==owner||!owner.includes(reply))return notice('Open the original app conversation first.')
   try{
    const before=NoxApp106.validate(original),after=NoxApp106.validate(working)
    const changes=[]
-   for(const [path,v] of before){if(!after.has(path))changes.push({path,kind:'Removed',original:v});else if(after.get(path)!==v)changes.push({path,kind:'Modified',original:v,working:after.get(path)})}
+   for(const [path,v] of before){if(!after.has(path))changes.push({path,kind:'Removed',original:v});else if(after.get(path)!==v)changes.push({path,kind:'Modified',original:v,working:after.get(path),trailing:v.trimEnd()===after.get(path).trimEnd()})}
    for(const [path,v] of after)if(!before.has(path))changes.push({path,kind:'Added',working:v})
    changes.sort((a,b)=>a.path.localeCompare(b.path))
    review={owner,reply,changes}
+   heading.textContent=revision?'Compare AI revision':'Review project changes';d.setAttribute('aria-label',heading.textContent)
+   explanation.textContent=revision?'Compare the exact source embedded in the sent revision request with the original returned project, before any local working edits. Read-only local comparison; nothing is saved, sent or deployed.':'Compare the original generated or imported source with the current working files. Read-only, local comparison; nothing is saved, sent or deployed.'
+   rawTitle.textContent=revision?'View exact sent and returned file':'View exact original and working file'
+   const names=revision?['Sent source','Returned source']:['Original file','Working file']
+   names.forEach((label,i)=>{labels[i].textContent=label;areas[i].setAttribute('aria-label',label)})
    const count=kind=>changes.filter(x=>x.kind===kind).length
    status.textContent=count('Added')+' added · '+count('Modified')+' modified · '+count('Removed')+' removed · '+(before.size-count('Modified')-count('Removed'))+' unchanged'
+   const whitespace=changes.filter(x=>x.trailing).length;if(whitespace)status.textContent+=' · '+whitespace+' modified only in trailing whitespace'
    picker.replaceChildren()
    for(const [i,item] of changes.entries())picker.add(new Option(item.kind+' · '+item.path,String(i)))
    picker.hidden=!changes.length;picker.value='0';renderFile();d.showModal()
@@ -79,5 +85,14 @@
  .appReviewPanes120{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.appReviewPanes120 textarea{width:100%;box-sizing:border-box;min-height:140px;font:16px monospace;white-space:pre}
  @media(max-width:700px){#appReview120[open]{position:fixed;inset:var(--phoneY,0px) 0 auto;width:100%;height:var(--phoneH,100dvh);max-height:none;margin:0;border:0;border-radius:0;padding:calc(12px + env(safe-area-inset-top)) 12px calc(14px + env(safe-area-inset-bottom))}.appReviewPanes120{grid-template-columns:1fr}}
  `
- window.NoxAppReview120={open}
+ function openRevision(reply,owner){
+  if(busy||reading||active!==owner)return notice('Open the original app conversation first.')
+  const i=owner.indexOf(reply),prompt=owner[i-1]?.content
+  if(i<1||reply.role!=='assistant'||owner[i-1]?.role!=='user'||!NoxApp106.isRevision(prompt))return notice('No validated revision request for this answer.')
+  try{
+   const baseline=NoxApp106.revisionRequest(prompt).files,returned=NoxApp106.revisionResult(prompt,reply.content)
+   open(reply,owner,baseline,returned,true)
+  }catch(e){notice(e.message||'Could not compare this revision.')}
+ }
+ window.NoxAppReview120={open,openRevision}
 })()
