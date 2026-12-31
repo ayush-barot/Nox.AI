@@ -3176,18 +3176,7 @@ window.Nox41=(()=>{
     catch(e){const status=$('preview49')?.querySelector('[role=status]');if(status&&$('preview49').open)status.textContent=e.message;else notice(e.message)}
    })
    control(card,'Plan Vercel preview',()=>{kind47.value='preview';kind47.onchange();job47.showModal()})
-   control(card,'Preview app',()=>{
-    const f=Object.fromEntries(data),root=document.createElement('template');root.innerHTML=f['index.html']
-    for(const node of root.content.querySelectorAll('script[src],link[href]')){
-     const path=(node.getAttribute('src')||node.getAttribute('href')||'').replace(/^\.\//,'')
-     if(!Object.hasOwn(f,path))continue
-     const item=root.content.ownerDocument.createElement(node.tagName==='SCRIPT'?'script':'style')
-     item.textContent=f[path].replace(/<\/(script|style)/gi,'<\\/$1')
-     if(node.type==='module')item.type='module'
-     node.replaceWith(item)
-    }
-    previewCode33('<!doctype html>'+root.innerHTML,'html')
-   })
+   control(card,'Preview app',()=>window.NoxApp106?.open(data))
    el(card,'small','Edits are in this view only. Download before leaving. Review generated code before running.')
   }else if(kind==='xlsx'){
    if(!data.every(r=>Array.isArray(r)&&r.length<=26))return false
@@ -3741,7 +3730,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='98',account=$('account')
+ const build='99',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
@@ -4547,7 +4536,8 @@ body.workPreview61 main{margin-right:min(51vw,840px)}
 </style>
 <script src="site-assets75.js?v=92"></script>
 <script src="design76.js?v=68"></script>
-<script src="work-actions61.js?v=98"></script>
+<script src="app-preview106.js?v=99"></script>
+<script src="work-actions61.js?v=99"></script>
 
 <style>
 #quick45 .modelActions62{display:flex;flex-direction:column;gap:3px;padding:6px 0 8px;margin:0 0 6px;width:100%;border-bottom:1px solid var(--line)}

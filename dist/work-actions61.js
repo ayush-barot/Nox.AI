@@ -66,28 +66,13 @@
    if(!object||Array.isArray(object)||typeof object['index.html']!=='string')return null
    const entries=Object.entries(object)
    if(entries.length>30||entries.some(([p,v])=>typeof v!=='string'||!/^([a-z0-9_-]+\/)*[a-z0-9_-][a-z0-9_.-]*\.(?:html|css|js|json|md|txt|svg|ts|jsx|tsx)$/i.test(p)||p.includes('..')))return null
-   const t=document.createElement('template');t.innerHTML=object['index.html']
-   for(const node of t.content.querySelectorAll('script[src],link[href]')){
-    const path=(node.getAttribute('src')||node.getAttribute('href')||'').replace(/^\.\//,'')
-    const value=Object.hasOwn(object,path)?object[path]:null
-    if(value===null||node.tagName==='SCRIPT'&&!/\.js$/i.test(path)||node.tagName==='LINK'&&!/\.css$/i.test(path)){node.remove();continue}
-    const replacement=document.createElement(node.tagName==='SCRIPT'?'script':'style')
-    replacement.textContent=value.replace(/<\/(script|style)/gi,'<\\/$1')
-    if(node.type==='module')replacement.type='module'
-    node.replaceWith(replacement)
-   }
-   const template='<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>'+t.innerHTML+'</body></html>'
-   // App files can contain a complete page or fragment. Do not expose a backend
-   // in this local preview; the existing explicit private deploy remains separate.
-   const result=html(template)
-   if(result)result.title='Web app preview'
-   return result
+   return {kind:'app',title:'Local app preview',files:entries}
   }catch{return null}
  }
  function findArtifact(q,reply,allowAny=false){
   if(!reply||reply.role!=='assistant'||reply.interrupted)return null
   const pos=active.indexOf(reply),kind=classify(q,pos>=2?active[pos-2]:undefined)
-  if(kind==='app'||Nox41.intent(q)==='app'){const a=app(reply.content);if(a)return a}
+  if(kind==='app'||Nox41.intent(q)==='app'){const a=app(reply.content);if(a)return {...a,reply,query:q}}
   if(kind==='site'||allowAny){const a=html(reply.content);if(a)return {...a,reply,query:q}}
   const docKind=Nox41.intent(q)
   if(['pdf','docx','xlsx','pptx'].includes(docKind))return {kind:'document',title:({pdf:'PDF document',docx:'Word document',xlsx:'Spreadsheet',pptx:'Presentation'})[docKind],query:q,reply}
@@ -463,6 +448,7 @@
   input.focus()
  }
  function open(item){
+  if(item?.kind==='app'){if(surface.open)surface.close();window.NoxApp106?.open(item.files);return}
   if(current!==item)photoController75?.abort();item=item.reply&&localDrafts89.get(item.reply)||restoreSaved90(item);current=item;owner=active;title.textContent=item.title||'Work preview'
   controls.hidden=false;previewButton.hidden=codeButton.hidden=downloadButton.hidden=zipButton.hidden=item.kind!=='html'
   photosButton.hidden=item.kind!=='html'||!NoxSite75.slots(item.code).length;fullButton.hidden=refineButton.hidden=checksButton.hidden=viewport76.hidden=designButton.hidden=gitButton.hidden=item.kind!=='html';viewport76.value='auto';surface.classList.remove('full75');exitFull75.hidden=true;close.hidden=false
