@@ -29,7 +29,7 @@
   let memoryRecall=false;try{memoryRecall=localStorage.getItem(ns+'recall41')==='yes'}catch{}
   return {format:'nox-local-privacy-report',version:1,workspace:business?'Business':'Personal',generatedAt:new Date().toISOString(),
    categories,drafts,usage,performance,backupBytes:categories.reduce((n,r)=>n+r.bytes,0),cloudSession:!!cloudAccess,
-   cloudChatEligible:!!(cloudEligible()&&cloudAccess&&cloudConsent),memoryRecall,temporaryChat:!!temporary}
+   cloudChatEligible:!!(cloudEligible()&&cloudAccess&&cloudConsent),cloudImageConsent:!!refreshImageConsent116(),memoryRecall,temporaryChat:!!temporary}
  }
  const box=make('dialog');box.id='privacyDialog69';box.setAttribute('aria-label','Local data overview')
  const close=button('Close',()=>box.close(),box);close.className='close';make('h2','Local data overview',box)
@@ -64,12 +64,15 @@
   make('p',report.cloudSession?'Cloud AI session connected.':'No active cloud AI session.',content)
   make('p',report.temporaryChat?'Temporary chat: regular chat history and draft saving are excluded.':report.cloudChatEligible?'Current chat is eligible for cloud text requests.':'Current chat is not eligible for ordinary cloud text requests.',content)
   make('p','Using cloud AI, images, web research or connected apps can send the needed inputs to their respective providers. Local AI may download model files. Encrypted sync is a separate opt-in setting.',content).className='note69'
+  make('p','Remembered Cloudflare image generation and editing permission: '+(report.cloudImageConsent?'on':'off')+'.',content)
+  make('p','Revoking asks again before a future cloud image request. Existing images and current local edits are kept. Explicit one-off website photo confirmations and vision consent are separate.',content).className='note69'
   make('p','Matching saved-memory sharing: '+(report.memoryRecall?'enabled by your preference (only when applicable)':'off')+'.',content)
   const actions=make('div','',content);actions.className='actions69'
   button('Refresh counts',()=>render(),actions)
   button('Download metadata report',()=>download(collect()),actions)
   button('Open Backup & restore',()=>{box.close();by('transferButton').click()},actions)
   button('Manage saved memories',()=>{box.close();by('prefs').click()},actions)
+  if(report.cloudImageConsent)button('Revoke cloud image permission',()=>{if(busy||reading){render('Finish the current task before revoking.');return}if(setImageConsent116(false)){imageNoticeText35('');render('Cloud image permission revoked. Existing images unchanged.')}else render('Could not revoke image permission. Review current status and try again.')},actions)
   button('Clear regular drafts in this tab',clearDrafts,actions)
   const status=make('p',message,content);status.setAttribute('role','status')
  }

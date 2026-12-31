@@ -1,12 +1,18 @@
 /* In-chat image pipeline. No separate generator screen. */
 let imageRefs35=[],refUrls35=[],imageConsent35=false;
-try{imageConsent35=localStorage.getItem('nox.image.consent35')==='yes'}catch{}
+function refreshImageConsent116(){try{imageConsent35=localStorage.getItem('nox.image.consent35')==='yes'}catch{imageConsent35=false}return imageConsent35}
+function setImageConsent116(allow){
+ try{if(allow)localStorage.setItem('nox.image.consent35','yes');else localStorage.removeItem('nox.image.consent35')}catch{return false}
+ return refreshImageConsent116()===!!allow
+}
+refreshImageConsent116()
+window.addEventListener?.('storage',refreshImageConsent116)
 function imageDb32(){return new Promise((resolve,reject)=>{const r=indexedDB.open('nox-generated-images-v32',1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('images'))r.result.createObjectStore('images')};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
 async function imagePut32(id,blob){const db=await imageDb32();try{await new Promise((resolve,reject)=>{const tx=db.transaction('images','readwrite');tx.objectStore('images').put(blob,id);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error)})}finally{db.close()}}
 async function imageGet32(id){const db=await imageDb32();try{return await new Promise((resolve,reject)=>{const r=db.transaction('images','readonly').objectStore('images').get(id);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}finally{db.close()}}
 function imageNoticeText35(text,allow=false){
  const box=$('imageNotice35');box.replaceChildren();box.hidden=!text;if(!text)return;box.append(document.createTextNode(text));
- if(allow){const b=add('button','Allow cloud image processing',box);b.type='button';b.onclick=()=>{imageConsent35=true;try{localStorage.setItem('nox.image.consent35','yes')}catch{}imageNoticeText35('Cloud image processing enabled.');document.querySelector('form').requestSubmit()}}
+ if(allow){const b=add('button','Allow cloud image processing',box);b.type='button';b.onclick=()=>{if(!setImageConsent116(true)){imageNoticeText35('Could not save image permission. Your draft is unchanged.',true);return}imageNoticeText35('Cloud image processing enabled.');document.querySelector('form').requestSubmit()}}
 }
 function updateRefs35(){
  const box=$('imageRefs35');if(!box)return;for(const u of refUrls35)URL.revokeObjectURL(u);refUrls35=[];box.replaceChildren();box.hidden=!imageRefs35.length;
@@ -653,7 +659,7 @@ function initImages35(){
  .imageMenu37 button:hover,.imageMenu37 button:focus-visible{background:#8883}
  #editor36 select,#editor36 button{font:inherit;color:inherit;background:#ffffff10;border:1px solid #ffffff25;padding:6px 8px;border-radius:9px;width:auto;cursor:pointer}
  #editor36 option{color:white;background:#20242b}
- #editor36{width:min(510px,94vw);box-sizing:border-box;background:#191b20;color:#f2f4fa;border:1px solid #ffffff25;border-radius:22px;padding:20px;font:14px system-ui}
+ #editor36{width:min(510px,94vw);box-sizing:border-box;color-scheme:dark;background:#191b20;color:#f2f4fa;border:1px solid #ffffff25;border-radius:22px;padding:20px;font:14px system-ui}
  #editor36::backdrop{background:#000a}
  #editor36 header,#editor36 section,#editor36 label{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:12px 0;position:static;width:auto;height:auto;background:none;padding:0}
  #editor36 canvas{display:block;max-width:100%;max-height:40vh;margin:auto;border-radius:6px}
@@ -662,7 +668,9 @@ function initImages35(){
  #editor36 button[aria-pressed=true]{border-color:#93bfff;background:#274362}
  #editor36 .coverFields115{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
  #editor36 .coverFields115 label{display:block;margin:0}
- #editor36 .coverFields115 input{box-sizing:border-box;width:100%;min-width:0}
+ #editor36 .coverFields115 input{box-sizing:border-box;width:100%;min-width:0;background:#252a34!important;color:#f2f4fa!important;-webkit-text-fill-color:#f2f4fa;border:1px solid #637087;border-radius:10px;padding:9px}
+ #editor36 small,#editor36 summary{color:#bdc9dc!important}
+ #editor36 :is(button,input,select,summary):focus-visible{outline:2px solid #a6c9ff;outline-offset:2px}
  @media(max-width:700px){#editor36[open]{position:fixed!important;inset:var(--phoneY,0px) 0 auto!important;width:100%!important;height:var(--phoneH,100dvh)!important;max-width:none!important;max-height:none!important;margin:0!important;border:0!important;border-radius:0!important;overflow:auto;padding:calc(12px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom))}#editor36 canvas{max-height:min(40vh,calc(var(--phoneH,100dvh)*.4))}#editor36 button,#editor36 select{min-height:44px;font-size:16px}}
  `,document.head);
 }
@@ -705,7 +713,7 @@ async function edit36(blob){
   if(!dialog.open)return;
   const preview=await bitmap35(blob,800);
   const head=add('header','',dialog);add('strong','Adjust photo',head);
-  const size=add('small','',head),frame=add('div','',dialog),tools=add('section','',dialog);
+  const size=add('small','',head),frame=add('div','',dialog),tools=add('section','',dialog);frame.tabIndex=-1;frame.setAttribute('aria-label','Adjusted photo preview')
   const crop=add('select','',tools);crop.setAttribute('aria-label','Center crop');
   for(const [v,t] of [[0,'Original'],[1,'Square'],[.75,'Portrait 3:4'],[4/3,'Landscape 4:3'],[9/16,'Story 9:16']])crop.add(new Option(t,v));
   const initial={turn:0,flip:false,ratio:0,brightness:100,contrast:100};
@@ -727,6 +735,7 @@ async function edit36(blob){
    const line=add('label',label,fields),input=add('input','',line)
    Object.assign(input,{type:'number',min:0,max:100,step:1,value});input.setAttribute('aria-label',label);numbers[key]=input
   }
+  action(exact,'View photo',()=>{frame.focus({preventScroll:true});frame.scrollIntoView({block:'start',inline:'nearest',behavior:'auto'})})
   action(exact,'Add exact cover',()=>{
    if(drawing)return
    const [x,y,w,h]=['x','y','w','h'].map(k=>Number(numbers[k].value))

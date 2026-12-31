@@ -33,11 +33,15 @@ with sync_playwright() as p:
   if width<700:
    rect=d.bounding_box();assert abs(rect['height']-844)<3 and abs(rect['width']-390)<3,rect
   d.get_by_text('Precise cover rectangle',exact=False).click()
+  assert d.get_by_label('Left %',exact=True).evaluate('(e)=>getComputedStyle(e).color')=='rgb(242, 244, 250)'
+  assert d.get_by_label('Left %',exact=True).evaluate('(e)=>getComputedStyle(e).backgroundColor')=='rgb(37, 42, 52)'
   for k,v in [('Left %','20'),('Top %','20'),('Width %','20'),('Height %','30')]:d.get_by_label(k,exact=True).fill(v)
   d.get_by_label('Width %',exact=True).fill('95');d.get_by_role('button',name='Add exact cover').click()
   expect(d.locator('small[role=status]')).to_contain_text('entirely inside')
   d.get_by_label('Width %',exact=True).fill('20');d.get_by_role('button',name='Add exact cover').click()
   expect(d.locator('small[role=status]')).to_contain_text('1 opaque cover')
+  d.get_by_role('button',name='View photo').click()
+  assert page.evaluate("document.activeElement.getAttribute('aria-label')")=='Adjusted photo preview'
   def download():
    with page.expect_download() as dl:d.get_by_role('button',name='Save copy').click()
    return Image.open(dl.value.path()).convert('RGBA')
