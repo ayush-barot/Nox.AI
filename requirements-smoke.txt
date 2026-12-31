@@ -1,0 +1,3 @@
+# Browser fixtures only; no model, provider token, production data or deployment.
+playwright==1.62.0
+Pillow==13.0.0
