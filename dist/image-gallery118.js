@@ -1,0 +1,126 @@
+/* Browse saved, account-scoped images. No provider request, deletion or raw DB enumeration. */
+;(()=>{
+ const by=id=>document.getElementById(id),uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i
+ const make=(tag,text='',parent)=>{const el=document.createElement(tag);el.textContent=text;parent?.append(el);return el}
+ const button=(name,fn,parent)=>{const b=make('button',name,parent);b.type='button';b.onclick=fn;return b}
+ const D=make('dialog','',document.body);D.id='imageGallery118';D.setAttribute('aria-label','Saved images')
+ const head=make('header','',D),heading=make('h2','Saved images',head)
+ button('Close',()=>D.close(),head)
+ const desc=make('p','Browse images from saved chats in this workspace. Only images available on this browser can be opened or downloaded.',D)
+ const controls=make('div','',D);controls.className='galleryControls118'
+ const search=make('input','',controls);search.type='search';search.placeholder='Search chat or project';search.setAttribute('aria-label','Search saved images')
+ const filter=make('select','',controls);filter.setAttribute('aria-label','Image source')
+ for(const [v,label] of [['','All sources'],['Generated','Generated'],['Reference','Reference'],['Website','Website photos']])filter.add(new Option(label,v))
+ const create=button('Create an image',()=>{
+  if(busy||reading||temporary)return
+  if(by('q').value.trim()||doc||imageRefs35.length){status.textContent='Your current draft or attachments are still open. Send or clear them first.';return}
+  D.close();if(mobile())sidebar(true);draft('Create an image of ')
+ },D);create.className='primary'
+ const status=make('p','',D);status.setAttribute('role','status')
+ const grid=make('div','',D);grid.className='galleryGrid118'
+ const pager=make('nav','',D);pager.setAttribute('aria-label','Image gallery pages')
+ const previous=button('Previous',()=>{page--;render()},pager),next=button('Next',()=>{page++;render()},pager)
+ let urls=[],page=0,revision=0
+ const purge=()=>{for(const u of urls)URL.revokeObjectURL(u);urls=[]}
+ D.addEventListener('close',()=>{if(!D.open){revision++;purge();grid.replaceChildren()}})
+ const visual=make('dialog','',document.body);visual.id='imageGalleryView118';visual.setAttribute('aria-label','Saved image preview')
+ const visualHead=make('header','',visual),visualTitle=make('h2','Image',visualHead)
+ button('Close preview',()=>visual.close(),visualHead)
+ const full=make('img','',visual);full.alt='Saved image preview';let fullURL=''
+ visual.addEventListener('close',()=>{if(visual.open)return;if(fullURL)URL.revokeObjectURL(fullURL);fullURL='';full.removeAttribute('src')})
+ function view(blob,item){if(fullURL)URL.revokeObjectURL(fullURL);fullURL=URL.createObjectURL(blob);visualTitle.textContent=item.kind+' image';full.src=fullURL;visual.showModal()}
+ function collect(){
+  const map=new Map(),priority={Generated:3,Website:2,Reference:1}
+  const add=(id,kind,chat)=>{
+   if(typeof id!=='string'||!uuid.test(id))return
+   const info=meta(chat),title=String(info.title||info.content||'Saved chat').slice(0,150),project=String(info.project||'').slice(0,100)
+   const old=map.get(id)
+   if(!old||priority[kind]>priority[old.kind])map.set(id,{id,kind,chat,title,project,archived:!!info.archived})
+  }
+  for(const chat of chats)for(const m of [...chat].reverse()){
+   for(const id of Array.isArray(m.imageIds)?m.imageIds:[])add(id,'Generated',chat)
+   add(m.imageId,'Generated',chat)
+   for(const id of Array.isArray(m.imageRefs)?m.imageRefs:[])add(id,'Reference',chat)
+   for(const id of NoxSite75.ids(m))add(id,'Website',chat)
+  }
+  return [...map.values()]
+ }
+ function attach(blob,item){
+  if(busy||reading||temporary)return
+  if(doc){status.textContent='A document is already attached. Remove it before attaching an image.';return}
+  if(imageRefs35.some(r=>r.id===item.id)){status.textContent='This image is already attached to your current draft.';return}
+  if(imageRefs35.length>=4){status.textContent='Your draft already has four reference images. Remove one first.';return}
+  imageRefs35.push({id:item.id,blob,name:item.kind+' image'});updateRefs35()
+  D.close();if(mobile())sidebar(true);$('q').focus();notice('Saved image attached. Send only when ready.')
+ }
+ function adjust(blob){
+  if(busy||reading||temporary)return
+  if(doc||imageRefs35.length){status.textContent='Keep your existing attachments safe: remove them before opening Adjust photo.';return}
+  D.close();edit36(blob)
+ }
+ function openChatFor(item){
+  if(!chats.includes(item.chat)){status.textContent='This chat is no longer saved. Refresh the gallery.';return}
+  if(active!==item.chat){
+   if(!allowSwitch50())return
+   if(!openChat(item.chat))return
+   group=meta(item.chat).project||'';archived=!!meta(item.chat).archived;buttons()
+  }
+  D.close();if(mobile())sidebar(true)
+ }
+ async function render(){
+  const ticket=++revision;purge();grid.replaceChildren()
+  const q=search.value.trim().toLowerCase(),kind=filter.value,found=collect().filter(x=>(!kind||x.kind===kind)&&(!q||(x.title+' '+x.project+' '+x.kind).toLowerCase().includes(q)))
+  const size=12,last=Math.max(0,Math.ceil(found.length/size)-1);page=Math.max(0,Math.min(last,page))
+  previous.disabled=page===0;next.disabled=page===last
+  status.textContent=found.length?found.length+' saved image'+(found.length===1?'':'s')+' · Page '+(page+1)+' of '+(last+1):'No saved images match this view. Create an image or attach a photo in a saved chat.'
+  const work=[]
+  for(const item of found.slice(page*size,page*size+size)){
+   const card=make('section','',grid);card.className='galleryCard118'
+   const place=make('div','Loading image…',card);place.className='galleryPhoto118'
+   const label=make('strong',item.kind,card);make('p',item.title,card).className='galleryTitle118';make('small',(item.project||'General')+(item.archived?' · Archived':''),card)
+   const bar=make('div','',card);bar.className='galleryActions118';button('Open chat',()=>openChatFor(item),bar)
+   work.push({item,place,bar})
+  }
+  // Three concurrent reads, bounded page. A changed filter closes old object URLs.
+  for(let i=0;i<work.length;i+=3){
+   await Promise.all(work.slice(i,i+3).map(async({item,place,bar})=>{
+    let blob
+    try{blob=await imageGet32(item.id)}catch{}
+    if(ticket!==revision||!D.open)return
+    if(!(blob instanceof Blob)||!/^image\/(png|jpeg|gif|webp)$/.test(blob.type)){place.textContent='Image unavailable on this device';return}
+    const u=URL.createObjectURL(blob);urls.push(u)
+    place.replaceChildren();const thumb=button('',()=>view(blob,item),place);thumb.setAttribute('aria-label','View '+item.kind.toLowerCase()+' image')
+    const img=make('img','',thumb);img.alt=item.kind+' image';img.loading='lazy';img.src=u
+    img.onerror=()=>{if(ticket===revision){thumb.remove();place.textContent='Image could not be decoded'}}
+    button('Download',()=>downloadImage35(blob,item.id),bar)
+    button('Adjust copy',()=>adjust(blob),bar)
+    button('Use as reference',()=>attach(blob,item),bar)
+   }))
+  }
+ }
+ function open(){
+  if(busy||reading)return notice('Finish the current task first.')
+  if(temporary)return notice('Leave temporary chat to browse saved images.')
+  for(const id of ['lib','imageStudio'])if(by(id)?.open)by(id).close()
+  search.value='';filter.value='';page=0
+  if(!D.open)D.showModal();render()
+ }
+ search.oninput=filter.onchange=()=>{page=0;render()}
+ const launch=button('Saved images',open);launch.id='savedImages118';launch.className='item';by('library').after(launch)
+ button('Saved images',open,by('lib'))
+ if(by('imageStudio'))button('Saved images',open,by('imageStudio'))
+ const style=make('style','',document.head);style.textContent=`
+ #imageGallery118,#imageGalleryView118{width:min(900px,94vw);max-height:90dvh;box-sizing:border-box;overflow:auto}
+ #imageGallery118 header,#imageGalleryView118 header{position:sticky;top:0;background:var(--card);z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 0}
+ #imageGallery118 h2,#imageGalleryView118 h2{margin:0;font-size:22px}#imageGallery118 button,#imageGalleryView118 button{min-height:44px;border-radius:10px}
+ .galleryControls118{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:8px;margin:8px 0}.galleryControls118 input,.galleryControls118 select{width:100%;min-width:0;min-height:44px;font-size:16px;box-sizing:border-box}
+ .galleryGrid118{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.galleryCard118{border:1px solid var(--line);border-radius:14px;padding:9px;min-width:0;background:var(--panel)}
+ .galleryPhoto118{aspect-ratio:1.25;display:flex;align-items:center;justify-content:center;text-align:center;background:var(--hover);border-radius:9px;overflow:hidden;padding:5px;box-sizing:border-box;color:var(--muted)}
+ .galleryPhoto118>button{padding:0;width:100%;height:100%;display:block}.galleryPhoto118 img{width:100%;height:100%;object-fit:contain;display:block}
+ .galleryCard118 strong,.galleryCard118 small{display:block;margin:5px 0}.galleryTitle118{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:4px 0}
+ .galleryActions118{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:8px}.galleryActions118 button{border:1px solid var(--line);padding:4px;font-size:12px;white-space:normal}
+ #imageGallery118 nav{display:flex;justify-content:space-between;margin-top:12px}#imageGalleryView118 img{max-height:75dvh;max-width:100%;object-fit:contain;display:block;margin:auto}
+ @media(max-width:700px){#imageGallery118[open],#imageGalleryView118[open]{position:fixed;inset:var(--phoneY,0px) 0 auto;width:100%;max-width:none;height:var(--phoneH,100dvh);max-height:none;margin:0;border:0;border-radius:0;padding:calc(12px + env(safe-area-inset-top)) 12px calc(14px + env(safe-area-inset-bottom))}.galleryGrid118{grid-template-columns:repeat(2,minmax(0,1fr))}.galleryCard118{padding:7px}.galleryActions118 button{font-size:12px;min-height:44px}}
+ `
+ window.NoxImageGallery118={open}
+})()

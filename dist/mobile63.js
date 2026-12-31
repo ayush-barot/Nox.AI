@@ -18,7 +18,7 @@
  const tools=[
  ['Projects','projects','Your project folders and chats'],['Space','spaceBtn21','Files, workspaces and projects'],
  ['Plugins','pluginsBtn21','Discover tools and skills'],['Library','library','Saved files and excerpts'],
- ['Canvas','canvas','Edit text and HTML'],['Models','refresh','Manage available models'],['Images',null,'Create an image in chat'],
+ ['Canvas','canvas','Edit text and HTML'],['Models','refresh','Manage available models'],['Images',null,'Create and browse saved images'],
  ['Search','searchToggle','Find chats, projects and files'],['Scheduled',null,'Tasks and reminders'],
  ['Research',null,'Explore research tools'],['Sites',null,'Private app previews'],['Settings','settings','Account and preferences']
  ]
@@ -74,7 +74,7 @@
   const t=tools.find(t=>t[0]===name);if(!t)return
   if(name==='Search'){sidebar(false);by('searchToggle').click();return}
   if(t[1]){by(t[1])?.click();return}
-  if(name==='Images'){if(!busy&&!reading){sidebar(true);const q=by('q');if(q.value.trim()){notice('Send or clear your existing draft first.');return}draft('Create an image of ') }return}
+  if(name==='Images'){if(!busy&&!reading)window.NoxImageGallery118?.open();return}
   const label={Scheduled:'Scheduled',Research:'Deep research',Sites:'Sites'}[name]
   by('more21').click();const target=[...by('moreMobile59').querySelectorAll('button')].find(b=>b.textContent.trim()===label);if(target)target.click()
  }

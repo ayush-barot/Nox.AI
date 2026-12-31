@@ -2254,6 +2254,7 @@ function item(parent,label,key,action){
 }
 const go=id=>()=>$(id).click()
 const links=[
+ ['Saved images','images',()=>window.NoxImageGallery118?.open()],
  ['Sites','sites','AI website builder'],
  ['Scheduled','scheduled','Tasks & prompt queue'],['Maps','maps',()=>$('map21').showModal()],
  ['Deep research','deep','Deep research workspace']
@@ -3800,7 +3801,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='110',account=$('account')
+ const build='111',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
@@ -4708,7 +4709,7 @@ body.workPreview61 main{margin-right:min(51vw,840px)}
 </style>
 <script src="workspace62.js?v=78"></script>
 
-<script src="mobile63.js?v=106"></script>
+<script src="mobile63.js?v=111"></script>
 
 <script src="usage65.js?v=57"></script>
 
@@ -4861,3 +4862,5 @@ body.workPreview61 main{margin-right:min(51vw,840px)}
 .pluginOverview85{border:1px solid var(--line);padding:10px 12px;border-radius:12px;margin:12px 0;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.pluginOverview85 button{min-height:38px}.pluginStatus62[data-state="Connected"]{color:#2fa976;font-weight:700}.metadataPick85{border:1px solid var(--line);border-radius:12px;padding:10px;min-width:0}.metadataPick85 label{display:flex!important;align-items:flex-start;gap:9px;padding:8px 0;overflow-wrap:anywhere}.metadataPick85 input[type=checkbox]{width:18px!important;height:18px!important;flex:0 0 18px;margin:3px 0!important}.metadataPick85 label span{min-width:0}.metadataPick85 button{min-height:44px}
 </style>
 <script src="plugin-center85.js?v=77"></script>
+
+<script src="image-gallery118.js?v=111"></script>
