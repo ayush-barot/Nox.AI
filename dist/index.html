@@ -965,10 +965,20 @@ $('ragAll').onclick=()=>{
 }
 initImages35();
 
+// Touch keyboards do not always offer Shift+Return. Keep the existing
+// desktop/phone-frame Enter-to-send default and allow an explicit mobile choice.
+const returnKey114=ns+'mobile57.returnKey'
+function returnNewline114(){try{return localStorage.getItem(returnKey114)==='newline'}catch{return false}}
+function syncReturn114(){ $('q').setAttribute('enterkeyhint',mobile()&&returnNewline114()?'enter':'send') }
+function setReturn114(value){try{localStorage.setItem(returnKey114,value?'newline':'send');syncReturn114();return true}catch{return false}}
+syncReturn114()
+matchMedia('(max-width:700px)').addEventListener('change',syncReturn114)
+window.addEventListener('storage',syncReturn114)
 $('q').onkeydown=e=>{
  // The phone preview has a desktop keyboard too. Plain Return sends;
  // Shift+Return is the explicit newline, including on hardware keyboards.
  if(e.key!=='Enter'||e.shiftKey||e.isComposing||e.keyCode===229)return
+ if(mobile()&&returnNewline114()&&!e.ctrlKey&&!e.metaKey)return
  e.preventDefault()
  if(e.repeat||busy||reading||preparing||!$('q').value.trim())return
  $('q').form.requestSubmit()
@@ -3789,7 +3799,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='106',account=$('account')
+ const build='107',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
@@ -4275,6 +4285,10 @@ form #mode45:not([hidden]){display:flex;align-items:center;width:fit-content;bor
    section();existing('Home background')
   }else if(key==='prefs'){
    link('prefs','Reply language & memory')
+   const row114=node(group,'label','row57');node(row114,'span','name57','Return key adds new line')
+   const box114=node(row114,'input');box114.type='checkbox';box114.setAttribute('role','switch');box114.setAttribute('aria-label','Return key adds new line');box114.checked=returnNewline114()
+   box114.onchange=()=>{if(!setReturn114(box114.checked)){box114.checked=returnNewline114();note('Could not save keyboard preference.')}}
+   note('On mobile, enable this to insert a line break with Return and use the Send button. Hardware Ctrl/Command + Return still sends. Default: Return sends. Desktop is unchanged.')
    note('Manage how Nox responds and what it remembers in this workspace.')
   }else if(key==='voice'){
    voiceSelect('Language','language');voiceSelect('Speaking speed','rate46')
