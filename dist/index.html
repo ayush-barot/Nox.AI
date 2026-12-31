@@ -2653,6 +2653,14 @@ function merge46(local,remote,base={}){
  return merged
 }
 
+// Manual cloud transfer shares the conservative merge rules of live sync.
+// Existing chat IDs and record revisions must never be silently overwritten.
+function manualSyncPlan102(storage,prefix,selected,local,remote){
+ const merged=merge46(local,remote)
+ const entries=selected.filter(k=>JSON.stringify(local[k])!==JSON.stringify(merged[k])).map(k=>({key:prefix+k,old:storage.getItem(prefix+k),next:k==='canvas'?merged[k]:JSON.stringify(merged[k]),added:1}))
+ return {merged,entries}
+}
+
 window.Nox41=(()=>{
  const el=(p,t,s='')=>add(t,s,p)
  function control(p,label,fn){
@@ -2671,7 +2679,7 @@ window.Nox41=(()=>{
  }
  const space=business?'Business':'Personal'
  const sync=panel('Private cloud sync'),s=sync.d
- el(s,'p','Transfer projects, saved chats, memories and Canvas files between devices. Images and original uploads stay local. Use the same secret on both devices. Lost secrets cannot be recovered.')
+ el(s,'p','Transfer projects, saved chats, memories and Canvas files between devices. Images and original uploads stay local. Use a unique passphrase; anyone with that passphrase and a signed-in Nox account could locate and decrypt its snapshot. Lost secrets cannot be recovered.')
  const secret=field(s,'Sync passphrase (16+ characters)','password')
  const utf=new TextEncoder(),bytes=n=>crypto.getRandomValues(new Uint8Array(n))
  const encode=a=>{let v='';for(let i=0;i<a.length;i+=16384)v+=String.fromCharCode(...a.subarray(i,i+16384));return btoa(v)}
@@ -2692,10 +2700,13 @@ window.Nox41=(()=>{
   useProfile68(pagesOpt68.checked)
  }
  async function rpc(op,id,extra={}){
-  const r=await fetch('/api/chat',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json','x-nox-session-action':'sync'},body:JSON.stringify({op,id,...extra}),signal:AbortSignal.timeout(35000)})
-  const value=await r.json()
-  if(!r.ok)throw Error(value.error||'Sync unavailable')
-  return value
+  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),35000)
+  try{
+   const r=await fetch('/api/chat',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json','x-nox-session-action':'sync'},body:JSON.stringify({op,id,...extra}),signal:ctrl.signal})
+   const value=await r.json()
+   if(!r.ok)throw Error(value.error||'Sync unavailable')
+   return value
+  }finally{clearTimeout(timer)}
  }
  let working=false
  async function transfer(write){
@@ -2704,33 +2715,43 @@ window.Nox41=(()=>{
   if(secret.value.length<16||!secret.value.trim())throw Error('Use at least 16 characters, ideally a unique random passphrase.')
   working=true
   try{
-   const pass=secret.value
+   const pass=secret.value,withPages=pagesOpt68.checked
+   const valid=()=>s.open&&secret.value===pass&&pagesOpt68.checked===withPages&&!temporary&&!busy&&!reading
    sync.status.textContent='Reading private storage…'
-   const withPages=pagesOpt68.checked;useProfile68(withPages);const {id,key}=await identity(pass,withPages),remote=await rpc('read',id)
-   if(!s.open||secret.value!==pass)return
-   let plan=[]
+   useProfile68(withPages);const {id,key}=await identity(pass,withPages)
+   if(!valid())return
+   const remote=await rpc('read',id)
+   if(!valid())return
+   let source={}
    if(!remote.empty){
+    if(!remote.etag)throw Error('Missing cloud revision. Nothing changed.')
     const raw=decode(remote.data)
     const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:raw.slice(0,12)},key,raw.slice(12))
     const snapshot=NoxBackup.validate(JSON.parse(new TextDecoder().decode(plain)),space)
     if(Object.keys(snapshot.data).some(k=>!keys.includes(k)))throw Error('Snapshot uses a different workspace profile. Nothing changed.')
-    plan=NoxBackup.plan(localStorage,space,snapshot,keys)
+    source=snapshot.data
    }
-   if(!s.open||secret.value!==pass)return
+   if(!valid())return
+   const local=local46(),baseline=signature46(local)
+   if(JSON.stringify(chats)!==JSON.stringify(local.nox||[]))throw Error('Chats changed in another tab. Reopen Nox to review.')
+   const {merged,entries}=manualSyncPlan102(localStorage,ns,keys,local,source)
+   if(Object.keys(merged).length)NoxBackup.validate({format:'nox-workspace',version:1,space,data:merged},space)
    if(!write){
     if(remote.empty)throw Error('No snapshot found for this passphrase.')
-    const n=plan.reduce((sum,v)=>sum+v.added,0)
-    if(!n){sync.status.textContent='No new items to merge.';return}
-    if(!confirm('Merge '+n+' new items into '+space+' and reload? Existing entries stay. Unsaved drafts may be lost.'))return
-    NoxBackup.commit(localStorage,plan);location.reload();return
+    if(!entries.length){sync.status.textContent='No new items to merge.';return}
+    if(!confirm('Merge new items and safe chat extensions across '+entries.length+' '+space+' data categories and reload? Conflicting edits will not be overwritten. Unsaved drafts may be lost.'))return
+    if(!valid()||signature46(local46())!==baseline)throw Error('Local data changed. Review sync again.')
+    NoxBackup.commit(localStorage,entries);location.reload();return
    }
-   if(plan.some(v=>v.added))throw Error('Cloud has items missing here. Merge before uploading.')
+   if(entries.length)throw Error('Cloud has new items or newer chat turns. Merge before uploading.')
    const snapshot=NoxBackup.capture(localStorage,space,keys)
-   if(!confirm('Upload encrypted '+space+(withPages?' text data and saved Space Pages':' text data')+' to private storage? '+(remote.empty?'Creates a new snapshot.':'Replaces the snapshot for this passphrase with current local versions.')))return
+   if(!confirm('Upload encrypted '+space+(withPages?' text data and saved Space Pages':' text data')+' to private storage? '+(remote.empty?'Creates a new snapshot.':'Updates the snapshot for this passphrase after checking for conflicts.')))return
    const iv=bytes(12),cipher=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,utf.encode(JSON.stringify(snapshot))))
    if(cipher.length>2249900)throw Error('Snapshot exceeds 2.24 MB. Use ZIP export.')
-   await rpc('write',id,{data:encode(new Uint8Array([...iv,...cipher])),etag:remote.etag||''})
-   sync.status.textContent='Encrypted snapshot saved. On another device choose Merge from cloud.'
+   if(!valid()||signature46(local46())!==baseline)throw Error('Local data changed. Review sync again before uploading.')
+   const result=await rpc('write',id,{data:encode(new Uint8Array([...iv,...cipher])),etag:remote.etag||''})
+   if(!result.etag)throw Error('Cloud did not confirm the saved revision. Review before retrying.')
+   if(valid())sync.status.textContent='Encrypted snapshot saved. On another device choose Merge from cloud.'
   }finally{working=false}
  }
  control(s,'Save to cloud',()=>transfer(true))
@@ -3662,7 +3683,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='94',account=$('account')
+ const build='95',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
