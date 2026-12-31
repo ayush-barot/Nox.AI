@@ -212,43 +212,73 @@
  // HTML provides strong evidence, and the whole file is one exact reversible
  // JSON string escape layer. Never replace individual slashes globally.
  function decode109(text){
-  if(typeof text!=='string'||text.length>100000||/[\r\n]/.test(text)||!text.includes('\\n'))return null
+  if(typeof text!=='string'||text.length>100000||/[\r\n]/.test(text)||(!text.includes('\\n')&&!text.includes('\\"')))return null
   try{
    const decoded=JSON.parse('"'+text+'"')
    return typeof decoded==='string'&&decoded!==text&&JSON.stringify(decoded).slice(1,-1)===text?decoded:null
   }catch{return null}
  }
  function htmlEvidence109(raw,decoded){
-  return /^(?:\s)*(?:<!doctype\s+html\b|<html\b)/i.test(decoded)&&/<\/html\s*>\s*$/i.test(decoded)&&
-   (raw.match(/>\\n\s*</g)||[]).length>=2&&/\b(?:id|href|src|lang|class)\s*=\\["]/i.test(raw)&&
-   /\b(?:id|href|src|lang|class)\s*="/i.test(decoded)
+  if(!/^\s*(?:<!doctype\s+html\b|<html\b)/i.test(decoded)||!/<\/html\s*>\s*$/i.test(decoded))return false
+  // Compact HTML has no line breaks, but repeatedly escaped attribute
+  // delimiters are invalid HTML source, not legitimate JS string escapes.
+  const attrs=[...raw.matchAll(/\b(id|href|src|lang|class|rel|charset)\s*=\\"([^"\\]{1,180})\\"/gi)]
+  if(!attrs.length)return false
+  const before=document.createElement('template'),after=document.createElement('template');before.innerHTML=raw;after.innerHTML=decoded
+  let confirmed=0
+  for(const m of attrs.slice(0,50)){const name=m[1].toLowerCase(),value=m[2];if([...after.content.querySelectorAll('['+name+']')].some(n=>n.getAttribute(name)===value)&&![...before.content.querySelectorAll('['+name+']')].some(n=>n.getAttribute(name)===value))confirmed++;if(confirmed>=2)return true}
+  return confirmed>=1&&(raw.match(/>\\n\s*</g)||[]).length>=2
  }
  // Count escape line breaks outside strings and comments. Regex literals,
  // ambiguous slash syntax and templates are excluded conservatively.
- function jsEvidence109(decoded){
+ function jsScan109(decoded){
   let quote='',count=0
   for(let i=0;i<decoded.length;i++){
    const c=decoded[i]
-   if(quote){if(c==='\\'){i++;continue}if(c===quote)quote='';else if(c==='\n'||c==='\r')return false;continue}
+   if(quote){if(c==='\\'){i++;continue}if(c===quote)quote='';else if(c==='\n'||c==='\r')return -1;continue}
    if(c==='"'||c==="'"){quote=c;continue}
-   if(c==='/')return false
-   if(c==='\x60')return false
+   if(c==='/')return -1
+   if(c==='\x60')return -1
    if(c==='\n'){
     if(/[;{}]\s*$/.test(decoded.slice(Math.max(0,i-8),i))&&/^(?:\s*(?:[A-Za-z_$}\]]|$))/.test(decoded.slice(i+1,i+30)))count++
    }
   }
-  return count>=2&&!quote
+  return quote?-1:count
  }
- function cssEvidence109(decoded){
+ // Detect invalid escaped opening quote delimiters in raw source outside
+ // ordinary strings. Do not treat legitimate \" inside a JS string as evidence.
+ function escapedDelimiter109(raw,boundary){
+  let quote=''
+  for(let i=0;i<raw.length;i++){
+   const c=raw[i]
+   if(quote){if(c==='\\')i++;else if(c===quote)quote='';continue}
+   if(c==='/'||c==='\x60')return false
+   if(c==='\\'&&raw[i+1]==='"'){
+    if(boundary.test(raw.slice(Math.max(0,i-8),i)))return true
+    i++;continue
+   }
+   if(c==='"'||c==="'")quote=c
+  }
+  return false
+ }
+ function jsEvidence109(raw,decoded){
+  const lines=jsScan109(decoded)
+  return lines>=2||lines>=0&&escapedDelimiter109(raw,/[=(:,;{\[]\s*$/)
+ }
+ function cssScan109(decoded){
   let quote='',count=0
   for(let i=0;i<decoded.length;i++){
    const c=decoded[i]
-   if(quote){if(c==='\\'){i++;continue}if(c===quote)quote='';else if(c==='\n'||c==='\r')return false;continue}
+   if(quote){if(c==='\\'){i++;continue}if(c===quote)quote='';else if(c==='\n'||c==='\r')return -1;continue}
    if(c==='"'||c==="'"){quote=c;continue}
-   if(c==='/'&&decoded[i+1]==='*')return false
+   if(c==='/'&&decoded[i+1]==='*')return -1
    if(c==='\n'&&/}\s*$/.test(decoded.slice(Math.max(0,i-8),i))&&/^\s*[^{}\n]{1,90}\{/.test(decoded.slice(i+1,i+100)))count++
   }
-  return count>=2&&!quote
+  return quote?-1:count
+ }
+ function cssEvidence109(raw,decoded){
+  const lines=cssScan109(decoded)
+  return lines>=2||lines>=0&&escapedDelimiter109(raw,/[:(,]\s*$/)
  }
  function repairCandidates109(entries){
   if(!Array.isArray(entries)||entries.length>30)return []
@@ -263,8 +293,8 @@
   return entries.flatMap(([path,raw],index)=>{
    const value=decoded.get(path)
    if(value===undefined)return []
-   const cssEvidence=/\.css$/i.test(path)&&cssEvidence109(value)
-   const jsEvidence=/\.js$/i.test(path)&&jsEvidence109(value)
+   const cssEvidence=/\.css$/i.test(path)&&cssEvidence109(raw,value)
+   const jsEvidence=/\.js$/i.test(path)&&jsEvidence109(raw,value)
    return strong.has(path)||cssEvidence||jsEvidence?[{path,index,before:raw,after:value}]:[]
   })
  }
