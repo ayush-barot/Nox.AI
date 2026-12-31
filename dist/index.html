@@ -37,8 +37,8 @@ dialog{width:min(440px,94vw);border:1px solid var(--line);background:var(--card)
 
 @media (max-width:700px), (max-height:520px) and (pointer:coarse) {
   #codePreview33[open], #runner[open] {
-    position:fixed; inset:0; margin:0; box-sizing:border-box;
-    width:100%; max-width:none; height:100vh; height:100dvh; max-height:none;
+    position:fixed; inset:var(--phoneY,0px) 0 auto; margin:0; box-sizing:border-box;
+    width:100%; max-width:none; height:100vh; height:var(--phoneH,100dvh); max-height:none;
     border:0; border-radius:0; overscroll-behavior:contain;
     padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);
   }
@@ -419,8 +419,11 @@ main.empty.work34 #status{position:static;min-height:0;margin:6px auto}main.empt
  html{overflow:hidden;overscroll-behavior:none}
  html body{position:fixed;inset:var(--phoneY,0px) 0 auto;height:var(--phoneH,100dvh);width:100%;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
- html.phoneTyping body{padding-bottom:0}
- html.phoneTyping body:has(#q:focus){padding-top:max(0px,calc(env(safe-area-inset-top) - var(--phoneY,0px)))}
+ html.phoneTyping body{padding-bottom:0;padding-top:max(0px,calc(env(safe-area-inset-top) - var(--phoneY,0px)))}
+ /* Keep editable source and settings fields at Safari's non-zoom threshold. */
+ body textarea:not(#q),body input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=button],[type=submit],[type=reset],[type=color]),body [contenteditable]:not([contenteditable=false]){font-size:16px!important}
+ body #side,body #scrim{top:var(--phoneY,0px)!important;bottom:auto!important;height:var(--phoneH,100dvh)!important;box-sizing:border-box}
+ html.phoneTyping body #side{padding-top:calc(7px + max(0px,calc(env(safe-area-inset-top) - var(--phoneY,0px))));padding-bottom:0}
  body.light{background:#fcfcfc;color:#101010;--muted:#646464}
  body #side{padding-top:calc(7px + env(safe-area-inset-top));padding-bottom:env(safe-area-inset-bottom)}
  #side #phoneHomeMode{display:flex}
@@ -1372,7 +1375,7 @@ function icon(name){return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="no
 document.querySelectorAll('[data-i]').forEach(e=>{e.insertAdjacentHTML('afterbegin',icon(e.dataset.i));if(e.title&&!e.textContent.trim())e.setAttribute('aria-label',e.title)})
 document.querySelectorAll('.close').forEach(b=>{b.style.float='right';b.onclick=()=>b.parentNode.close()})
 const main=document.querySelector('main')
-function sidebar(hide){$('side').hidden=hide;$('menu').hidden=!hide}
+function sidebar(hide){const focused=document.activeElement,side=$('side');if(mobile()&&focused&&((!hide&&!side.contains(focused))||(hide&&side.contains(focused)))&&focused.matches?.('input,textarea,[contenteditable]'))focused.blur();side.hidden=hide;$('menu').hidden=!hide}
 sidebar(mobile())
 $('menu').onclick=()=>sidebar(false)
 $('collapse').onclick=$('scrim').onclick=()=>sidebar(true)
@@ -2396,26 +2399,41 @@ $('confirm22').onclick=async()=>{
  function greeting(){if($('phoneGreeting')&&mobile())phoneGreeting()}
  setInterval(greeting,60000);
  document.addEventListener('visibilitychange',greeting);
- let pending=0;
+ let pending=0,restingHeight=0,lastWidth=0
+ function editable(node){return !!node&&!node.disabled&&!node.readOnly&&(node.matches?.('textarea,input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=button],[type=submit],[type=reset],[type=color],[type=hidden]),[contenteditable]:not([contenteditable=false])'))}
  function fit(){
-  pending=0;
-  if(!mobile()){root.classList.remove('phoneTyping');return}
-  if(vv&&Math.abs(vv.scale-1)>.02)return;
-  const height=vv?vv.height:innerHeight,top=vv?vv.offsetTop:0;
-  root.style.setProperty('--phoneH',height+'px');
-  root.style.setProperty('--phoneY',top+'px');
-  root.classList.toggle('phoneTyping',document.activeElement===input&&innerHeight-height>95);
-  if(document.activeElement===input&&input.scrollHeight>input.clientHeight&&input.selectionEnd===input.value.length)input.scrollTop=input.scrollHeight
+  pending=0
+  if(!mobile()){root.classList.remove('phoneTyping');for(const k of ['--phoneH','--phoneY','--phoneBottom'])root.style.removeProperty(k);restingHeight=lastWidth=0;return}
+  if(vv&&Math.abs(vv.scale-1)>.02)return
+  const height=vv?.height>0?Math.min(vv.height,innerHeight):innerHeight,top=Number.isFinite(vv?.offsetTop)?Math.max(0,vv.offsetTop):0,width=innerWidth
+  if(!lastWidth||Math.abs(width-lastWidth)>60){restingHeight=0;lastWidth=width}
+  const focused=document.activeElement,editing=editable(focused)
+  // A browser may shrink both layout and visual viewports on keyboard open.
+  // Track the resting height only on touch devices, reset after rotation.
+  const coarse=matchMedia('(pointer:coarse)').matches
+  if(!editing)restingHeight=Math.max(height,innerHeight)
+  const shrink=Math.max(innerHeight,coarse?restingHeight:0)-height
+  const typing=editing&&shrink>95
+  root.style.setProperty('--phoneH',height+'px')
+  root.style.setProperty('--phoneY',top+'px')
+  root.style.setProperty('--phoneBottom',Math.max(0,innerHeight-top-height)+'px')
+  root.classList.toggle('phoneTyping',typing)
+  if(focused===input&&input.scrollHeight>input.clientHeight&&input.selectionEnd===input.value.length)input.scrollTop=input.scrollHeight
+  if(typing&&editing&&focused!==input){
+   const r=focused.getBoundingClientRect()
+   if(r.top<top||r.bottom>top+height)focused.scrollIntoView({block:'nearest',inline:'nearest',behavior:'auto'})
+  }
  }
  function schedule(){if(!pending)pending=requestAnimationFrame(fit)}
  function settle(){schedule();setTimeout(schedule,120);setTimeout(schedule,400)}
- vv?.addEventListener('resize',schedule);
- vv?.addEventListener('scroll',schedule);
- window.addEventListener('resize',schedule);
- window.addEventListener('pageshow',settle);
- window.addEventListener('orientationchange',settle);
- input.addEventListener('focus',settle);input.addEventListener('blur',settle);
- input.addEventListener('input',schedule);
+ vv?.addEventListener('resize',schedule)
+ vv?.addEventListener('scroll',schedule)
+ window.addEventListener('resize',schedule)
+ window.addEventListener('pageshow',settle)
+ window.addEventListener('orientationchange',()=>{restingHeight=lastWidth=0;settle()})
+ document.addEventListener('focusin',e=>{if(editable(e.target)||root.classList.contains('phoneTyping'))settle()})
+ document.addEventListener('focusout',e=>{if(editable(e.target)||root.classList.contains('phoneTyping'))settle()})
+ input.addEventListener('input',schedule)
  fit();
  if(!ios)return;
  const info=document.getElementById('v14InstallOut');
@@ -3771,7 +3789,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='105',account=$('account')
+ const build='106',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
@@ -3993,7 +4011,7 @@ form #mode45:not([hidden]){display:flex;align-items:center;width:fit-content;bor
  #side #find{font-size:16px;min-height:44px}
  #side #sideScroll{overscroll-behavior:contain;scrollbar-width:none}
  body #side:not([hidden])+#scrim{background:#0006}
- body #quick45,body #speed24,body #picker24{inset:auto 0 0!important;margin:0 auto;width:100%;max-width:100%;max-height:min(76dvh,var(--phoneH,100dvh))!important;border:0;border-radius:26px 26px 0 0;padding:8px 14px calc(14px + env(safe-area-inset-bottom));overscroll-behavior:contain}
+ body #quick45,body #speed24,body #picker24{inset:auto 0 var(--phoneBottom,0px)!important;margin:0 auto;width:100%;max-width:100%;max-height:min(76dvh,var(--phoneH,100dvh))!important;border:0;border-radius:26px 26px 0 0;padding:8px 14px calc(14px + env(safe-area-inset-bottom));overscroll-behavior:contain}
  :is(#quick45,#speed24,#picker24)::before{content:"";display:block;width:36px;height:4px;border-radius:4px;background:#8886;margin:0 auto 10px;pointer-events:none}
  body #picker24 button,body #speed24 button{font-size:16px;min-height:44px}
  body :is(#quick45,#speed24,#picker24)::backdrop{background:#0005}
@@ -4039,7 +4057,8 @@ form #mode45:not([hidden]){display:flex;align-items:center;width:fit-content;bor
  let gesture
  document.addEventListener('touchstart',e=>{
   gesture=null
-  if(!mobile()||e.touches.length!==1||document.querySelector('dialog[open]')||e.target.closest('pre,code,button:not(.title23),input,textarea,img,video,canvas,iframe,[contenteditable]'))return
+  if(!mobile()||e.touches.length!==1||document.querySelector('dialog[open]')||e.target.closest('pre,code,input,textarea,select,img,video,canvas,iframe,[contenteditable]'))return
+  if(side.hidden&&e.target.closest('button'))return
   const {clientX:x,clientY:y}=e.touches[0]
   if(side.hidden?(x<16||x>65||!pane.contains(e.target)):!side.contains(e.target))return
   gesture={x,y,time:e.timeStamp,open:side.hidden}
@@ -4048,16 +4067,17 @@ form #mode45:not([hidden]){display:flex;align-items:center;width:fit-content;bor
  document.addEventListener('touchend',e=>{
   const g=gesture;gesture=null
   if(!g||e.touches.length||e.timeStamp-g.time>600||g.open!==side.hidden||window.getSelection()?.isCollapsed===false)return
-  const t=e.changedTouches[0],dx=t.clientX-g.x,dy=t.clientY-g.y
-  if(Math.abs(dx)>Math.max(56,Math.abs(dy)*2)&&g.open===(dx>0)){q.blur();sidebar(!g.open)}
- },{passive:true})
+  const t=e.changedTouches[0];if(!t)return
+  const dx=t.clientX-g.x,dy=t.clientY-g.y
+  if(Math.abs(dx)>Math.max(56,Math.abs(dy)*2)&&g.open===(dx>0)){if(e.cancelable)e.preventDefault();q.blur();sidebar(!g.open)}
+ },{passive:false})
 })()
 </script>
 <style>
 #settings57{display:none}
 #account.mobile57[open]{
  --bg57:#101011;--card57:#202022;--ink57:#fafafa;--sub57:#aaaab2;--rule57:#ffffff18;--accent57:#62adff;
- position:fixed;inset:0;width:100%;height:100vh;height:100dvh;max-width:none;max-height:none;
+ position:fixed;inset:var(--phoneY,0px) 0 auto;width:100%;height:var(--phoneH,100dvh);max-width:none;max-height:none;
  margin:0;border:0;border-radius:0;box-shadow:none;background:var(--bg57);color:var(--ink57);
  padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px);
  overflow:hidden;font:400 16px/1.35 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;text-align:left
@@ -4094,7 +4114,7 @@ form #mode45:not([hidden]){display:flex;align-items:center;width:fit-content;bor
 #settings57 input[type=checkbox]:checked:before{transform:translateX(20px)}
 #alert57{position:fixed;top:calc(12px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:99;pointer-events:none;color:var(--ink56);background:var(--paper56);border-radius:22px;box-shadow:0 2px 20px #0002;padding:10px 20px;font-size:15px}
 @media(max-width:700px){
- dialog:is(#box,#edit22,#workspace22,#help22){width:100%;height:100dvh;max-height:none;max-width:none;border:0;border-radius:0;margin:0;inset:0;padding:calc(18px + env(safe-area-inset-top)) 18px calc(24px + env(safe-area-inset-bottom));overflow:auto}
+ dialog:is(#box,#edit22,#workspace22,#help22){width:100%;height:var(--phoneH,100dvh);max-height:none;max-width:none;border:0;border-radius:0;margin:0;inset:var(--phoneY,0px) 0 auto;padding:calc(18px + env(safe-area-inset-top)) 18px calc(24px + env(safe-area-inset-bottom));overflow:auto}
  dialog:is(#box,#edit22,#workspace22,#help22) button{min-height:44px}
 }
 </style>
@@ -4673,7 +4693,7 @@ body.workPreview61 main{margin-right:min(51vw,840px)}
 </style>
 <script src="workspace62.js?v=78"></script>
 
-<script src="mobile63.js?v=56"></script>
+<script src="mobile63.js?v=106"></script>
 
 <script src="usage65.js?v=57"></script>
 

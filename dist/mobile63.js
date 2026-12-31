@@ -46,7 +46,7 @@
  .moreTile63 button.open63{display:flex;align-items:flex-start;flex-direction:column;text-align:left;gap:7px;min-height:80px;white-space:normal;width:100%;padding:3px}
  .moreTile63 strong{font-size:15px}.moreTile63 small{color:var(--muted);line-height:1.3;font-size:12px}.moreTile63 .pin63{margin-top:auto;min-height:44px;border-top:1px solid var(--line);border-radius:0;color:inherit;font-size:12px}
  #more63 .note63{font-size:12px;color:var(--muted);margin:10px 0}#classic63,#modern63{display:block;min-height:44px;margin:10px 0}
- body:has(#tabbar63:not([hidden])) #jump56{margin-bottom:57px}html:has(#q:focus) #jump56{margin-bottom:0!important}
+ body:has(#tabbar63:not([hidden])) #jump56{margin-bottom:57px}html.phoneTyping #jump56{margin-bottom:0!important}
  }
  @media(prefers-reduced-motion:reduce){#tabbar63 *,#more63 *{animation:none!important;transition:none!important}}
  `;document.head.append(style)
