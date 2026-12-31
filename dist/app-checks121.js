@@ -136,5 +136,5 @@
  .appCheckResults121 section{padding:10px;border:1px solid var(--line);border-radius:10px;margin:8px 0;overflow-wrap:anywhere}.appCheckResults121 p{margin:5px 0}
  @media(max-width:700px){#appChecks121[open]{position:fixed;inset:var(--phoneY,0px) 0 auto;width:100%;height:var(--phoneH,100dvh);max-height:none;margin:0;border:0;border-radius:0;padding:calc(12px + env(safe-area-inset-top)) 12px calc(14px + env(safe-area-inset-bottom))}}
  `
- window.NoxAppChecks121={open}
+ window.NoxAppChecks121={open,inspect}
 })()

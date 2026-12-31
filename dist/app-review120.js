@@ -6,6 +6,8 @@
  const header=el('header','',d),heading=el('h2','Review project changes',header);btn('Close review',()=>d.close(),header)
  const explanation=el('p','',d)
  const status=el('p','',d);status.setAttribute('role','status')
+ const checkButton=btn('Compare static checks',compareChecks,d);checkButton.hidden=true
+ const checkResults=el('section','',d);checkResults.hidden=true;checkResults.id='appRevisionChecks124';checkResults.setAttribute('aria-label','Static check comparison')
  const picker=el('select','',d);picker.setAttribute('aria-label','Changed project file')
  const note=el('p','',d);note.id='appDiffNote120'
  const diff=el('pre','',d);diff.setAttribute('aria-label','Line changes')
@@ -51,6 +53,33 @@
   }
   if(result.suffix)el('span','… '+result.suffix+' unchanged trailing line(s)',diff)
  }
+ // Compare exact sent/returned source, independently of subsequent working edits.
+ // Match findings as a multiset, not a Set: repeated identical messages count separately.
+ function compareChecks(){
+  if(!review?.revision||active!==review.owner||busy||reading)return
+  try{
+   const before=NoxAppChecks121.inspect(review.before),after=NoxAppChecks121.inspect(review.after)
+   checkResults.replaceChildren();checkResults.hidden=false
+   const totals=label=>{const x=label==='Sent'?before:after;return label+': '+x.issues+' issue(s), '+x.notes+' note(s), '+x.pages.length+' HTML page(s), '+x.checked+' references checked'}
+   el('h3','Static checks before and after',checkResults)
+   const summary=el('p',totals('Sent')+' · '+totals('Returned'),checkResults);summary.setAttribute('role','status')
+   el('p','Matches listed diagnostic text and multiplicity. A finding no longer listed does not prove a runtime fix. External references are not requested. This is not a security, accessibility or runtime test.',checkResults)
+   if(before.omitted||after.omitted){el('p','Too many findings for a complete comparison. Sent omitted: '+before.omitted+'; returned omitted: '+after.omitted+'. No individual changes classified.',checkResults);return}
+   const key=x=>JSON.stringify([x.page,x.kind,x.description])
+   const pending=new Map()
+   for(const item of after.findings){const k=key(item);if(!pending.has(k))pending.set(k,[]);pending.get(k).push(item)}
+   const gone=[],same=[]
+   for(const item of before.findings){const row=pending.get(key(item));if(row?.length){row.pop();same.push(item)}else gone.push(item)}
+   const introduced=[...pending.values()].flat()
+   for(const [label,items] of [['No longer listed',gone],['Still listed',same],['Newly listed',introduced]]){
+    const group=el('details','',checkResults);group.open=label!=='Still listed'
+    const issues=items.filter(x=>x.kind==='Issue').length
+    el('summary',label+' · '+issues+' issue(s) · '+(items.length-issues)+' note(s)',group)
+    if(!items.length)el('p','None.',group)
+    for(const item of items)el('p',item.kind+' · '+item.page+' · '+item.description,group)
+   }
+  }catch(e){checkResults.hidden=false;checkResults.textContent=e.message||'Could not compare static checks.'}
+ }
  picker.onchange=renderFile
  function open(reply,owner,original,working,revision=false){
   if(busy||reading||active!==owner||!owner.includes(reply))return notice('Open the original app conversation first.')
@@ -60,7 +89,7 @@
    for(const [path,v] of before){if(!after.has(path))changes.push({path,kind:'Removed',original:v});else if(after.get(path)!==v)changes.push({path,kind:'Modified',original:v,working:after.get(path),trailing:v.trimEnd()===after.get(path).trimEnd()})}
    for(const [path,v] of after)if(!before.has(path))changes.push({path,kind:'Added',working:v})
    changes.sort((a,b)=>a.path.localeCompare(b.path))
-   review={owner,reply,changes}
+   review={owner,reply,changes,revision,before:revision?[...before]:null,after:revision?[...after]:null};checkButton.hidden=!revision;checkResults.hidden=true;checkResults.replaceChildren()
    heading.textContent=revision?'Compare AI revision':'Review project changes';d.setAttribute('aria-label',heading.textContent)
    explanation.textContent=revision?'Compare the exact source embedded in the sent revision request with the original returned project, before any local working edits. Read-only local comparison; nothing is saved, sent or deployed.':'Compare the original generated or imported source with the current working files. Read-only, local comparison; nothing is saved, sent or deployed.'
    rawTitle.textContent=revision?'View exact sent and returned file':'View exact original and working file'
@@ -74,12 +103,13 @@
    picker.hidden=!changes.length;picker.value='0';renderFile();d.showModal()
   }catch(e){notice(e.message||'Could not review this project.')}
  }
- d.addEventListener('close',()=>{if(d.open)return;review=null;picker.replaceChildren();diff.replaceChildren();note.textContent='';status.textContent='';for(const area of areas)area.value=''})
+ d.addEventListener('close',()=>{if(d.open)return;review=null;checkButton.hidden=true;checkResults.hidden=true;checkResults.replaceChildren();picker.replaceChildren();diff.replaceChildren();note.textContent='';status.textContent='';for(const area of areas)area.value=''})
  new MutationObserver(()=>{if(d.open&&review?.owner!==active)d.close()}).observe(document.getElementById('thread'),{childList:true})
  const css=el('style','',document.head);css.textContent=`
  #appReview120{width:min(920px,94vw);max-width:none;max-height:90dvh;box-sizing:border-box;overflow:auto}
  #appReview120 header{display:flex;align-items:center;justify-content:space-between;gap:8px;position:sticky;top:0;background:var(--card);z-index:1}
  #appReview120 h2{margin:0;font-size:20px}#appReview120 button,#appReview120 select,#appReview120 summary{min-height:44px;padding:8px;font-size:16px;box-sizing:border-box}
+ #appRevisionChecks124{margin:10px 0;padding:10px;border:1px solid var(--line);border-radius:10px;overflow-wrap:anywhere}#appRevisionChecks124 h3{margin:4px 0}#appRevisionChecks124 p{margin:6px 0}#appRevisionChecks124 details{border-top:1px solid var(--line)}
  #appReview120 select{max-width:100%}#appReview120 pre{margin:8px 0;max-height:45dvh;overflow:auto;white-space:pre;line-height:1.4;font:13px monospace}
  #appReview120 pre span{display:block;min-width:max-content}.appDiffAdd120{background:#13834d30}.appDiffDel120{background:#d1434330}
  .appReviewPanes120{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.appReviewPanes120 textarea{width:100%;box-sizing:border-box;min-height:140px;font:16px monospace;white-space:pre}
