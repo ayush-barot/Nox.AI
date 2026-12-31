@@ -448,7 +448,7 @@
   input.focus()
  }
  function open(item){
-  if(item?.kind==='app'){if(surface.open)surface.close();window.NoxApp106?.open(item.files);return}
+  if(item?.kind==='app'){if(surface.open)surface.close();window.NoxApp106?.open(window.NoxApp106.working(item.reply,item.files));return}
   if(current!==item)photoController75?.abort();item=item.reply&&localDrafts89.get(item.reply)||restoreSaved90(item);current=item;owner=active;title.textContent=item.title||'Work preview'
   controls.hidden=false;previewButton.hidden=codeButton.hidden=downloadButton.hidden=zipButton.hidden=item.kind!=='html'
   photosButton.hidden=item.kind!=='html'||!NoxSite75.slots(item.code).length;fullButton.hidden=refineButton.hidden=checksButton.hidden=viewport76.hidden=designButton.hidden=gitButton.hidden=item.kind!=='html';viewport76.value='auto';surface.classList.remove('full75');exitFull75.hidden=true;close.hidden=false

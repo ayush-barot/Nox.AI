@@ -124,5 +124,33 @@
   picker.replaceChildren();for(const name of files.keys())if(/\.html$/i.test(name))picker.add(new Option(name,name))
   if(!d.open)d.showModal();show('index.html','',false)
  }
- window.NoxApp106={open}
+ // Keep working copies associated with the exact original reply object.
+ const working107=new WeakMap()
+ const copy107=entries=>entries.map(([p,v])=>[p,v])
+ function working(reply,original){
+  if(!working107.has(reply)){
+   const saved=NoxBackup.appDraft107(reply?.appDraft107)?reply.appDraft107.files:original
+   working107.set(reply,copy107(saved))
+  }
+  return working107.get(reply)
+ }
+ function persist107(reply,owner,entries){
+  if(temporary||business||busy||owner!==active||!active.includes(reply)||!chats.includes(active))throw Error('Open a saved personal app chat to save a draft.')
+  const key=ns+'nox',before=JSON.stringify(chats)
+  if(localStorage.getItem(key)!==before)throw Error('Saved chats changed elsewhere. Download your working ZIP, then reload before saving.')
+  const previous=reply.appDraft107
+  if(entries===null)delete reply.appDraft107
+  else{
+   const record={files:copy107(entries),updated:Date.now()}
+   if(!NoxBackup.appDraft107(record))throw Error('Use up to 30 valid source files, 100,000 characters each / 200,000 total, without credentials.')
+   reply.appDraft107=record
+  }
+  try{localStorage.setItem(key,JSON.stringify(chats))}
+  catch{if(previous===undefined)delete reply.appDraft107;else reply.appDraft107=previous;throw Error('Storage is full. The previous saved draft is unchanged.')}
+ }
+ function restore107(reply,owner,original){
+  if(reply.appDraft107!==undefined)persist107(reply,owner,null)
+  const data=working(reply,original);data.splice(0,data.length,...copy107(original))
+ }
+ window.NoxApp106={open,working,persist107,restore107,validate:validEntries}
 })()

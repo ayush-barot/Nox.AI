@@ -11,10 +11,23 @@ const NoxBackup=(()=>{
  const link=x=>obj(x)&&str(x.name)&&str(x.url)&&/^https:\/\//i.test(x.url)
  const sitePhotos=x=>obj(x)&&Object.keys(x).length<=6&&Object.entries(x).every(([k,v])=>/^\d{1,4}$/.test(k)&&obj(v)&&str(v.id)&&/^[a-f0-9-]{36}$/i.test(v.id)&&['AI-generated','Upload'].includes(v.source))
  const siteDraft=x=>obj(x)&&str(x.code)&&x.code.length>0&&x.code.length<=100000&&sitePhotos(x.photos)&&Number.isSafeInteger(x.updated)&&x.updated>=0
+ // Saved app drafts are bounded plain-text source, never executable on import.
+ const appPath107=p=>str(p)&&p.length<=180&&/^([a-z0-9_-]+\/)*[a-z0-9_-][a-z0-9_.-]*\.(?:html|css|js|json|md|txt|svg|ts|jsx|tsx)$/i.test(p)&&!p.includes('..')
+ const appSecret107=s=>/github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|\bsk-[A-Za-z0-9_-]{25,}|\bAKIA[A-Z0-9]{16}\b/i.test(s)
+ function appDraft107(x){
+  if(!obj(x)||!Array.isArray(x.files)||!x.files.length||x.files.length>30||!Number.isSafeInteger(x.updated)||x.updated<0)return false
+  let size=0;const seen=new Set()
+  for(const pair of x.files){
+   if(!Array.isArray(pair)||pair.length!==2||!appPath107(pair[0])||seen.has(pair[0])||!str(pair[1])||pair[1].length>100000||appSecret107(pair[1]))return false
+   seen.add(pair[0]);size+=pair[1].length
+  }
+  return seen.has('index.html')&&size<=200000
+ }
  const msg=(x,i)=>obj(x)&&x.role===(i%2?'assistant':'user')&&str(x.content)&&
  ['project','title','source'].every(k=>x[k]==null||str(x[k]))&&
  (x.sitePhotos75==null||sitePhotos(x.sitePhotos75))&&
  (x.siteDraft90==null||(x.role==='assistant'&&siteDraft(x.siteDraft90)))&&
+ (x.appDraft107==null||(x.role==='assistant'&&appDraft107(x.appDraft107)))&&
  (x.branchFrom70==null||str(x.branchFrom70)&&x.branchFrom70.length>0&&x.branchFrom70.length<=120)&&
  (x.branchAt70==null||Number.isSafeInteger(x.branchAt70)&&x.branchAt70>=1)&&(x.bot==null||bot(x.bot))&&(x.sources==null||list(x.sources,link))&&
  (x.refs==null||(obj(x.refs)&&str(x.refs.name)&&(x.refs.rows?list(x.refs.rows,page):str(x.refs.text))))
@@ -98,6 +111,6 @@ const NoxBackup=(()=>{
  throw Error('Storage write failed. Import rolled back. Check available browser space.')
  }
  }
- return {keys,labels,capture,validate,plan,commit}
+ return {keys,labels,capture,validate,plan,commit,appDraft107,appPath107}
 })()
 if(typeof module!=='undefined')module.exports=NoxBackup
