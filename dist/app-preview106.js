@@ -18,7 +18,7 @@
  document.body.append(d)
  const css=el('style');css.textContent='#appPreview106[open]{display:flex}@media(max-width:700px){#appPreview106[open]{position:fixed!important;inset:var(--phoneY,0px) 0 auto!important;width:100%!important;height:var(--phoneH,100dvh)!important;margin:0!important;max-width:none!important;max-height:none!important;border:0!important;border-radius:0!important}}'
  document.head.append(css)
- let files=null,frame=null,page='',history=[],token='',owner=null,lastMove=0
+ let files=null,frame=null,page='',history=[],token='',owner=null,lastMove=0,routeTimer109=0
  function validEntries(entries){
   if(!Array.isArray(entries)||!entries.length||entries.length>30)throw Error('Use a bounded application project.')
   let size=0;const map=new Map()
@@ -97,6 +97,7 @@
  }
  function show(path,hash='',push=true){
   if(!d.open||!files?.has(path)||!/\.html$/i.test(path))return
+  clearTimeout(routeTimer109);routeTimer109=0
   if(push&&page)history.push({path:page});if(history.length>50)history.shift()
   page=path;picker.value=page;back.disabled=!history.length
   token=crypto.randomUUID();const next=el('iframe');next.title='Isolated app page';next.sandbox='allow-scripts';next.referrerPolicy='no-referrer'
@@ -113,13 +114,14 @@
   if(!d.open||!frame||e.source!==frame.contentWindow||e.origin!=='null')return
   const data=e.data
   if(!data||data.type!=='nox-local-route106'||data.token!==token||typeof data.path!=='string'||!files?.has(data.path)||!/\.html$/i.test(data.path)||typeof data.hash!=='string'||data.hash.length>200)return
-  const now=performance.now();if(now-lastMove<250)return;lastMove=now
-  show(data.path,data.hash)
+  const move=()=>{routeTimer109=0;if(!d.open||!frame||e.source!==frame.contentWindow||data.token!==token)return;lastMove=performance.now();show(data.path,data.hash)}
+  const delay=Math.max(0,250-(performance.now()-lastMove))
+  if(delay){if(!routeTimer109)routeTimer109=setTimeout(move,delay)}else move()
  })
- d.addEventListener('close',()=>{if(d.open)return;host.replaceChildren();files=null;frame=null;page='';history=[];token='';owner=null})
+ d.addEventListener('close',()=>{if(d.open)return;clearTimeout(routeTimer109);routeTimer109=0;host.replaceChildren();files=null;frame=null;page='';history=[];token='';owner=null})
  if(document.getElementById('thread'))new MutationObserver(()=>{if(d.open&&owner!==active)d.close()}).observe(document.getElementById('thread'),{childList:true})
- function open(entries){
-  try{files=validEntries(entries)}catch(e){notice(e.message);return}
+ function open(entries,skipRepair=false){
+  try{validEntries(entries);if(!skipRepair&&repairCandidates109(entries).length){reviewRepair109(entries,true);return}files=validEntries(entries)}catch(e){notice(e.message);return}
   history=[];page='';lastMove=0;owner=active
   picker.replaceChildren();for(const name of files.keys())if(/\.html$/i.test(name))picker.add(new Option(name,name))
   if(!d.open)d.showModal();show('index.html','',false)
@@ -206,5 +208,111 @@
  }
  edit108.addEventListener('close',()=>{if(!edit108.open){selection108=null;goal108.value='';source108.textContent=''}})
  new MutationObserver(()=>{if(edit108.open&&selection108?.chat!==active)edit108.close()}).observe(document.getElementById('thread'),{childList:true})
- window.NoxApp106={open,working,persist107,restore107,validate:validEntries,edit,isRevision,revisionRequest,revisionResult}
+ // Some models serialize source strings twice. Suggest a repair only when
+ // HTML provides strong evidence, and the whole file is one exact reversible
+ // JSON string escape layer. Never replace individual slashes globally.
+ function decode109(text){
+  if(typeof text!=='string'||text.length>100000||/[\r\n]/.test(text)||!text.includes('\\n'))return null
+  try{
+   const decoded=JSON.parse('"'+text+'"')
+   return typeof decoded==='string'&&decoded!==text&&JSON.stringify(decoded).slice(1,-1)===text?decoded:null
+  }catch{return null}
+ }
+ function htmlEvidence109(raw,decoded){
+  return /^(?:\s)*(?:<!doctype\s+html\b|<html\b)/i.test(decoded)&&/<\/html\s*>\s*$/i.test(decoded)&&
+   (raw.match(/>\\n\s*</g)||[]).length>=2&&/\b(?:id|href|src|lang|class)\s*=\\["]/i.test(raw)&&
+   /\b(?:id|href|src|lang|class)\s*="/i.test(decoded)
+ }
+ // Count escape line breaks outside strings and comments. Regex literals,
+ // ambiguous slash syntax and templates are excluded conservatively.
+ function jsEvidence109(decoded){
+  let quote='',count=0
+  for(let i=0;i<decoded.length;i++){
+   const c=decoded[i]
+   if(quote){if(c==='\\'){i++;continue}if(c===quote)quote='';else if(c==='\n'||c==='\r')return false;continue}
+   if(c==='"'||c==="'"){quote=c;continue}
+   if(c==='/')return false
+   if(c==='\x60')return false
+   if(c==='\n'){
+    if(/[;{}]\s*$/.test(decoded.slice(Math.max(0,i-8),i))&&/^(?:\s*(?:[A-Za-z_$}\]]|$))/.test(decoded.slice(i+1,i+30)))count++
+   }
+  }
+  return count>=2&&!quote
+ }
+ function cssEvidence109(decoded){
+  let quote='',count=0
+  for(let i=0;i<decoded.length;i++){
+   const c=decoded[i]
+   if(quote){if(c==='\\'){i++;continue}if(c===quote)quote='';else if(c==='\n'||c==='\r')return false;continue}
+   if(c==='"'||c==="'"){quote=c;continue}
+   if(c==='/'&&decoded[i+1]==='*')return false
+   if(c==='\n'&&/}\s*$/.test(decoded.slice(Math.max(0,i-8),i))&&/^\s*[^{}\n]{1,90}\{/.test(decoded.slice(i+1,i+100)))count++
+  }
+  return count>=2&&!quote
+ }
+ function repairCandidates109(entries){
+  if(!Array.isArray(entries)||entries.length>30)return []
+  const decoded=new Map()
+  for(const [path,raw] of entries){
+   if(!/\.(?:html|css|js)$/i.test(path))continue
+   const value=decode109(raw)
+   if(value!==null)decoded.set(path,value)
+  }
+  const strong=new Set(entries.filter(([p,v])=>/\.html$/i.test(p)&&decoded.has(p)&&htmlEvidence109(v,decoded.get(p))).map(([p])=>p))
+  if(!strong.size)return []
+  return entries.flatMap(([path,raw],index)=>{
+   const value=decoded.get(path)
+   if(value===undefined)return []
+   const cssEvidence=/\.css$/i.test(path)&&cssEvidence109(value)
+   const jsEvidence=/\.js$/i.test(path)&&jsEvidence109(value)
+   return strong.has(path)||cssEvidence||jsEvidence?[{path,index,before:raw,after:value}]:[]
+  })
+ }
+ const repair109=el('dialog');repair109.id='appRepair109';repair109.setAttribute('aria-label','Review generated source repair')
+ repair109.style.cssText='width:min(850px,95vw);max-width:none;max-height:90dvh;padding:18px;overflow:auto;box-sizing:border-box'
+ el('h2','Review generated source repair',repair109)
+ el('p','The model appears to have encoded these source files twice. Review the exact reversible changes below. Applying changes only updates your working copy; original response and saved draft stay unchanged until you choose Save project draft.',repair109)
+ const repairs109=el('div','',repair109),repairStatus109=el('p','',repair109);repairStatus109.setAttribute('role','status')
+ const apply109=el('button','Apply selected repairs',repair109);apply109.type='button'
+ const raw109=el('button','Preview unmodified source',repair109);raw109.type='button'
+ const cancel109=el('button','Cancel source repair',repair109);cancel109.type='button';cancel109.onclick=()=>repair109.close()
+ document.body.append(repair109)
+ css.textContent+='@media(max-width:700px){#appRepair109[open]{position:fixed!important;inset:var(--phoneY,0px) 0 auto!important;width:100%!important;height:var(--phoneH,100dvh)!important;max-height:none!important;margin:0!important;border-radius:0!important}}'
+ let selected109=null
+ function reviewRepair109(entries,previewAfter=false){
+  validEntries(entries)
+  const candidates=repairCandidates109(entries)
+  if(!candidates.length){notice('No high-confidence double-encoding repair was found. Edit source manually.');return}
+  selected109={entries,chat:active,candidates,previewAfter,before:JSON.stringify(entries),checks:[]}
+  repairs109.replaceChildren()
+  for(const item of candidates){
+   const label=el('label','',repairs109);label.style.cssText='display:flex;align-items:center;gap:8px;margin:12px 0 4px'
+   const check=el('input','',label);check.type='checkbox';check.checked=true;label.append(document.createTextNode('Repair '+item.path));selected109.checks.push(check)
+   const detail=el('details','',repairs109);el('summary','Compare original and decoded '+item.path,detail)
+   el('strong','Before (literal escapes)',detail);const before=el('pre',item.before,detail)
+   el('strong','After (one escape layer removed)',detail);const after=el('pre',item.after,detail)
+   for(const pre of [before,after])pre.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;max-height:24vh;overflow:auto;font-size:12px'
+  }
+  repairStatus109.textContent=candidates.length+' possible repairs · nothing changed'
+  raw109.hidden=!previewAfter
+  repair109.showModal()
+ }
+ function currentRepair109(){
+  const selection=selected109
+  if(!selection||selection.chat!==active||selection.before!==JSON.stringify(selection.entries)){repairStatus109.textContent='Project changed. Close this review and reopen it.';return null}
+  return selection
+ }
+ apply109.onclick=()=>{
+  const selection=currentRepair109();if(!selection)return
+  const chosen=selection.candidates.filter((_,i)=>selection.checks[i].checked)
+  if(!chosen.length){repairStatus109.textContent='Select at least one file to repair.';return}
+  for(const item of chosen)selection.entries[item.index][1]=item.after
+  repair109.close();render();notice(chosen.length+' source repair(s) applied to working files. Original unchanged. Save the project draft to retain changes.')
+  if(chosen.length!==selection.candidates.length){notice('Selected repairs applied. Unselected files remain unchanged; inspect them before previewing.');return}
+  if(selection.previewAfter)open(selection.entries,true)
+ }
+ raw109.onclick=()=>{const selection=currentRepair109();if(selection){repair109.close();open(selection.entries,true)}}
+ repair109.addEventListener('close',()=>{if(!repair109.open){selected109=null;repairs109.replaceChildren()}})
+ new MutationObserver(()=>{if(repair109.open&&selected109?.chat!==active)repair109.close()}).observe(document.getElementById('thread'),{childList:true})
+ window.NoxApp106={open,working,persist107,restore107,validate:validEntries,edit,isRevision,revisionRequest,revisionResult,repairCandidates109,reviewRepair109}
 })()

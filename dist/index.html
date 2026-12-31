@@ -3094,7 +3094,7 @@ window.Nox41=(()=>{
   return ''
  }
  const instructions={
-  app:'Produce a functional multi-file web application. Output ONLY a valid JSON object mapping relative filenames to complete file contents as strings, no Markdown. Include index.html, styles.css and app.js linked together with relative paths and optionally more files. Use only local assets. Keep all files concise, under 2000 tokens combined, and escape JSON correctly. No commentary.',
+  app:'Produce a functional multi-file web application. Output ONLY a valid JSON object mapping relative filenames to complete file contents as strings, no Markdown. Include index.html, styles.css and app.js linked together with relative paths and optionally more files. Use only local assets. Keep all files concise, under 2000 tokens combined. Use normal JSON escaping exactly once: file values must decode to ordinary source, not literal backslash-n line breaks or backslash-quoted HTML attributes. Prefer compact one-line source strings when practical. No commentary.',
   xlsx:'Output ONLY a JSON array of rows for a spreadsheet including a header. Each row is an array of strings or numbers. For totals use =SUM(B2:B4) style formulas with correct coordinates. Limit to 80 rows and 20 columns. The interface downloads an actual XLSX. Never invent user data. No Markdown.',
   pptx:'Output ONLY a JSON array of slides, each an object with title (string) and bullets (short string array), up to 10 slides. The interface will create the PowerPoint. No Markdown.',
   docx:'Never invent metrics, events or results. Mark unknowns as placeholders. Write the complete Word document body directly, with headings and paragraphs. No file disclaimers or code. The interface will create the document.',
@@ -3180,6 +3180,9 @@ window.Nox41=(()=>{
    function state(){
     const saved=NoxBackup.appDraft107(reply.appDraft107)&&equal(data,reply.appDraft107.files)
     msg.textContent=saved?'Saved local draft · original answer unchanged.':equal(data,original)?'Original generated files · not published.':'Unsaved project edits · save or download before closing this tab.'
+    const possible=window.NoxApp106?.repairCandidates109(data)||[]
+    repair.hidden=!possible.length
+    if(possible.length)msg.textContent+=' Possible double-encoded source in '+possible.length+' file(s). Review repair before previewing.'
     remove.disabled=data[+list.value]?.[0]==='index.html'
     save.disabled=temporary||business||saved||equal(data,original)&&!reply.appDraft107
    }
@@ -3211,6 +3214,7 @@ window.Nox41=(()=>{
     catch(e){const status=$('preview49')?.querySelector('[role=status]');if(status&&$('preview49').open)status.textContent=e.message;else notice(e.message)}
    }))
    control(card,'Plan Vercel preview',()=>{kind47.value='preview';kind47.onchange();job47.showModal()})
+   const repair=control(card,'Review source repair',()=>run(()=>window.NoxApp106.reviewRepair109(data,false)))
    control(card,'Preview app',()=>run(()=>window.NoxApp106.open(data)))
    if(!temporary&&!business)control(card,'AI edit project',()=>run(()=>window.NoxApp106.edit(reply,owner,data)))
    el(card,'small','Drafts are saved only with regular personal chats on this browser. Review generated code; do not store secrets. File links are not rewritten automatically.')
@@ -3767,7 +3771,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='101',account=$('account')
+ const build='102',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
@@ -4573,8 +4577,8 @@ body.workPreview61 main{margin-right:min(51vw,840px)}
 </style>
 <script src="site-assets75.js?v=92"></script>
 <script src="design76.js?v=68"></script>
-<script src="app-preview106.js?v=101"></script>
-<script src="work-actions61.js?v=101"></script>
+<script src="app-preview106.js?v=102"></script>
+<script src="work-actions61.js?v=102"></script>
 
 <style>
 #quick45 .modelActions62{display:flex;flex-direction:column;gap:3px;padding:6px 0 8px;margin:0 0 6px;width:100%;border-bottom:1px solid var(--line)}
