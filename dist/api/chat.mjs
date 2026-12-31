@@ -126,7 +126,7 @@ export default {async fetch(req){
  const parsed47=new URL(req.url)
  if(parsed47.pathname.startsWith('/api/auth/')||parsed47.searchParams.has('auth52'))return account52(req,(user,h,expires)=>issue52(req,user,h,expires))
  if(req.method==='GET'&&parsed47.searchParams.has('state'))return callbackHandler47(req,parsed47)
- if(req.method==='GET')return reply({cloud:enabled(),authenticated:authenticated(req),syncSession:authenticated(req)?owner47(req):null,account:identity52(req)||null,accessRequired:false,appleSignIn:process.env.NOX_APPLE_LOGIN==='enabled',imageAvailable:imageEnabled(),imageEditing:imageEnabled(),version:'95',setup:enabled()?'ready':(process.env.NOX_ACCESS_CODE||'').length<16?'access-code-missing-or-too-short':'provider-configuration-missing'});
+ if(req.method==='GET')return reply({cloud:enabled(),authenticated:authenticated(req),syncSession:authenticated(req)?owner47(req):null,account:identity52(req)||null,accessRequired:false,appleSignIn:process.env.NOX_APPLE_LOGIN==='enabled',imageAvailable:imageEnabled(),imageEditing:imageEnabled(),version:'96',setup:enabled()?'ready':(process.env.NOX_ACCESS_CODE||'').length<16?'access-code-missing-or-too-short':'provider-configuration-missing'});
  if(req.method!=='POST')return reply({error:'Method not allowed'},405);
  if(req.headers.get('origin')!==new URL(req.url).origin)return reply({error:'Origin denied'},403);
  if(req.headers.get('x-nox-session-action')==='logout'){
@@ -163,7 +163,7 @@ export default {async fetch(req){
    if(requests>=10||active>=2)return reply({error:'Video quota reached.'},429)
    requests++;active++;try{return await clip47(body)}finally{active--}
   }
-  if(syncing)return await sync41(body);if(req.headers.get('x-nox-session-action')==='image')return await generateImage(req,body);
+  if(syncing)return await sync41(body,identity52(req));if(req.headers.get('x-nox-session-action')==='image')return await generateImage(req,body);
   if(vision){
    const refs=body.references
    if(typeof body.prompt!=='string'||!body.prompt.trim()||body.prompt.length>2048||!Array.isArray(refs)||!refs.length||refs.length>4)return reply({error:'Invalid visual question'},400)
@@ -238,17 +238,21 @@ export default {async fetch(req){
 }};
 
 let syncWindow=0,syncRequests=0
-async function sync41(body){
+async function sync41(body,account=null){
  if(!process.env.BLOB_READ_WRITE_TOKEN)return reply({error:'Storage not connected'},503)
  if(!body||!/^[a-f0-9]{64}$/.test(body.id)||!['read','write','probe'].includes(body.op))return reply({error:'Invalid sync request'},400)
+ const scope=body.scope??'legacy'
+ if(!['legacy','account-v3'].includes(scope))return reply({error:'Invalid sync workspace profile'},400)
+ if(scope==='account-v3'&&(typeof account!=='string'||! /^[a-f0-9]{64}$/.test(account)))return reply({error:'Sign in with your verified Nox account to use account-only sync.'},403)
+ const namespace=scope==='account-v3'?'nox/account-v3/'+account:'nox/v1'
  if(Date.now()-syncWindow>60000){syncWindow=Date.now();syncRequests=0}
  if(++syncRequests>24)return reply({error:'Sync rate limit. Retry in a minute.'},429)
- const path='nox/v1/'+body.id+'.enc'
+ const path=namespace+'/'+body.id+'.enc'
  try{
   const {get,put,del,head}=await import('@vercel/blob')
   const read=async name=>get(name,{access:'private',useCache:false})
   if(body.op==='probe'){
-   const name='nox/probes/'+randomBytes(20).toString('hex')
+   const name=(scope==='account-v3'?namespace+'/probes/':'nox/probes/')+randomBytes(20).toString('hex')
    const data=randomBytes(32).toString('hex')
    const test=await put(name,data,{access:'private',addRandomSuffix:false})
    try{
