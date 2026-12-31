@@ -1,0 +1,11 @@
+# V122 live-provider café repair acceptance
+Date: 31 December 2026. Production nox.devs.surf, signed-in mobile-frame browser (not a physical phone). Synthetic, fictional four-file café project; no user assets, personal data, real checkout, or external network in the fixture. Reproduce from tests/fixtures/cafe-repair/ with normal Import local app project source-file/folder selection.
+
+## Observed workflow
+1. Imported the four-file ZIP (1,963 source characters), explicitly saved as a fictional QA chat, no AI call on import. Original static check: two pages, seven references, two issues: missing `#masla` in menu.html and missing `#footer-intentional` in index.html.
+2. Selected only missing `#masla`; reviewed the exact four source files and one diagnostic. Confirmed placing the draft, then explicitly clicked Send once. Actual app result labeled Groq · Cloud, separate four-file revision (not a fixture response).
+3. The model repaired the selected anchor by inserting `<a id="masla"></a>` immediately before the existing `<h1 id="masala">`; the original link retained its alias, the existing named heading and other Browse link retained the correct target, and the intentionally unselected footer issue remained. Shared JavaScript and CSS matched original after trimming terminal whitespace. Index source matched aside from terminal whitespace.
+4. Revised static report: two pages, seven references, **one remaining issue**, intentionally unselected footer. Original report remained two issues. The model did not modify the original artifact.
+5. On the repaired preview at 390 × 844, clicked Menu, reached menu.html and visible Masala chai heading; Add count 0→1. Switched to 1280 × 800; count remained 1; Add worked again to 2. Closed and reopened revised app (Fit reset) then selected phone width; no publication or persistent application data.
+
+Result: one controlled actual model call resolved the selected diagnostic and preserved the exercised interaction. This proves the requested end-to-end flow on one synthetic example, not a universal repair success rate, native iPhone acceptance, multi-account isolation, or full production readiness. Existing V122 fixture regression suite remains distinct.
