@@ -463,7 +463,7 @@ main.empty.work34 #status{position:static;min-height:0;margin:6px auto}main.empt
  main:not(.dot25):not(.business34) article{min-height:0;overscroll-behavior:contain}
 }
 </style>
-<script src="./office.js"></script><script src="./advanced.js?v=70"></script><script src="./context.js?v=66"></script><script src="./math.js"></script><script src="./data.js"></script><script src="./session.js"></script><script src="./backup.js?v=101"></script><script src="./transfer.js"></script><script src="./rag.js"></script><script src="./images-v35.js?v=110"></script><script>
+<script src="./office.js"></script><script src="./advanced.js?v=70"></script><script src="./context.js?v=66"></script><script src="./math.js"></script><script src="./data.js"></script><script src="./session.js"></script><script src="./backup.js?v=101"></script><script src="./backup-archive116.js"></script><script src="./transfer.js?v=116"></script><script src="./rag.js"></script><script src="./images-v35.js?v=110"></script><script>
 const $=id=>document.getElementById(id), mobile=()=>innerWidth<=700
 const business=['#business','#business-example'].includes(location.hash),ns=business?'biz.':''
 let company=JSON.parse(localStorage['biz.company']||'{}')
@@ -2539,7 +2539,7 @@ async function archive40(files){
   }
   files.push(['images.json',JSON.stringify(map,null,2)])
   files.push(['restore.json',JSON.stringify({format:'nox-workspace',version:1,created:new Date().toISOString(),space:business?'Business':'Personal',data:{nox:selected,projects:name?[name]:projects}})])
-  files.push(['README.txt','Unzip this archive. In Backup & restore, preview restore.json and merge desired chats. Then use Restore missing images to select the files inside images/. Existing photos will be kept.'])
+  files.push(['README.txt','In Backup & restore, choose Preview Nox chats ZIP, review and merge desired chats, then Restore missing ZIP photos. For large or unsupported archives, unzip and preview restore.json, merge desired chats, then select original files in images/. Existing photos will be kept.'])
   if(missing&&!confirm(missing+' missing images. Continue with a partial archive?'))return
   save40('Nox-chats.zip',await archive40(files),'application/zip')
  })
@@ -2547,7 +2547,7 @@ async function archive40(files){
  const restore=add('input','',$('transfer'))
  Object.assign(restore,{type:'file',multiple:true,hidden:true,accept:'image/png,image/jpeg,image/gif,image/webp'})
  button($('transfer'),'Restore missing images',()=>restore.click())
- add('small','Unzip the project ZIP. Import restore.json first, then select files in the images folder. Existing images are kept.',$('transfer'))
+ add('small','For a Nox chats ZIP, preview directly above or unzip it and import restore.json, then select files in images/. Existing images are kept.',$('transfer'))
  restore.onchange=async()=>{
   const note=$('transferNote'),files=Array.from(restore.files)
   restore.value=''
@@ -3801,7 +3801,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='115',account=$('account')
+ const build='116',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
