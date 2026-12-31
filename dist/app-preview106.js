@@ -13,12 +13,16 @@
  const back=el('button','Back page',controls);back.type='button'
  const picker=el('select','',controls);picker.setAttribute('aria-label','App preview page');picker.style.maxWidth='min(100%,300px)'
  const reload=el('button','Reload page',controls);reload.type='button'
+ const viewport119=el('select','',controls);viewport119.setAttribute('aria-label','App preview viewport')
+ const viewports119={fit:null,phone:[390,844],tablet:[768,1024],desktop:[1280,800]}
+ for(const [key,label] of [['fit','Fit available space'],['phone','Phone 390 × 844'],['tablet','Tablet 768 × 1024'],['desktop','Desktop 1280 × 800']])viewport119.add(new Option(label,key))
+ viewport119.style.cssText='max-width:100%;min-height:44px;font-size:16px';viewport119.onchange=resize119
  const status=el('p','',d);status.setAttribute('role','status');status.style.cssText='margin:0;overflow-wrap:anywhere;font-size:12px'
- const host=el('div','',d);host.style.cssText='flex:1;min-height:0;overflow:hidden;background:white'
+ const host=el('div','',d);host.style.cssText='flex:1;min-height:0;min-width:0;overflow:hidden;position:relative;background:var(--hover,#7772)'
  document.body.append(d)
  const css=el('style');css.textContent='#appPreview106[open]{display:flex}@media(max-width:700px){#appPreview106[open]{position:fixed!important;inset:var(--phoneY,0px) 0 auto!important;width:100%!important;height:var(--phoneH,100dvh)!important;margin:0!important;max-width:none!important;max-height:none!important;border:0!important;border-radius:0!important}}'
  document.head.append(css)
- let files=null,frame=null,page='',history=[],token='',owner=null,lastMove=0,routeTimer109=0
+ let files=null,frame=null,page='',history=[],token='',owner=null,lastMove=0,routeTimer109=0,observer119=null,summary119=''
  function validEntries(entries){
   if(!Array.isArray(entries)||!entries.length||entries.length>30)throw Error('Use a bounded application project.')
   let size=0;const map=new Map()
@@ -95,17 +99,29 @@
   const html='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+meta+bridge.outerHTML+'</head><body>'+t.innerHTML+'</body></html>'
   return {html,linked,skipped}
  }
+ // Real browsing-context dimensions: resize without reloading the running app.
+ function resize119(){
+  if(!d.open||!frame)return
+  const available=host.clientWidth,height=host.clientHeight
+  if(available<1||height<1)return
+  const target=viewports119[viewport119.value]||[available,height],w=target[0],h=target[1]
+  const scale=Math.min(1,available/w,height/h)
+  frame.style.width=w+'px';frame.style.height=h+'px'
+  frame.style.transformOrigin='top left';frame.style.transform='scale('+scale+')'
+  frame.style.left=Math.max(0,(available-w*scale)/2)+'px';frame.style.top=Math.max(0,(height-h*scale)/2)+'px'
+  status.textContent=summary119+' · '+w+' × '+h+' px'+(scale<0.999?' (scaled to fit)':'')+'. Layout viewport only; not a physical device.'
+ }
  function show(path,hash='',push=true){
   if(!d.open||!files?.has(path)||!/\.html$/i.test(path))return
   clearTimeout(routeTimer109);routeTimer109=0
   if(push&&page)history.push({path:page});if(history.length>50)history.shift()
   page=path;picker.value=page;back.disabled=!history.length
   token=crypto.randomUUID();const next=el('iframe');next.title='Isolated app page';next.sandbox='allow-scripts';next.referrerPolicy='no-referrer'
-  next.style.cssText='display:block;width:100%;height:100%;border:0;background:white'
+  next.style.cssText='position:absolute;display:block;width:100%;height:100%;border:0;background:white'
   const result=renderHtml(path,hash,token);let loads=0
   next.onload=()=>{if(next!==frame)return;if(++loads>1){host.replaceChildren();frame=null;token='';status.textContent='Unexpected navigation stopped. Choose a local project page to resume.'}}
   next.srcdoc=result.html;frame=next;host.replaceChildren(next)
-  status.textContent=path+' · '+result.linked+' linked local resource(s) · '+result.skipped+' unsupported item(s) removed. Local preview only; no backend or persistent storage. Page changes reset in-memory state.'
+  summary119=path+' · '+result.linked+' linked local resource(s) · '+result.skipped+' unsupported item(s) removed. Local preview only; no backend or persistent storage. Page changes reset in-memory state.';resize119()
  }
  picker.onchange=()=>show(picker.value)
  back.onclick=()=>{const prev=history.pop();if(prev)show(prev.path,'',false)}
@@ -118,13 +134,13 @@
   const delay=Math.max(0,250-(performance.now()-lastMove))
   if(delay){if(!routeTimer109)routeTimer109=setTimeout(move,delay)}else move()
  })
- d.addEventListener('close',()=>{if(d.open)return;clearTimeout(routeTimer109);routeTimer109=0;host.replaceChildren();files=null;frame=null;page='';history=[];token='';owner=null})
+ d.addEventListener('close',()=>{if(d.open)return;observer119?.disconnect();observer119=null;summary119='';clearTimeout(routeTimer109);routeTimer109=0;host.replaceChildren();files=null;frame=null;page='';history=[];token='';owner=null})
  if(document.getElementById('thread'))new MutationObserver(()=>{if(d.open&&owner!==active)d.close()}).observe(document.getElementById('thread'),{childList:true})
  function open(entries,skipRepair=false){
   try{validEntries(entries);if(!skipRepair&&repairCandidates109(entries).length){reviewRepair109(entries,true);return}files=validEntries(entries)}catch(e){notice(e.message);return}
-  history=[];page='';lastMove=0;owner=active
+  history=[];page='';lastMove=0;owner=active;viewport119.value='fit'
   picker.replaceChildren();for(const name of files.keys())if(/\.html$/i.test(name))picker.add(new Option(name,name))
-  if(!d.open)d.showModal();show('index.html','',false)
+  if(!d.open)d.showModal();show('index.html','',false);observer119?.disconnect();observer119=new ResizeObserver(resize119);observer119.observe(host)
  }
  // Keep working copies associated with the exact original reply object.
  const working107=new WeakMap()
