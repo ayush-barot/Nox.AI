@@ -659,6 +659,11 @@ function initImages35(){
  #editor36 canvas{display:block;max-width:100%;max-height:40vh;margin:auto;border-radius:6px}
  #editor36 input{width:55%;accent-color:#93bfff}
  #editor36 button.primary36{background:#c3dcff;color:#102849;font-weight:600}
+ #editor36 button[aria-pressed=true]{border-color:#93bfff;background:#274362}
+ #editor36 .coverFields115{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ #editor36 .coverFields115 label{display:block;margin:0}
+ #editor36 .coverFields115 input{box-sizing:border-box;width:100%;min-width:0}
+ @media(max-width:700px){#editor36[open]{position:fixed!important;inset:var(--phoneY,0px) 0 auto!important;width:100%!important;height:var(--phoneH,100dvh)!important;max-width:none!important;max-height:none!important;margin:0!important;border:0!important;border-radius:0!important;overflow:auto;padding:calc(12px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom))}#editor36 canvas{max-height:min(40vh,calc(var(--phoneH,100dvh)*.4))}#editor36 button,#editor36 select{min-height:44px;font-size:16px}}
  `,document.head);
 }
 
@@ -678,6 +683,15 @@ function paint36(source,state){
   for(const [x,y] of stroke.points)ctx.lineTo((x-.5)*source.width,(y-.5)*source.height)
   ctx.stroke()
  }
+ // Cover rectangles are opaque, rendered last and stored in normalized source
+ // coordinates, so they follow crop, rotation, flip and final PNG resolution.
+ ctx.globalCompositeOperation='source-over'
+ for(const cover of state.covers||[]){
+  const x0=Math.max(0,Math.floor(cover.x*source.width)-1),y0=Math.max(0,Math.floor(cover.y*source.height)-1)
+  const x1=Math.min(source.width,Math.ceil((cover.x+cover.w)*source.width)+1),y1=Math.min(source.height,Math.ceil((cover.y+cover.h)*source.height)+1)
+  ctx.fillStyle=cover.color==='white'?'#fff':'#000'
+  ctx.fillRect(x0-source.width/2,y0-source.height/2,x1-x0,y1-y0)
+ }
  return out;
 }
 
@@ -695,35 +709,88 @@ async function edit36(blob){
   const crop=add('select','',tools);crop.setAttribute('aria-label','Center crop');
   for(const [v,t] of [[0,'Original'],[1,'Square'],[.75,'Portrait 3:4'],[4/3,'Landscape 4:3'],[9/16,'Story 9:16']])crop.add(new Option(t,v));
   const initial={turn:0,flip:false,ratio:0,brightness:100,contrast:100};
-  let state={...initial,strokes:[]};
-  const eraser=action(tools,'Erase',()=>{eraser.setAttribute('aria-pressed',String(eraser.getAttribute('aria-pressed')!=='true'));update()})
+  let state={...initial,strokes:[],covers:[]},mode='none',drawing=null,paintPending=0
+  const eraser=action(tools,'Erase',()=>{mode=mode==='erase'?'none':'erase';update()})
+  eraser.setAttribute('aria-label','Erase area')
   const radius=add('input','',tools);Object.assign(radius,{type:'range',min:1,max:20,value:5});radius.setAttribute('aria-label','Eraser size')
-  action(tools,'Undo erase',()=>{state.strokes.pop();update()})
-  let drawing=null
-  function brush(event){
-   const cv=frame.querySelector('canvas'),rect=cv.getBoundingClientRect(),odd=state.turn%2
+  action(tools,'Undo erase',()=>{if(!drawing){state.strokes.pop();update()}})
+  const cover=action(tools,'Cover area',()=>{mode=mode==='cover'?'none':'cover';update()})
+  cover.setAttribute('aria-label','Cover area')
+  const color=add('select','',tools);color.setAttribute('aria-label','Cover color')
+  color.add(new Option('Black cover','black'));color.add(new Option('White cover','white'))
+  action(tools,'Undo cover',()=>{if(!drawing){state.covers.pop();update()}})
+  const coverStatus=add('small','',dialog);coverStatus.setAttribute('role','status')
+  const exact=add('details','',dialog);add('summary','Precise cover rectangle (original photo %)',exact)
+  const fields=add('div','',exact);fields.className='coverFields115'
+  const numbers={}
+  for(const [key,label,value] of [['x','Left %',40],['y','Top %',40],['w','Width %',20],['h','Height %',20]]){
+   const line=add('label',label,fields),input=add('input','',line)
+   Object.assign(input,{type:'number',min:0,max:100,step:1,value});input.setAttribute('aria-label',label);numbers[key]=input
+  }
+  action(exact,'Add exact cover',()=>{
+   if(drawing)return
+   const [x,y,w,h]=['x','y','w','h'].map(k=>Number(numbers[k].value))
+   if(Object.values(numbers).some(f=>!f.value.trim())||![x,y,w,h].every(Number.isFinite)||x<0||y<0||w<1||h<1||x+w>100||y+h>100){coverStatus.textContent='Choose a rectangle entirely inside the original image.';return}
+   if(state.covers.length>=30){coverStatus.textContent='Maximum 30 cover regions. Undo or reset a region first.';return}
+   state.covers.push({x:x/100,y:y/100,w:w/100,h:h/100,color:color.value});update()
+  })
+  function point(event){
+   const cv=frame.querySelector('canvas'),rect=cv?.getBoundingClientRect()
+   if(!rect?.width||!rect.height)return null
    let x=(event.clientX-rect.left-rect.width/2)*cv.width/rect.width*(state.flip?-1:1)
    let y=(event.clientY-rect.top-rect.height/2)*cv.height/rect.height
    for(let n=0;n<state.turn;n++)[x,y]=[y,-x]
-   drawing.points.push([x/preview.width+.5,y/preview.height+.5])
-   if(drawing.points.length===1)drawing.points.push([x/preview.width+.50001,y/preview.height+.50001])
-   update()
+   return [Math.min(1,Math.max(0,x/preview.width+.5)),Math.min(1,Math.max(0,y/preview.height+.5))]
+  }
+  function schedulePaint(){if(!paintPending)paintPending=requestAnimationFrame(()=>{paintPending=0;update()})}
+  function move(event){
+   const p=point(event);if(!p||!drawing)return
+   if(drawing.kind==='erase'){
+    if(drawing.stroke.points.length<1000)drawing.stroke.points.push(p)
+   }else{
+    const [x,y]=drawing.start,[a,b]=p
+    Object.assign(drawing.rect,{x:Math.min(x,a),y:Math.min(y,b),w:Math.abs(x-a),h:Math.abs(y-b)})
+   }
+   schedulePaint()
   }
   frame.onpointerdown=e=>{
-   if(eraser.getAttribute('aria-pressed')!=='true'||drawing||e.target.tagName!=='CANVAS')return
-   frame.setPointerCapture(e.pointerId);drawing={size:+radius.value/100,points:[],id:e.pointerId};state.strokes.push(drawing);brush(e)
+   if(mode==='none'||drawing||e.target.tagName!=='CANVAS'||e.button!==0)return
+   const p=point(e);if(!p)return
+   if(mode==='cover'&&state.covers.length>=30){coverStatus.textContent='Maximum 30 cover regions. Undo or reset a region first.';return}
+   if(mode==='erase'&&state.strokes.length>=100){coverStatus.textContent='Maximum 100 erase strokes. Undo or reset first.';return}
+   frame.setPointerCapture(e.pointerId)
+   if(mode==='erase'){
+    const stroke={size:+radius.value/100,points:[p,[Math.min(1,p[0]+.00001),Math.min(1,p[1]+.00001)]]}
+    drawing={kind:'erase',id:e.pointerId,stroke};state.strokes.push(stroke)
+   }else{
+    const rect={x:p[0],y:p[1],w:0,h:0,color:color.value}
+    drawing={kind:'cover',id:e.pointerId,start:p,rect};state.covers.push(rect)
+   }
+   schedulePaint()
   }
-  frame.onpointermove=e=>{if(drawing?.id===e.pointerId)brush(e)}
-  frame.onlostpointercapture=frame.onpointerup=frame.onpointercancel=()=>{drawing=null}
-  
+  frame.onpointermove=e=>{if(drawing?.id===e.pointerId)move(e)}
+  function finish(e,cancel=false){
+   if(!drawing||drawing.id!==e.pointerId)return
+   if(!cancel)move(e)
+   const current=drawing;drawing=null
+   if(current.kind==='cover'&&(cancel||current.rect.w<.005||current.rect.h<.005))state.covers=state.covers.filter(x=>x!==current.rect)
+   if(current.kind==='erase'&&cancel)state.strokes=state.strokes.filter(x=>x!==current.stroke)
+   if(frame.hasPointerCapture(e.pointerId))frame.releasePointerCapture(e.pointerId)
+   update()
+  }
+  frame.onpointerup=e=>finish(e)
+  frame.onpointercancel=frame.onlostpointercapture=e=>finish(e,true)
   function update(){
-   frame.replaceChildren(paint36(preview,state));
-   const erasing=eraser.getAttribute('aria-pressed')==='true'
-   eraser.textContent=erasing?'Erase on':'Erase'
-   frame.style.touchAction=erasing?'none':'auto'
-   frame.style.cursor=erasing?'crosshair':'auto'
-   const w=state.turn%2?original.height:original.width,h=state.turn%2?original.width:original.height;
-   size.textContent=Math.max(1,Math.round(state.ratio?Math.min(w,h*state.ratio):w))+' × '+Math.max(1,Math.round(state.ratio?Math.min(h,w/state.ratio):h));
+   if(paintPending){cancelAnimationFrame(paintPending);paintPending=0}
+   if(!dialog.open)return
+   frame.replaceChildren(paint36(preview,state))
+   eraser.setAttribute('aria-pressed',String(mode==='erase'));eraser.textContent=mode==='erase'?'Erase on':'Erase'
+   cover.setAttribute('aria-pressed',String(mode==='cover'));cover.textContent=mode==='cover'?'Cover on':'Cover area'
+   frame.style.touchAction=mode==='none'?'auto':'none';frame.style.cursor=mode==='none'?'auto':'crosshair'
+   const text=state.covers.length+' opaque cover region(s). '+(mode==='cover'?'Drag on the photo to add a region.':'Local edit only; no AI masking.')
+   if(coverStatus.textContent!==text)coverStatus.textContent=text
+   const w=state.turn%2?original.height:original.width,h=state.turn%2?original.width:original.height
+   size.textContent=Math.max(1,Math.round(state.ratio?Math.min(w,h*state.ratio):w))+' × '+Math.max(1,Math.round(state.ratio?Math.min(h,w/state.ratio):h))
   }
   crop.onchange=()=>{state.ratio=Number(crop.value);update()};
   action(tools,'Rotate 90°',()=>{state.turn=(state.turn+1)%4;update()});
@@ -736,11 +803,12 @@ async function edit36(blob){
    slider.oninput=()=>{value.textContent=slider.value+'%';state[key]=Number(slider.value);update()};
    reset.push(()=>{slider.value=100;value.textContent='100%'});
   }
-  add('small','Center crop · Local PNG up to 4096 px · Original unchanged',dialog);
+  add('small','Center crop · Local PNG up to 4096 px · Original unchanged. Covers are flattened in the exported copy; review it before sharing.',dialog);
   const footer=add('section','',dialog);
-  action(footer,'Reset',()=>{state={...initial,strokes:[]};crop.selectedIndex=0;reset.forEach(f=>f());update()});
+  action(footer,'Reset',()=>{state={...initial,strokes:[],covers:[]};mode='none';crop.selectedIndex=0;reset.forEach(f=>f());update()});
   action(footer,'Cancel',()=>dialog.close());
   const save=action(footer,'Save copy',async()=>{
+   if(drawing)return
    save.disabled=true;
    try{
     const output=await blob35(paint36(original,state));
@@ -748,6 +816,7 @@ async function edit36(blob){
    }catch{notice('PNG export failed.')}finally{save.disabled=false}
   });
   action(footer,'Use for AI edit',async()=>{
+   if(drawing)return
    try{
     const output=await blob35(paint36(original,state));
     if(!dialog.open)return;
