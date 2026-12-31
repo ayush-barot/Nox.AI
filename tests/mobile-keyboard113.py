@@ -26,11 +26,14 @@ with sync_playwright() as p:
    return r.abort()
   page.route('**/*',route);page.goto('https://nox.devs.surf/')
   page.evaluate("cloudAccess=true;cloudConsent=true;cloudMode=true;select24('storm',false);document.querySelectorAll('dialog[open]').forEach(d=>d.close())")
-  page.evaluate(f'setVV({height},0)')
+  def set_vv(h,top):
+   page.evaluate('([h,top])=>setVV(h,top)',[h,top])
+   page.wait_for_function("([h,top])=>document.documentElement.style.getPropertyValue('--phoneH')===h+'px'&&document.documentElement.style.getPropertyValue('--phoneY')===top+'px'",arg=[h,top],timeout=3000)
+  set_vv(height,0)
   q=page.locator('#q');nav=page.locator('#tabbar63');side=page.locator('#side')
   expect(nav).to_be_visible();q.fill('First line');q.press('End');q.press('Shift+Enter');q.type('Second line')
   expect(q).to_have_value('First line\nSecond line');assert not requests
-  page.evaluate('setVV(480,110)')
+  set_vv(480,110)
   expect(page.locator('html')).to_have_class(__import__('re').compile('phoneTyping'))
   expect(nav).to_be_hidden()
   form=q.locator('..');r=form.bounding_box();assert r['y']>=109 and r['y']+r['height']<=591,r
@@ -41,41 +44,41 @@ with sync_playwright() as p:
   expect(q).to_have_value('First line\nSecond line')
   r=side.bounding_box();assert abs(r['y']-110)<2 and abs(r['height']-480)<2,r
   page.locator('#searchToggle').click();find=page.locator('#find');expect(find).to_be_visible();find.focus()
-  page.evaluate('setVV(420,120)')
+  set_vv(420,120)
   expect(page.locator('html')).to_have_class(__import__('re').compile('phoneTyping'))
   r=side.bounding_box();assert abs(r['y']-120)<2 and abs(r['height']-420)<2,r
   page.locator('#collapse').click();expect(side).to_be_hidden()
   assert page.evaluate('document.activeElement!==document.getElementById("find")')
-  page.evaluate(f'setVV({height},0)');expect(nav).to_be_visible();expect(q).to_have_value('First line\nSecond line')
+  set_vv(height,0);expect(nav).to_be_visible();expect(q).to_have_value('First line\nSecond line')
   # Enter sends only once; work preview is full-screen and close returns to chat.
   q.fill('/app build a tiny local demo');q.press('Enter')
   app=page.locator('#appPreview106');expect(app).to_be_visible();assert len(requests)==1
   r=app.bounding_box();assert abs(r['height']-height)<2 and abs(r['width']-width)<2,r
   app.get_by_role('button',name='Close app preview').click()
   editor=page.get_by_label('File contents');editor.focus()
-  page.evaluate('setVV(450,100)')
+  set_vv(450,100)
   expect(page.locator('html')).to_have_class(__import__('re').compile('phoneTyping'))
   expect(nav).to_be_hidden()
   assert float(editor.evaluate('(e)=>parseFloat(getComputedStyle(e).fontSize)'))>=16
   # Focused source editor remains within accessible visible viewport.
   r=editor.bounding_box();assert r['y']<550 and r['y']+r['height']>100,r
-  editor.blur();page.evaluate(f'setVV({height},0)');expect(nav).to_be_visible()
+  editor.blur();set_vv(height,0);expect(nav).to_be_visible()
   page.get_by_role('button',name='AI edit project').click()
   d=page.locator('#appEdit108');expect(d).to_be_visible();d.get_by_label('App AI edit request').fill('Keep draft only.')
-  page.evaluate('setVV(400,130)')
+  set_vv(400,130)
   expect(page.locator('html')).to_have_class(__import__('re').compile('phoneTyping'))
   r=d.bounding_box();assert abs(r['height']-400)<2 and abs(r['y']-130)<2,r
-  d.get_by_role('button',name='Cancel AI app edit').click();page.evaluate(f'setVV({height},0)');expect(nav).to_be_visible();assert len(requests)==1
+  d.get_by_role('button',name='Cancel AI app edit').click();set_vv(height,0);expect(nav).to_be_visible();assert len(requests)==1
   # Generic code Run also fits visual viewport while keyboard is contracting.
   q.fill('Only give code for an HTML snippet.');q.press('Enter')
   run=page.get_by_role('button',name='Run isolated preview');expect(run).to_be_visible(timeout=10000)
-  page.evaluate('setVV(520,80)')
+  set_vv(520,80)
   run.click();preview=page.locator('#codePreview33');expect(preview).to_be_visible()
   r=preview.bounding_box();assert abs(r['height']-520)<2 and abs(r['y']-80)<2 and abs(r['width']-width)<2,r
   frame=page.frame_locator('#previewHost33 iframe');expect(frame.get_by_role('heading',name='Run preview')).to_be_visible()
   frame.get_by_role('button',name='Click').click();expect(frame.get_by_role('button',name='Done')).to_be_visible()
   preview.get_by_role('button',name='Close').click();expect(preview).to_be_hidden()
-  page.evaluate(f'setVV({height},0)');expect(nav).to_be_visible()
+  set_vv(height,0);expect(nav).to_be_visible()
   # Real CDP touch events in Chromium mobile emulation: horizontal edge open,
   # left swipe close, vertical edge scroll ignored. No OS keyboard simulation.
   page.evaluate('openChat([])')

@@ -64,7 +64,8 @@ with sync_playwright() as p:
         expect(d.locator('.galleryCompareGrid117 section').nth(0)).to_contain_text('Photo 2')
         d.get_by_role('button',name='Close comparison').click();expect(d).not_to_be_visible()
         expect(g).to_be_visible();expect(g.get_by_role('checkbox',name='Select generated image: Photo 1')).to_be_checked()
-        assert page.evaluate("Array.from(document.querySelectorAll('#imageGalleryCompare117 img')).every(x=>!x.hasAttribute('src'))")
+        # Dialog close dispatches cleanup asynchronously; wait for the actual DOM cleanup.
+        page.wait_for_function("Array.from(document.querySelectorAll('#imageGalleryCompare117 img')).every(x=>!x.hasAttribute('src'))",timeout=3000)
         g.get_by_role('checkbox',name='Select generated image: Photo 1').uncheck();select(3)
         cmp.click();expect(d).to_be_visible();expect(d.get_by_role('button',name='Before / after slider')).to_be_disabled()
         expect(d).to_contain_text('Different dimensions')
