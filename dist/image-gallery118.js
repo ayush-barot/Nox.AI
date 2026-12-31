@@ -12,7 +12,7 @@
  const filter=make('select','',controls);filter.setAttribute('aria-label','Image source')
  for(const [v,label] of [['','All sources'],['Generated','Generated'],['Reference','Reference'],['Website','Website photos']])filter.add(new Option(label,v))
  const create=button('Create an image',()=>{
-  if(busy||reading||temporary)return
+  if(busy||reading||temporary||attaching||zipping)return
   if(by('q').value.trim()||doc||imageRefs35.length){status.textContent='Your current draft or attachments are still open. Send or clear them first.';return}
   D.close();if(mobile())sidebar(true);draft('Create an image of ')
  },D);create.className='primary'
@@ -20,12 +20,13 @@
  const toggleSelect=button('Select images',()=>{selectionMode=!selectionMode;render()},selectBar)
  toggleSelect.setAttribute('aria-pressed','false')
  const zipButton=button('Download selected (.zip)',downloadSelection,selectBar);zipButton.hidden=true
+ const attachButton=button('Attach selected as references',attachSelection,selectBar);attachButton.hidden=true
  const selectionText=make('small','',selectBar);selectionText.setAttribute('aria-live','polite');selectionText.hidden=true
  const status=make('p','',D);status.setAttribute('role','status')
  const grid=make('div','',D);grid.className='galleryGrid118'
  const pager=make('nav','',D);pager.setAttribute('aria-label','Image gallery pages')
  const previous=button('Previous',()=>{page--;render()},pager),next=button('Next',()=>{page++;render()},pager)
- let urls=[],page=0,revision=0,selectionMode=false,zipping=false
+ let urls=[],page=0,revision=0,selectionMode=false,zipping=false,attaching=false
  const selected=new Map()
  const purge=()=>{for(const u of urls)URL.revokeObjectURL(u);urls=[]}
  D.addEventListener('close',()=>{if(!D.open){revision++;purge();grid.replaceChildren();selected.clear();selectionMode=false}})
@@ -57,15 +58,18 @@
  function updateSelection(){
   toggleSelect.setAttribute('aria-pressed',String(selectionMode))
   toggleSelect.textContent=selectionMode?'Cancel selection':'Select images'
-  zipButton.hidden=selectionText.hidden=!selectionMode
-  toggleSelect.disabled=zipping
-  for(const checkbox of grid.querySelectorAll('.galleryPick118 input'))checkbox.disabled=zipping
-  zipButton.disabled=zipping||selected.size===0
+  zipButton.hidden=attachButton.hidden=selectionText.hidden=!selectionMode
+  const locked=zipping||attaching
+  toggleSelect.disabled=locked
+  for(const checkbox of grid.querySelectorAll('.galleryPick118 input'))checkbox.disabled=locked
+  zipButton.disabled=locked||selected.size===0
+  attachButton.disabled=locked||!!referenceProblem([...selected.values()])
+  attachButton.textContent=attaching?'Preparing references…':'Attach selected ('+selected.size+') as references'
   zipButton.textContent=zipping?'Preparing ZIP…':'Download selected ('+selected.size+') ZIP'
-  selectionText.textContent=selectionMode?selected.size+' selected on this page · Changing search, source or page clears selection.':''
+  selectionText.textContent=selectionMode?selected.size+' selected on this page · '+(referenceProblem([...selected.values()])||'Attachments stay in your draft until you send.')+' Changing search, source or page clears selection.':''
  }
  async function downloadSelection(){
-  if(!selectionMode||!selected.size||zipping||!D.open)return
+  if(!selectionMode||!selected.size||zipping||attaching||!D.open)return
   const ticket=revision,items=[...selected.values()].slice(0,12)
   zipping=true;updateSelection()
   try{
@@ -87,8 +91,43 @@
   }catch(e){if(ticket===revision&&D.open)status.textContent=e.message||'Could not prepare image ZIP.'}
   finally{zipping=false;updateSelection()}
  }
+ // Keep selected references local and append all-or-nothing; never send to a model.
+ function referenceProblem(items){
+  if(!items.length)return 'Select images to attach (up to four).'
+  if(busy||reading||temporary)return 'Use a regular idle chat to attach references.'
+  if(doc)return 'Remove the attached document before adding images.'
+  if(items.some(item=>imageRefs35.some(r=>r.id===item.id)))return 'An image is already attached; deselect it.'
+  if(items.length+imageRefs35.length>4)return 'Your draft supports up to four reference images total.'
+  return ''
+ }
+ async function attachSelection(){
+  if(!selectionMode||attaching||zipping||!D.open)return
+  const ticket=revision,items=[...selected.values()],problem=referenceProblem(items)
+  if(problem){status.textContent=problem;return}
+  const chat=active,workspace=business,project=group,refs=imageRefs35.slice()
+  const unchanged=()=>ticket===revision&&D.open&&active===chat&&business===workspace&&group===project&&
+   imageRefs35.length===refs.length&&refs.every((r,i)=>imageRefs35[i]===r)&&!referenceProblem(items)
+  attaching=true;updateSelection()
+  try{
+   const additions=[]
+   for(const item of items){
+    const blob=await imageGet32(item.id)
+    if(!unchanged())return
+    if(!(blob instanceof Blob)||!/^image\/(png|jpeg|gif|webp)$/.test(blob.type)||!blob.size||blob.size>10000000)
+     throw Error('A selected image is unavailable or exceeds 10 MB. No images were attached.')
+    const bitmap=await createImageBitmap(blob)
+    try{if(bitmap.width*bitmap.height>40000000)throw Error('A selected image exceeds 40 megapixels. No images were attached.')}finally{bitmap.close()}
+    if(!unchanged())return
+    additions.push({id:item.id,blob,name:item.kind+' image'})
+   }
+   if(!unchanged())return
+   imageRefs35.push(...additions);updateRefs35()
+   D.close();if(mobile())sidebar(true);$('q').focus();notice(additions.length+' saved images attached. Your draft is unchanged; send only when ready.')
+  }catch(e){if(ticket===revision&&D.open)status.textContent=e.message||'Could not prepare references. No images were attached.'}
+  finally{attaching=false;updateSelection()}
+ }
  function attach(blob,item){
-  if(busy||reading||temporary)return
+  if(busy||reading||temporary||attaching||zipping)return
   if(doc){status.textContent='A document is already attached. Remove it before attaching an image.';return}
   if(imageRefs35.some(r=>r.id===item.id)){status.textContent='This image is already attached to your current draft.';return}
   if(imageRefs35.length>=4){status.textContent='Your draft already has four reference images. Remove one first.';return}
@@ -96,11 +135,12 @@
   D.close();if(mobile())sidebar(true);$('q').focus();notice('Saved image attached. Send only when ready.')
  }
  function adjust(blob){
-  if(busy||reading||temporary)return
+  if(busy||reading||temporary||attaching||zipping)return
   if(doc||imageRefs35.length){status.textContent='Keep your existing attachments safe: remove them before opening Adjust photo.';return}
   D.close();edit36(blob)
  }
  function openChatFor(item){
+  if(attaching||zipping)return
   if(!chats.includes(item.chat)){status.textContent='This chat is no longer saved. Refresh the gallery.';return}
   if(active!==item.chat){
    if(!allowSwitch50())return
@@ -136,9 +176,9 @@
     img.onerror=()=>{if(ticket===revision){thumb.remove();place.textContent='Image could not be decoded'}}
     if(selectionMode){
      const selectLabel=make('label','',card);selectLabel.className='galleryPick118'
-     const check=make('input','',selectLabel);check.type='checkbox';check.setAttribute('aria-label','Select '+item.kind.toLowerCase()+' image: '+item.caption)
+     const check=make('input','',selectLabel);check.type='checkbox';check.disabled=attaching||zipping;check.setAttribute('aria-label','Select '+item.kind.toLowerCase()+' image: '+item.caption)
      selectLabel.append(document.createTextNode(' Select'))
-     check.onchange=()=>{if(ticket!==revision||!D.open)return;if(check.checked)selected.set(item.id,item);else selected.delete(item.id);updateSelection()}
+     check.onchange=()=>{if(ticket!==revision||!D.open||attaching||zipping)return;if(check.checked)selected.set(item.id,item);else selected.delete(item.id);updateSelection()}
     }
     button('Download',()=>downloadImage35(blob,item.id),bar)
     button('Adjust copy',()=>adjust(blob),bar)
