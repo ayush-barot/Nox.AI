@@ -467,6 +467,7 @@
   setStatus('Choose a task, or ask Nox to build something in chat.')
   const entries=[
    ['Create a website','Build a responsive website for ',null],
+   ['Import local app project',null,()=>window.NoxApp106?.importOpen111()],
    ['Design studio',null,()=>studio76()],
    ['Create a document','Create a PDF report about ',null],
    ['Humanize writing','Humanize this text: ',null],
@@ -535,6 +536,7 @@
  function command(q){
   const s=normalized(q)
   if(window.NoxApp106?.isRevision(q)){try{window.NoxApp106.revisionRequest(q)}catch(e){notice(e.message);return true}if(temporary||business){notice('Open a regular personal chat to send an app revision. Draft retained.');return true}}
+  if(s==='/import app'||s==='/import project'){consume();window.NoxApp106?.importOpen111();return true}
   if(s==='/campaign'||s==='/marketing'){consume();window.NoxCreative84?.campaign();return true}
   if(s==='/motion clip'||s==='/motion'){consume();window.NoxCreative84?.motion();return true}
   if(s==='/github push'||s==='/github commit'){consume();window.NoxGit82?.open();return true}

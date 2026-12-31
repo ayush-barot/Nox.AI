@@ -344,5 +344,95 @@
  raw109.onclick=()=>{const selection=currentRepair109();if(selection){repair109.close();open(selection.entries,true)}}
  repair109.addEventListener('close',()=>{if(!repair109.open){selected109=null;repairs109.replaceChildren()}})
  new MutationObserver(()=>{if(repair109.open&&selected109?.chat!==active)repair109.close()}).observe(document.getElementById('thread'),{childList:true})
- window.NoxApp106={open,working,persist107,restore107,validate:validEntries,edit,isRevision,revisionRequest,revisionResult,repairCandidates109,reviewRepair109}
+ // Browser-only import of a user-selected, bounded static source project.
+ const import111=el('dialog');import111.id='appImport111';import111.setAttribute('aria-label','Import local app project')
+ import111.style.cssText='width:min(780px,96vw);max-width:none;max-height:90dvh;padding:18px;overflow:auto;box-sizing:border-box'
+ el('h2','Import local app project',import111)
+ el('p','Choose a small static project with index.html and at least one other source file. Select flat source files or a clean folder to preserve relative paths. No ZIP, binary files, hidden files, dependencies, server execution or credentials. Nothing goes to AI or is deployed when you import. The new local chat can be included in later backups/sync or model context if you explicitly use those workflows; review files and remove secrets first.',import111)
+ const name111=el('input','',import111);name111.type='text';name111.maxLength=80;name111.placeholder='Project name (optional)';name111.setAttribute('aria-label','Imported project name');name111.style.width='100%'
+ const flat111=el('input','',import111);flat111.type='file';flat111.multiple=true;flat111.setAttribute('aria-label','Choose source files');flat111.accept='.html,.css,.js,.json,.md,.txt,.svg,.ts,.jsx,.tsx'
+ const folder111=el('input','',import111);folder111.type='file';folder111.multiple=true;folder111.setAttribute('webkitdirectory','');folder111.setAttribute('aria-label','Choose source folder')
+ const flatLabel111=el('label','Choose source files',import111);flatLabel111.append(flat111);flatLabel111.style.cssText='display:block;margin:12px 0'
+ const folderLabel111=el('label','Choose source folder',import111);folderLabel111.append(folder111);folderLabel111.style.cssText='display:block;margin:12px 0'
+ const importStatus111=el('p','',import111);importStatus111.setAttribute('role','status')
+ const importFiles111=el('div','',import111)
+ const importSave111=el('button','Add local project to new chat',import111);importSave111.type='button';importSave111.disabled=true
+ const importCancel111=el('button','Cancel project import',import111);importCancel111.type='button';importCancel111.onclick=()=>import111.close()
+ document.body.append(import111)
+ css.textContent+='@media(max-width:700px){#appImport111[open]{position:fixed!important;inset:var(--phoneY,0px) 0 auto!important;width:100%!important;height:var(--phoneH,100dvh)!important;max-height:none!important;margin:0!important;border-radius:0!important}}'
+ let importOwner111=null,importData111=null,importGeneration111=0
+ function resetImport111(status){
+  importGeneration111++;importData111=null;importSave111.disabled=true;importFiles111.replaceChildren();importStatus111.textContent=status
+ }
+ function importOpen111(){
+  if(temporary||business||busy||reading){notice('Open an idle regular personal chat to import a project.');return}
+  importOwner111=active;name111.value='';flat111.value='';folder111.value=''
+  resetImport111('Select files or a folder. Nothing has been read or saved.')
+  if(!import111.open)import111.showModal()
+ }
+ async function readImport111(input,isFolder){
+  const selected=Array.from(input.files||[])
+  if(!selected.length)return
+  resetImport111('Checking selected source paths…')
+  const generation=importGeneration111,still=()=>import111.open&&importOwner111===active&&generation===importGeneration111
+  try{
+   if(selected.length<2||selected.length>30)throw Error('Select 2–30 source files, including index.html.')
+   let root=''
+   if(isFolder){
+    const first=selected[0].webkitRelativePath||''
+    root=first.split('/')[0]
+    if(!root||!first.includes('/')||selected.some(f=>!f.webkitRelativePath?.startsWith(root+'/')))throw Error('Choose one source folder.')
+   }
+   const seen=new Set(),paths=[];let bytes=0
+   // Check every path and byte size before reading any file content.
+   for(const f of selected){
+    const path=isFolder?f.webkitRelativePath.slice(root.length+1):f.name
+    if(!NoxBackup.appPath107(path)||seen.has(path.toLowerCase())||/(?:^|\/)(?:node_modules|vendor|dist|build|coverage|__pycache__)(?:\/|$)/i.test(path))throw Error('Unsupported, duplicate or unsafe path: '+path+'. Choose a clean source folder; excluded files are not read.')
+    if(f.size>400000||(bytes+=f.size)>800000)throw Error('Selected source files exceed the local import size limit.')
+    seen.add(path.toLowerCase());paths.push(path)
+   }
+   if(!paths.includes('index.html'))throw Error('The selected root needs index.html.')
+   importStatus111.textContent='Reading selected UTF-8 source locally…'
+   const entries=[];let size=0
+   for(let i=0;i<selected.length;i++){
+    const value=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await selected[i].arrayBuffer())
+    if(!still())return
+    if(value.includes('\0')||value.length>100000||(size+=value.length)>200000||NoxBackup.appSecret107(value))throw Error('Unsupported, oversized or apparent credential content in '+paths[i]+'. No files were imported.')
+    entries.push([paths[i],value])
+   }
+   if(!NoxBackup.appDraft107({files:entries,updated:0}))throw Error('Invalid local project source.')
+   if(!still())return
+   entries.sort(([a],[b])=>a==='index.html'?-1:b==='index.html'?1:a.localeCompare(b))
+   importData111=entries
+   if(!name111.value&&root)name111.value=root.slice(0,80)
+   for(const [path,value] of entries){
+    const detail=el('details','',importFiles111)
+    el('summary',path+' · '+value.length+' characters',detail)
+    const pre=el('pre',value,detail);pre.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;max-height:25vh;overflow:auto;font-size:12px'
+   }
+   importStatus111.textContent=entries.length+' source files ready to review · '+size+' characters · no files saved or sent'
+   importSave111.disabled=false
+  }catch(e){if(still()){resetImport111(e.message||'Unable to read selected UTF-8 files.');flat111.value='';folder111.value=''}}
+ }
+ flat111.onchange=()=>{folder111.value='';readImport111(flat111,false)}
+ folder111.onchange=()=>{flat111.value='';readImport111(folder111,true)}
+ importSave111.onclick=()=>{
+  if(!importData111||importOwner111!==active||temporary||business||busy||reading)return
+  if(!allowSwitch50())return
+  if(!stashDraft67()){importStatus111.textContent='Could not save the current chat draft. Copy it before importing.';return}
+  const old=localStorage.getItem(ns+'nox'),before=JSON.stringify(chats)
+  if(old!==before&&!(old===null&&!chats.length)){importStatus111.textContent='Saved chats changed elsewhere. Reload before importing.';return}
+  const name=name111.value.trim()||'Local app project'
+  const conversation=[{role:'user',content:'/app import local project: '+name,title:'Imported · '+name,chatId:crypto.randomUUID(),project:''},{role:'assistant',content:JSON.stringify(Object.fromEntries(importData111)),source:'Imported local source · no AI'}]
+  const next=[conversation,...chats]
+  try{localStorage.setItem(ns+'nox',JSON.stringify(next))}catch{importStatus111.textContent='Browser storage is full. No project was imported.';return}
+  chats=next
+  import111.close()
+  const priorGroup=group,priorArchived=archived;group='';archived=false
+  if(!openChat(conversation,false)){group=priorGroup;archived=priorArchived;render();notice('Project imported. Find it in your chat history.');return}
+  notice('Local app imported. Preview, edit or download it. No AI request was sent.')
+ }
+ import111.addEventListener('close',()=>{if(!import111.open){resetImport111('');importOwner111=null;flat111.value='';folder111.value='';name111.value=''}})
+ new MutationObserver(()=>{if(import111.open&&importOwner111!==active)import111.close()}).observe(document.getElementById('thread'),{childList:true})
+ window.NoxApp106={open,working,persist107,restore107,validate:validEntries,edit,isRevision,revisionRequest,revisionResult,repairCandidates109,reviewRepair109,importOpen111}
 })()
