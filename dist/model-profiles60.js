@@ -3,10 +3,10 @@
  'use strict'
  const by=id=>document.getElementById(id)
  const profiles={
-  auto:{title:'Adaptive',summary:'Automatically balance everyday chat and deeper work.',tags:['Automatic routing','Flexible response length','Shared tools'],route:'auto',tools:['workpanel','website','write','research','file','image']},
-  storm:{title:'Advanced work',summary:'Complex coding, research, creative workflows and professional deliverables.',tags:['Deep routing','Code & apps','Research & documents','Multimedia tools'],route:'deep',tools:['workpanel','website','research','code','preview','document','csv','image','video','voice','jobs','file']},
+  auto:{title:'Adaptive',summary:'Automatically balance everyday chat and deeper work.',tags:['Automatic routing','Flexible response length','Shared tools'],route:'auto',tools:['workpanel','website','write','research','file','image','gallery']},
+  storm:{title:'Advanced work',summary:'Complex coding, research, creative workflows and professional deliverables.',tags:['Deep routing','Code & apps','Research & documents','Multimedia tools'],route:'deep',tools:['workpanel','website','research','code','preview','importapp','document','csv','image','gallery','video','voice','jobs','file']},
   hammer:{title:'Quick everyday chat',summary:'Fast questions, translations and short summaries.',tags:['Fast routing','Short tasks','Low local memory use'],route:'fast',tools:['quick','translate','summary','file']},
-  iron:{title:'Engineering & development',summary:'Implementation, debugging and tests with runnable previews.',tags:['Deep routing','Code review','App testing'],route:'deep',tools:['website','code','debug','preview','canvas','python','file']},
+  iron:{title:'Engineering & development',summary:'Implementation, debugging and tests with runnable previews.',tags:['Deep routing','Code review','App testing'],route:'deep',tools:['website','code','debug','preview','importapp','canvas','python','file']},
   strange:{title:'Reasoning & research',summary:'Compare options, analyze evidence and verify assumptions.',tags:['Deep routing','Research','Evidence & analysis'],route:'deep',tools:['research','compare','file','csv','document','python']},
   cap:{title:'Planning & productivity',summary:'Turn goals into steps, drafts and scheduled tasks.',tags:['Adaptive cloud routing','Planning','Tasks & projects'],route:'auto',tools:['plan','tasks','jobs','projects','document']},
   widow:{title:'Brief & focused',summary:'Distill text into concise answers, rewrites and key points.',tags:['Fast routing','Concise replies','Summaries'],route:'fast',tools:['summary','rewrite','translate','file']},
@@ -67,10 +67,12 @@
   library:['Library','Open locally saved text and files.',()=>click('library')],
   csv:['Analyze data','Attach a CSV and use the existing data analysis flow.',()=>click('attach')],
   preview:['App previews','Open the existing private preview manager.',()=>window.NoxPreview49?.list()],
+  importapp:['Import local app project','Open the reviewed ZIP, folder or source-file import; run and edit locally. Nothing is sent to AI or deployed.',()=>window.NoxApp106?.importOpen111()],
   site:['Website builder','Open the existing local HTML builder.',()=>by('v18Builder').showModal()],
   canvas:['Canvas','Open the existing scratchpad and HTML preview.',()=>click('canvas')],
   python:['Run Python','Open the browser runner; code runs only when you choose Run.',()=>openPy()],
   image:['Create / edit images','Prepare an image prompt; generation depends on the configured image provider.',()=>{window.selectImage45?.();by('q').focus();}],
+  gallery:['Saved images','Search, adjust, reuse or download saved local image results without automatically sending to AI.',()=>window.NoxImageGallery118?.open()],
   video:['Analyze video','Open video inspection; this is not native video generation.',()=>accountTool('Analyze video file')],
   voice:['Voice chat','Open voice controls; no microphone starts automatically.',()=>openVoice()],
   jobs:['Background jobs','Open bounded existing job workflows; not multi-day autonomous work.',()=>accountTool('Background jobs')],
@@ -127,7 +129,7 @@
    const [label,desc,work]=tools[key]
    const b=element('button');b.type='button';b.dataset.tool60=key
    b.append(element('strong',label),element('small',desc),element('span','›'))
-   const unavailable=(['image','jobs'].includes(key)&&(temporary||business||!!doc))||(key==='research'&&(temporary||business||dot25))||(key==='video'&&(temporary||business))
+   const unavailable=(['image','jobs'].includes(key)&&(temporary||business||!!doc))||(key==='research'&&(temporary||business||dot25))||(key==='video'&&(temporary||business))||(key==='gallery'&&temporary)||(key==='importapp'&&(temporary||business))
    b.disabled=unavailable
    if(unavailable)b.querySelector('small').textContent='Unavailable in this chat or workspace.'
    b.onclick=()=>{sheet.close();if(!busy&&!reading&&!preparing)work()}
@@ -137,8 +139,8 @@
  }
  const quickMenu=by('quick45'),plus=by('plus')
  const featured={
-  auto:['website','write','research'],storm:['website','document','research','workpanel'],
-  hammer:['quick','translate','summary'],iron:['website','debug','preview'],
+  auto:['website','write','research','gallery'],storm:['website','document','research','workpanel','importapp','gallery'],
+  hammer:['quick','translate','summary'],iron:['website','debug','preview','importapp'],
   strange:['research','compare','csv'],cap:['plan','tasks','projects'],widow:['summary','rewrite','translate'],
   hawk:['file','knowledge','library']
  }
@@ -152,7 +154,7 @@
    for(const key of featured[mode24[0]]||featured.auto){
     const [label,desc,work]=tools[key],b=element('button',label)
     b.type='button';b.dataset.recommended62=key;b.title=desc
-    const unavailable=(key==='research'&&(temporary||business||dot25))||(key==='projects'&&(temporary||business))
+    const unavailable=(key==='research'&&(temporary||business||dot25))||(key==='projects'&&(temporary||business))||(key==='gallery'&&temporary)||(key==='importapp'&&(temporary||business))
     b.disabled=unavailable;b.onclick=()=>{quickMenu.close();if(!busy&&!reading&&!preparing)work()}
     favorites.append(b)
    }
