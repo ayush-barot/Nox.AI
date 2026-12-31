@@ -3179,7 +3179,7 @@ window.Nox41=(()=>{
    }
    function state(){
     const saved=NoxBackup.appDraft107(reply.appDraft107)&&equal(data,reply.appDraft107.files)
-    msg.textContent=saved?'Saved local draft · original answer unchanged.':equal(data,original)?'Original generated files · not published.':'Unsaved project edits · save or download before closing this tab.'
+    msg.textContent=saved?'Saved local draft · original answer unchanged.':equal(data,original)?(reply.source==='Imported local source · no AI'?'Original imported files · not published.':'Original generated files · not published.'):'Unsaved project edits · save or download before closing this tab.'
     const possible=window.NoxApp106?.repairCandidates109(data)||[]
     repair.hidden=!possible.length
     if(possible.length)msg.textContent+=' Possible double-encoded source in '+possible.length+' file(s). Review repair before previewing.'
@@ -3771,7 +3771,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='104',account=$('account')
+ const build='105',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
@@ -4577,7 +4577,7 @@ body.workPreview61 main{margin-right:min(51vw,840px)}
 </style>
 <script src="site-assets75.js?v=92"></script>
 <script src="design76.js?v=68"></script>
-<script src="app-preview106.js?v=104"></script>
+<script src="app-preview106.js?v=105"></script>
 <script src="work-actions61.js?v=104"></script>
 
 <style>

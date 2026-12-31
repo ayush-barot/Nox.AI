@@ -348,12 +348,14 @@
  const import111=el('dialog');import111.id='appImport111';import111.setAttribute('aria-label','Import local app project')
  import111.style.cssText='width:min(780px,96vw);max-width:none;max-height:90dvh;padding:18px;overflow:auto;box-sizing:border-box'
  el('h2','Import local app project',import111)
- el('p','Choose a small static project with index.html and at least one other source file. Select flat source files or a clean folder to preserve relative paths. No ZIP, binary files, hidden files, dependencies, server execution or credentials. Nothing goes to AI or is deployed when you import. The new local chat can be included in later backups/sync or model context if you explicitly use those workflows; review files and remove secrets first.',import111)
+ el('p','Choose a small static project with index.html and at least one other source file. Select flat source files, a clean folder, or a small compatible project ZIP. No binary assets, hidden files, dependencies, encrypted archives, server execution or credentials. Nothing goes to AI or is deployed when you import. The new local chat can be included in later backups/sync or model context if you explicitly use those workflows; review files and remove secrets first.',import111)
  const name111=el('input','',import111);name111.type='text';name111.maxLength=80;name111.placeholder='Project name (optional)';name111.setAttribute('aria-label','Imported project name');name111.style.width='100%'
  const flat111=el('input','',import111);flat111.type='file';flat111.multiple=true;flat111.setAttribute('aria-label','Choose source files');flat111.accept='.html,.css,.js,.json,.md,.txt,.svg,.ts,.jsx,.tsx'
+ const zip111=el('input','',import111);zip111.type='file';zip111.accept='.zip,application/zip';zip111.setAttribute('aria-label','Choose project ZIP')
  const folder111=el('input','',import111);folder111.type='file';folder111.multiple=true;folder111.setAttribute('webkitdirectory','');folder111.setAttribute('aria-label','Choose source folder')
  const flatLabel111=el('label','Choose source files',import111);flatLabel111.append(flat111);flatLabel111.style.cssText='display:block;margin:12px 0'
  const folderLabel111=el('label','Choose source folder',import111);folderLabel111.append(folder111);folderLabel111.style.cssText='display:block;margin:12px 0'
+ const zipLabel111=el('label','Choose project ZIP',import111);zipLabel111.append(zip111);zipLabel111.style.cssText='display:block;margin:12px 0'
  const importStatus111=el('p','',import111);importStatus111.setAttribute('role','status')
  const importFiles111=el('div','',import111)
  const importSave111=el('button','Add local project to new chat',import111);importSave111.type='button';importSave111.disabled=true
@@ -366,8 +368,8 @@
  }
  function importOpen111(){
   if(temporary||business||busy||reading){notice('Open an idle regular personal chat to import a project.');return}
-  importOwner111=active;name111.value='';flat111.value='';folder111.value=''
-  resetImport111('Select files or a folder. Nothing has been read or saved.')
+  importOwner111=active;name111.value='';flat111.value='';folder111.value='';zip111.value=''
+  resetImport111('Select files, a folder or a ZIP. Nothing has been read or saved.')
   if(!import111.open)import111.showModal()
  }
  async function readImport111(input,isFolder){
@@ -402,20 +404,101 @@
    }
    if(!NoxBackup.appDraft107({files:entries,updated:0}))throw Error('Invalid local project source.')
    if(!still())return
-   entries.sort(([a],[b])=>a==='index.html'?-1:b==='index.html'?1:a.localeCompare(b))
-   importData111=entries
-   if(!name111.value&&root)name111.value=root.slice(0,80)
-   for(const [path,value] of entries){
-    const detail=el('details','',importFiles111)
-    el('summary',path+' · '+value.length+' characters',detail)
-    const pre=el('pre',value,detail);pre.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;max-height:25vh;overflow:auto;font-size:12px'
-   }
-   importStatus111.textContent=entries.length+' source files ready to review · '+size+' characters · no files saved or sent'
-   importSave111.disabled=false
-  }catch(e){if(still()){resetImport111(e.message||'Unable to read selected UTF-8 files.');flat111.value='';folder111.value=''}}
+   showImport111(entries,root)
+  }catch(e){if(still()){resetImport111(e.message||'Unable to read selected UTF-8 files.');flat111.value='';folder111.value='';zip111.value=''}}
  }
- flat111.onchange=()=>{folder111.value='';readImport111(flat111,false)}
- folder111.onchange=()=>{flat111.value='';readImport111(folder111,true)}
+ function showImport111(entries,root=''){
+  entries.sort(([a],[b])=>a==='index.html'?-1:b==='index.html'?1:a.localeCompare(b))
+  importData111=entries
+  if(!name111.value&&root)name111.value=root.slice(0,80)
+  for(const [path,value] of entries){
+   const detail=el('details','',importFiles111)
+   el('summary',path+' · '+value.length+' characters',detail)
+   const pre=el('pre',value,detail);pre.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;max-height:25vh;overflow:auto;font-size:12px'
+  }
+  importStatus111.textContent=entries.length+' source files ready to review · '+entries.reduce((n,x)=>n+x[1].length,0)+' characters · no files saved or sent'
+  importSave111.disabled=false
+ }
+ const crcTable112=Array.from({length:256},(_,v)=>{for(let i=0;i<8;i++)v=(v>>>1)^((v&1)?0xedb88320:0);return v})
+ function crc112(bytes){let n=-1;for(const byte of bytes)n=(n>>>8)^crcTable112[(n^byte)&255];return (~n)>>>0}
+ const utf112=bytes=>new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes)
+ const validPath112=path=>NoxBackup.appPath107(path)&&!/(?:^|\/)(?:node_modules|vendor|dist|build|coverage|__pycache__)(?:\/|$)/i.test(path)
+ async function inflate112(bytes,limit,still){
+  if(typeof DecompressionStream!=='function')throw Error('Compressed ZIP is unsupported here. Export a stored ZIP or choose a source folder.')
+  let stream
+  try{stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))}catch{throw Error('Compressed ZIP is unsupported here. Export a stored ZIP or choose a source folder.')}
+  const reader=stream.getReader(),out=new Uint8Array(limit);let size=0
+  try{while(true){const {value,done}=await reader.read();if(done)break;if(!still()||size+value.length>limit){await reader.cancel();throw Error('Archive entry exceeded declared size or selection changed.')}out.set(value,size);size+=value.length}}
+  finally{reader.releaseLock()}
+  if(size!==limit)throw Error('Archive entry size did not match its header.')
+  return out
+ }
+ async function parseZip112(file,still){
+  if(file.size>1000000||file.size<22)throw Error('Choose a ZIP between 22 bytes and 1 MB.')
+  const bytes=new Uint8Array(await file.arrayBuffer());if(!still())throw Error('Selection changed.')
+  const v=new DataView(bytes.buffer),u16=n=>v.getUint16(n,true),u32=n=>v.getUint32(n,true)
+  let end=-1
+  for(let i=bytes.length-22;i>=Math.max(0,bytes.length-65557);i--)if(u32(i)===0x06054b50&&i+22+u16(i+20)===bytes.length){end=i;break}
+  if(end<0)throw Error('Invalid ZIP directory.')
+  const total=u16(end+10),centralSize=u32(end+12),central=u32(end+16)
+  if(u16(end+4)||u16(end+6)||u16(end+8)!==total||total<2||total>60||central+centralSize!==end)throw Error('ZIP must be a small single-disk archive (2–60 records).')
+  const records=[];let pos=central,sum=0
+  // Validate every central and local header, every path and declared size
+  // before decompressing any file. No files are written to a filesystem.
+  for(let i=0;i<total;i++){
+   if(pos+46>end||u32(pos)!==0x02014b50)throw Error('Invalid ZIP central record.')
+   const flags=u16(pos+8),method=u16(pos+10),crc=u32(pos+16),compressed=u32(pos+20),size=u32(pos+24),nameLen=u16(pos+28),extra=u16(pos+30),comment=u16(pos+32),disk=u16(pos+34),attr=u32(pos+38),offset=u32(pos+42)
+   const next=pos+46+nameLen+extra+comment
+   if(next>end||!nameLen||nameLen>500||disk||flags&~0x800||![0,8].includes(method)||size>400000||(sum+=size)>800000||compressed>1000000)throw Error('Unsupported ZIP flags, compression, record size or file count.')
+   const name=utf112(bytes.subarray(pos+46,pos+46+nameLen)),dir=name.endsWith('/')
+   const parts=(dir?name.slice(0,-1):name).split('/')
+   const mode=(attr>>>16)&0xf000
+   if(parts.some(x=>!x||x==='.'||x==='..'||x.startsWith('.')||/[\\:\x00-\x1f\x7f]/.test(x))||mode&&mode!==(dir?0x4000:0x8000)||dir&&(size||crc||compressed>16)||method===0&&size!==compressed)throw Error('Unsafe ZIP path or non-regular archive entry.')
+   if(offset+30>central||u32(offset)!==0x04034b50)throw Error('Invalid ZIP local record.')
+   const localLen=u16(offset+26),localExtra=u16(offset+28),data=offset+30+localLen+localExtra,dataEnd=data+compressed
+   if(dataEnd>central||u16(offset+6)!==flags||u16(offset+8)!==method||u32(offset+14)!==crc||u32(offset+18)!==compressed||u32(offset+22)!==size||utf112(bytes.subarray(offset+30,offset+30+localLen))!==name)throw Error('ZIP local and central headers do not agree.')
+   records.push({name,dir,offset,data,dataEnd,compressed,size,method,crc});pos=next
+  }
+  if(pos!==end)throw Error('ZIP directory has unexpected records.')
+  const ordered=records.slice().sort((a,b)=>a.offset-b.offset)
+  if(ordered.some((x,i)=>i&&x.offset<ordered[i-1].dataEnd))throw Error('Overlapping ZIP entries.')
+  const sources=records.filter(x=>!x.dir)
+  if(sources.length<2||sources.length>30)throw Error('Select 2–30 source files in the ZIP.')
+  let root=''
+  if(!sources.some(x=>x.name==='index.html')){
+   const first=sources[0].name.split('/')[0]
+   if(first&&sources.every(x=>x.name.startsWith(first+'/'))&&sources.some(x=>x.name===first+'/index.html'))root=first
+  }
+  const seen=new Set(),paths=[]
+  for(const x of sources){
+   const path=root?x.name.slice(root.length+1):x.name
+   if(!validPath112(path)||seen.has(path.toLowerCase()))throw Error('Unsupported or duplicate ZIP source path: '+path)
+   seen.add(path.toLowerCase());paths.push(path)
+  }
+  if(!paths.includes('index.html'))throw Error('The archive root needs index.html.')
+  for(const x of records.filter(x=>x.dir&&x.method===8)){const empty=await inflate112(bytes.subarray(x.data,x.dataEnd),0,still);if(empty.length)throw Error('Invalid ZIP directory data.')}
+  const entries=[];let chars=0
+  for(let i=0;i<sources.length;i++){
+   if(!still())throw Error('Selection changed.')
+   const x=sources[i],packed=bytes.subarray(x.data,x.dataEnd),unpacked=x.method===0?packed:await inflate112(packed,x.size,still)
+   if(unpacked.length!==x.size||crc112(unpacked)!==x.crc)throw Error('ZIP integrity check failed for '+paths[i]+'. No files imported.')
+   const value=utf112(unpacked)
+   if(value.includes('\0')||value.length>100000||(chars+=value.length)>200000||NoxBackup.appSecret107(value))throw Error('Unsupported, oversized or apparent credential content in '+paths[i]+'. No files imported.')
+   entries.push([paths[i],value])
+  }
+  if(!NoxBackup.appDraft107({files:entries,updated:0}))throw Error('Invalid app project in ZIP.')
+  return {entries,root:root||file.name.replace(/\.zip$/i,'')}
+ }
+ async function readZip112(){
+  const file=zip111.files?.[0];if(!file)return
+  resetImport111('Validating ZIP paths, sizes and source integrity locally…')
+  const generation=importGeneration111,still=()=>import111.open&&importOwner111===active&&generation===importGeneration111
+  try{const result=await parseZip112(file,still);if(still())showImport111(result.entries,result.root)}
+  catch(e){if(still()){resetImport111(e.message||'Invalid or unsupported ZIP.');zip111.value=''}}
+ }
+ flat111.onchange=()=>{folder111.value='';zip111.value='';readImport111(flat111,false)}
+ folder111.onchange=()=>{flat111.value='';zip111.value='';readImport111(folder111,true)}
+ zip111.onchange=()=>{flat111.value='';folder111.value='';readZip112()}
  importSave111.onclick=()=>{
   if(!importData111||importOwner111!==active||temporary||business||busy||reading)return
   if(!allowSwitch50())return
@@ -432,7 +515,7 @@
   if(!openChat(conversation,false)){group=priorGroup;archived=priorArchived;render();notice('Project imported. Find it in your chat history.');return}
   notice('Local app imported. Preview, edit or download it. No AI request was sent.')
  }
- import111.addEventListener('close',()=>{if(!import111.open){resetImport111('');importOwner111=null;flat111.value='';folder111.value='';name111.value=''}})
+ import111.addEventListener('close',()=>{if(!import111.open){resetImport111('');importOwner111=null;flat111.value='';folder111.value='';zip111.value='';name111.value=''}})
  new MutationObserver(()=>{if(import111.open&&importOwner111!==active)import111.close()}).observe(document.getElementById('thread'),{childList:true})
  window.NoxApp106={open,working,persist107,restore107,validate:validEntries,edit,isRevision,revisionRequest,revisionResult,repairCandidates109,reviewRepair109,importOpen111}
 })()
