@@ -106,6 +106,7 @@ function setupTransfer(){
  buttons();render();reset(!!archive);say(archive?'Import complete. Restore missing ZIP photos below; existing files are kept.':'Import complete. Your existing data was kept.')
  }catch(e){say(e.message);$('mergeData').disabled=true}
  }
- dialog.onclose=()=>{candidate=null;pending=[];$('backupInput').value='';clearZip()}
+ // A close event is asynchronous. A fast reopen already reset state for the new session.
+ dialog.onclose=()=>{if(dialog.open)return;candidate=null;pending=[];$('backupInput').value='';clearZip()}
  if(location.hash==='#backup')show()
 }

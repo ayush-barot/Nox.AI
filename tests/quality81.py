@@ -46,7 +46,7 @@ with sync_playwright() as p:
   box.get_by_label('Code reasoning').uncheck()
   box.get_by_role('button',name='Start quality check').click()
   expect(box).to_contain_text('Quality check finished')
-  assert len(calls)==6 and all(len(c['messages'])==2 and c['maxTokens']==256 for c in calls)
+  assert len(calls)==6 and all(len(c['messages'])==2 and c['maxTokens']==1024 for c in calls)
   assert 'PRIVATE_CHAT_FIXTURE' not in json.dumps(calls) and 'SECRET_ANSWER' not in json.dumps(calls)
   expect(box).to_contain_text('2 exact matches / 3 completed')
   expect(box).to_contain_text('3 exact matches / 3 completed')

@@ -71,6 +71,8 @@ with sync_playwright() as p:
     assert dst.evaluate('chats.length')==1
     dst.evaluate("$('transferButton').click()")
     inp.set_input_files({'name':'Nox-chats.zip','mimeType':'application/zip','buffer':archive_bytes})
+    # Simulate a delayed close event from the previous open after fast reopening.
+    dst.evaluate("$('transfer').dispatchEvent(new Event('close'))")
     expect(transfer.locator('#importInfo')).to_contain_text('Chats · 1 new')
     transfer.get_by_role('button',name='Merge selected data').click()
     expect(transfer.get_by_role('status')).to_contain_text('Import complete')

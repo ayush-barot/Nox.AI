@@ -468,7 +468,7 @@ main.empty.work34 #status{position:static;min-height:0;margin:6px auto}main.empt
  main:not(.dot25):not(.business34) article{min-height:0;overscroll-behavior:contain}
 }
 </style>
-<script src="./office.js"></script><script src="./advanced.js?v=70"></script><script src="./context.js?v=66"></script><script src="./math.js"></script><script src="./data.js"></script><script src="./session.js"></script><script src="./backup.js?v=101"></script><script src="./backup-archive116.js"></script><script src="./transfer.js?v=116"></script><script src="./rag.js"></script><script src="./images-v35.js?v=110"></script><script>
+<script src="./office.js"></script><script src="./advanced.js?v=70"></script><script src="./context.js?v=66"></script><script src="./math.js"></script><script src="./data.js"></script><script src="./session.js"></script><script src="./backup.js?v=101"></script><script src="./backup-archive116.js"></script><script src="./transfer.js?v=126"></script><script src="./rag.js"></script><script src="./images-v35.js?v=110"></script><script>
 const $=id=>document.getElementById(id), mobile=()=>innerWidth<=700
 const business=['#business','#business-example'].includes(location.hash),ns=business?'biz.':''
 let company=JSON.parse(localStorage['biz.company']||'{}')
@@ -3871,7 +3871,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='125',account=$('account')
+ const build='126',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
@@ -4391,6 +4391,7 @@ form #mode45:not([hidden]){display:flex;align-items:center;width:fit-content;bor
    row('Test microphone locally',()=>show('mic58'))
    for(const name of ['Connect Cloud AI','Background jobs','Live video and audio','Analyze video file','Private app previews'])existing(name)
    link('refresh','Model manager')
+   if(window.NoxQuality81)row('Model quality check',()=>{dialog.close();window.NoxQuality81.open()})
   }else if(key==='mic58'){
    existing('Test microphone locally','Start 5-second microphone test')
    note('Nox checks the microphone volume on this device. No audio is saved or sent. Allow microphone access only when you want to start.').id='micConsent58'
@@ -4896,7 +4897,7 @@ body.workPreview61 main{margin-right:min(51vw,840px)}
 #quality81 button,#quality81 select{min-height:44px;margin:4px}
 @media(max-width:700px){#quality81[open]{position:fixed!important;inset:var(--phoneY,0px) 0 auto!important;width:100%!important;max-width:none!important;height:var(--phoneH,100dvh)!important;max-height:none!important;margin:0!important;border:0!important;border-radius:0!important;overflow:auto!important;box-sizing:border-box!important;padding:16px!important}}
 </style>
-<script src="quality81.js?v=125"></script>
+<script src="quality81.js?v=126"></script>
 
 <style>
 #githubWrite82{width:min(850px,94vw);max-height:90dvh}

@@ -35,6 +35,14 @@ with sync_playwright() as pw:
    return r.abort()
   page.route('**/*',route);page.goto('https://nox.devs.surf/')
   page.evaluate("cloudAccess=true;cloudConsent=true;cloudMode=true;document.querySelectorAll('dialog[open]').forEach(d=>d.close());active=[{role:'user',content:'PRIVATE_CHAT_FIXTURE'}]")
+  if width==390:
+   page.get_by_role('button',name='More',exact=True).click()
+   page.locator('#more63').get_by_role('button',name='Settings',exact=False).filter(has_text='Account and preferences').click()
+   page.get_by_role('button',name='Advanced',exact=True).click()
+   page.get_by_role('button',name='Model quality check',exact=True).click()
+   expect(page.locator('#quality81')).to_be_visible()
+   page.locator('#quality81').get_by_role('button',name='Close',exact=True).click()
+   assert not calls
   page.locator('#q').fill('/quality test');page.locator('#q').press('Enter')
   box=page.locator('#quality81');expect(box).to_be_visible()
   preset=box.get_by_label('Quality scenario preset')
@@ -66,10 +74,10 @@ with sync_playwright() as pw:
   expect(gap).to_contain_text('✗ $.supported present')
   with page.expect_download() as dl:box.get_by_role('button',name='Download report').click()
   report=json.loads(Path(dl.value.path()).read_text())
-  assert report['suite']=='nox-quality-smoke-v2' and report['summary'][0]['matched']==1
+  assert report['suite']=='nox-quality-smoke-v2' and report['maxCompletionTokens']==1024 and report['summary'][0]['matched']==1
   assert report['results'][2]['match'] and report['results'][2]['checks']
   assert 'browser cannot prove a route is not mocked' in report['note']
-  assert len(calls)==6 and all(len(c['messages'])==2 and c['maxTokens']==256 for c in calls)
+  assert len(calls)==6 and all(len(c['messages'])==2 and c['maxTokens']==1024 for c in calls)
   assert 'PRIVATE_CHAT_FIXTURE' not in json.dumps(calls)
   assert all('diagnostic checks' not in c['messages'][-1]['content'] for c in calls)
   # Validate malformed JSON, recursive order-independent key comparison and strict values.

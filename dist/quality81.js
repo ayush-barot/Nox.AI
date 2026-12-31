@@ -1,6 +1,7 @@
 /* Repeatable small synthetic quality diagnostics. This is not a global model
    benchmark, nor a comparison with any external product. Keys stay local. */
 ;(()=>{
+ const QUALITY_BUDGET=1024 // equal bounded completion budget, including reasoning tokens
  const cases=[
   {id:'math',label:'Arithmetic',prompt:'Return only the integer: 46 * 17',expected:'782'},
   {id:'logic',label:'Logical deduction',prompt:'A fictional group contains only blue birds. R is a member of that group. Return only the color of R in English.',expected:'blue'},
@@ -70,7 +71,7 @@
  const node=(tag,value='',parent)=>{const n=document.createElement(tag);n.textContent=value;if(parent)parent.append(n);return n}
  const d=node('dialog');d.id='quality81';d.setAttribute('aria-label','Model quality check')
  const bar=node('header','',d);node('h2','Model quality check',bar);const close=node('button','Close',bar);close.type='button';close.onclick=()=>d.close()
- node('p','Choose up to three fixed fictional cases. Test one route or both (maximum six requests). Answer keys and deterministic diagnostics stay in this browser. No external research or generated code execution is performed; results measure this small suite only.',d)
+ node('p','Choose up to three fixed fictional cases. Test one route or both (maximum six requests). Answer keys and deterministic diagnostics stay in this browser. No external research or generated code execution is performed; results measure this small suite only. Each request allows up to 1,024 completion tokens including reasoning; incomplete responses are not scored.',d)
  const select=node('select','',d);select.setAttribute('aria-label','Quality test route');for(const [v,label] of [['fast','Fast only'],['deep','Deep only'],['both','Fast and Deep']])select.add(new Option(label,v));select.value='fast'
  const preset=node('select','',d);preset.setAttribute('aria-label','Quality scenario preset')
  const presets={custom:[],basics:['math','logic','json'],reasoning:['logic','multi-step','hindi'],coding:['code','code-trace','code-branch'],evidence:['evidence-source','evidence-gap','evidence-conflict']}
@@ -111,19 +112,19 @@
    if(row.text)node('pre',row.text,card)
   }
  }
- function report(){return {suite:'nox-quality-smoke-v2',startedAt,createdAt:new Date().toISOString(),planned:plan.map(x=>({caseId:x.case.id,route:x.route})),summary:aggregate(rows,plan),results:rows.filter(x=>x.state!=='Running').map(x=>({...x,expected:cases.find(c=>c.id===x.caseId).expected,prompt:cases.find(c=>c.id===x.caseId).prompt})),note:'Small fixed fictional exact-match/JSON structural test (unique keys, strict value types and array order). Diagnostics are local. Provider/model names are reported by the response; browser cannot prove a route is not mocked. Errors are not passed or completed. No generated code execution or real-world fact checking; not overall intelligence or external-product parity.'}}
+ function report(){return {suite:'nox-quality-smoke-v2',maxCompletionTokens:QUALITY_BUDGET,startedAt,createdAt:new Date().toISOString(),planned:plan.map(x=>({caseId:x.case.id,route:x.route})),summary:aggregate(rows,plan),results:rows.filter(x=>x.state!=='Running').map(x=>({...x,expected:cases.find(c=>c.id===x.caseId).expected,prompt:cases.find(c=>c.id===x.caseId).prompt})),note:'Small fixed fictional exact-match/JSON structural test (unique keys, strict value types and array order). Diagnostics are local. Provider/model names are reported by the response; browser cannot prove a route is not mocked. Errors are not passed or completed. No generated code execution or real-world fact checking; not overall intelligence or external-product parity.'}}
  run.onclick=async()=>{
   if(runState||!NoxCompare80.eligible()||busy||reading)return status.textContent='Open an idle, signed-in regular Cloud AI chat without attachments.'
   const selected=selection(),n=boxes.filter(x=>x.checked).length
   if(!n||n>3)return
-  if(!confirm('Run '+selected.length+' separate synthetic model requests? Free-provider limits apply. No personal data or answer keys are sent.'))return
+  if(!confirm('Run '+selected.length+' separate synthetic model requests? Up to 1,024 completion tokens per request. Free-provider limits apply. No personal data or answer keys are sent.'))return
   const ctrl=runState=new AbortController();plan=selected;rows=[];startedAt=new Date().toISOString();lastReport=null;stop.hidden=false;download.hidden=true;boxes.forEach(x=>x.disabled=true);select.disabled=preset.disabled=true;refreshCount();render()
   try{
    for(const item of plan){
     if(ctrl.signal.aborted||!d.open||runState!==ctrl)break
     const row={caseId:item.case.id,route:item.route,provider:'',model:'',state:'Running',text:'',first:null,total:null,match:null,checks:[]};rows.push(row);status.textContent='Running '+rows.length+' / '+plan.length+' · '+item.case.label+' · '+item.route;render()
     const one=new AbortController(),cancel=()=>one.abort();ctrl.signal.addEventListener('abort',cancel,{once:true});const timer=setTimeout(()=>one.abort('timeout'),42000)
-    try{await NoxCompare80.request(item.route==='Deep',item.case.prompt,one.signal,row,{maxTokens:256,usageKind:'Model quality check'})}finally{clearTimeout(timer);ctrl.signal.removeEventListener('abort',cancel)}
+    try{await NoxCompare80.request(item.route==='Deep',item.case.prompt,one.signal,row,{maxTokens:QUALITY_BUDGET,usageKind:'Model quality check'})}finally{clearTimeout(timer);ctrl.signal.removeEventListener('abort',cancel)}
     if(row.state==='Completed'){const result=assess(item.case,row.text);row.match=result.match;row.checks=result.checks}
     if(runState!==ctrl||!d.open)break;render()
     if(/^HTTP (401|403|429|503)$/.test(row.state)){status.textContent='Stopped on provider/session limitation: '+row.state+'. Remaining requests were not sent.';break}
