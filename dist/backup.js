@@ -111,6 +111,6 @@ const NoxBackup=(()=>{
  throw Error('Storage write failed. Import rolled back. Check available browser space.')
  }
  }
- return {keys,labels,capture,validate,plan,commit,appDraft107,appPath107}
+ return {keys,labels,capture,validate,plan,commit,appDraft107,appPath107,appSecret107}
 })()
 if(typeof module!=='undefined')module.exports=NoxBackup

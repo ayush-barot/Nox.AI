@@ -152,5 +152,59 @@
   if(reply.appDraft107!==undefined)persist107(reply,owner,null)
   const data=working(reply,original);data.splice(0,data.length,...copy107(original))
  }
- window.NoxApp106={open,working,persist107,restore107,validate:validEntries}
+ // Explicit, bounded multi-file AI revision. The source travels only in the
+ // reviewed composer draft, and the returned files create a new artifact.
+ const revisionPrefix108='/app revise selected project'
+ const isRevision=q=>typeof q==='string'&&q.toLowerCase().startsWith(revisionPrefix108)
+ const sourceSafe108=entries=>NoxBackup.appDraft107({files:entries,updated:0})&&entries.length>=2&&entries.length<=8&&entries.reduce((n,x)=>n+x[1].length,0)<=4500&&!entries.some(x=>/data:image\//i.test(x[1]))
+ function revisionRequest(q){
+  if(!isRevision(q))return null
+  if(!q.startsWith(revisionPrefix108+'\n')||q.length>7000)throw Error('Invalid app revision brief. Open AI edit from a project card.')
+  let value
+  try{value=JSON.parse(q.slice(revisionPrefix108.length+1))}catch{throw Error('Invalid app revision JSON. Open AI edit from a project card.')}
+  if(!value||Object.keys(value).length!==2||typeof value.change!=='string'||!value.change.trim()||value.change.length>500||NoxBackup.appSecret107(value.change)||!sourceSafe108(value.files))throw Error('Use 2–8 source files, at most 4,500 source characters, without embedded photos or apparent credentials.')
+  return value
+ }
+ function revisionResult(q,text){
+  const request=revisionRequest(q)
+  if(!request)return null
+  let result
+  try{result=JSON.parse(String(text).trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,''))}catch{throw Error('Incomplete app revision. No project files changed.')}
+  if(!NoxBackup.appDraft107({files:result,updated:0})||result.length!==request.files.length||result.some(x=>!request.files.some(y=>x[0]===y[0])||/data:image\//i.test(x[1])))throw Error('Revision must return every selected path exactly once, with no new paths or apparent credentials. No project files changed.')
+  const map=new Map(result)
+  return request.files.map(([p])=>[p,map.get(p)])
+ }
+ const edit108=el('dialog');edit108.id='appEdit108';edit108.setAttribute('aria-label','AI edit selected app source')
+ edit108.style.cssText='width:min(740px,95vw);max-width:none;max-height:90dvh;padding:18px;overflow:auto;box-sizing:border-box'
+ el('h2','AI edit selected app source',edit108)
+ el('p','Review the exact working files below. Drafting sends nothing. If you press Send, this source and usual chat context go to the selected model provider and may be saved in chat history. The returned project is separate; your original and saved draft are not replaced.',edit108)
+ const goal108=el('textarea','',edit108);goal108.rows=3;goal108.maxLength=500;goal108.placeholder='Describe the change across these files';goal108.setAttribute('aria-label','App AI edit request');goal108.style.width='100%'
+ const source108=el('pre','',edit108);source108.style.cssText='max-height:35vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px'
+ const editStatus108=el('p','',edit108);editStatus108.setAttribute('role','status')
+ const draft108=el('button','Draft AI app revision',edit108);draft108.type='button'
+ const cancel108=el('button','Cancel AI app edit',edit108);cancel108.type='button';cancel108.onclick=()=>edit108.close()
+ document.body.append(edit108)
+ css.textContent+='@media(max-width:700px){#appEdit108[open]{position:fixed!important;inset:var(--phoneY,0px) 0 auto!important;width:100%!important;height:var(--phoneH,100dvh)!important;max-height:none!important;margin:0!important;border-radius:0!important}}'
+ let selection108=null
+ function edit(reply,chat,entries){
+  if(temporary||business||busy||reading||active!==chat||!active.includes(reply)||!chats.includes(active))throw Error('Open an idle saved personal app chat first.')
+  if(!sourceSafe108(entries))throw Error('Use 2–8 source files, at most 4,500 source characters, without embedded photos or apparent credentials.')
+  selection108={reply,chat,files:copy107(entries)}
+  goal108.value='';source108.textContent=JSON.stringify(selection108.files,null,2);editStatus108.textContent=entries.length+' selected files · nothing sent'
+  edit108.showModal()
+ }
+ draft108.onclick=()=>{
+  const selection=selection108
+  if(!selection||temporary||business||busy||reading||active!==selection.chat||!active.includes(selection.reply)||!chats.includes(active))return
+  try{
+   const prompt=revisionPrefix108+'\n'+JSON.stringify({change:goal108.value.trim(),files:selection.files})
+   revisionRequest(prompt)
+   if(document.getElementById('q').value.trim()&&!confirm('Replace the unsent chat draft?'))return
+   if(!confirm('Place these selected files in the chat draft? Source is shared with the model only when you press Send.'))return
+   edit108.close();draft(prompt);notice('AI app revision drafted. Review and Send for a separate project version.')
+  }catch(e){editStatus108.textContent=e.message}
+ }
+ edit108.addEventListener('close',()=>{if(!edit108.open){selection108=null;goal108.value='';source108.textContent=''}})
+ new MutationObserver(()=>{if(edit108.open&&selection108?.chat!==active)edit108.close()}).observe(document.getElementById('thread'),{childList:true})
+ window.NoxApp106={open,working,persist107,restore107,validate:validEntries,edit,isRevision,revisionRequest,revisionResult}
 })()
