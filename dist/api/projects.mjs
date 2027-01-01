@@ -1,4 +1,4 @@
-import {get,put,del,head} from '@vercel/blob'
+import {get,put,del} from '@vercel/blob'
 import {randomBytes,createHash} from 'node:crypto'
 import {identity52,seal47,unseal47} from './chat.mjs'
 
@@ -8,6 +8,7 @@ const hash=v=>createHash('sha256').update(v).digest('hex')
 const boundAccount=account=>hash('nox-board-account-v1:'+account)
 const verified=account=>/^[a-f0-9]{64}$/.test(account)
 const valid=(v,n)=>typeof v==='string'&&v.trim()&&v.length<=n
+const validEtag=value=>typeof value==='string'&&value.length>0&&value.length<=256&&!/[\r\n*]/.test(value)&&!/^W\//i.test(value)
 const HISTORY_MAX=5,HISTORY_BYTES=100000,BOARD_BYTES=500000
 function snapshotNote(item,revision){
  const prior={id:token(),text:item.text,by:item.editedBy||item.author,at:item.editedAt||item.time,revision}
@@ -51,14 +52,15 @@ export default {async fetch(req){
    state={name:b.name.trim(),...(accountBound?{accessMode:'account-v1'}:{}),members:[{id:who,label:'Owner',role:'owner',...(accountBound?{account:boundAccount(account)}:{})}],items:[],revision:0,exp:Date.now()+90*86400000}
   }else{
    const readOnly=['read','status','history'].includes(b.op)
-   const before=readOnly?null:await head(path)
    const found=await get(path,{access:'private',useCache:false})
    if(!found||found.statusCode!==200)return denied()
    state=unseal47(secret,path,await new Response(found.stream).text())
    if(!state)return denied()
    if(!readOnly){
-    etag=(await head(path))?.etag
-    if(!etag||etag!==before?.etag||String(found.blob?.etag||'').replace(/^"|"$/g,'')!==String(etag).replace(/^"|"$/g,''))return conflict()
+    // The consistent private read supplies the exact ETag of the decrypted bytes.
+    // The storage CAS is authoritative; separate HEAD requests may lag after overwrite.
+    etag=found.blob?.etag
+    if(!validEtag(etag))return conflict()
    }
   }
   const actor=state.members.find(m=>m.id===who)
@@ -127,7 +129,17 @@ export default {async fetch(req){
      if(!task)return reply({error:'Unknown task.'},400)
      task.done=!task.done;break
     }
-    case 'delete':await del(path,{ifMatch:etag});return reply({removed:true})
+    case 'delete':{
+     // A rev-checked replacement makes access and all board content disappear atomically.
+     // The empty, expired marker cannot be reopened or changed by any old capability.
+     // Keep conditional physical deletion too; never delete an unconfirmed newer object.
+     const tomb=await put(path,seal47(secret,path,{deleted:true,exp:Date.now()-1}),{access:'private',contentType:'text/plain',addRandomSuffix:false,allowOverwrite:true,ifMatch:etag,ttlDays:1})
+     if(validEtag(tomb?.etag)){
+      try{await del(tomb.url||path,{ifMatch:tomb.etag});return reply({removed:true,cleanup:'deleted'})}
+      catch{/* The content-free expired marker is scheduled for storage expiry. */}
+     }
+     return reply({removed:true,cleanup:Number.isFinite(Date.parse(tomb?.expiresAt))&&Date.parse(tomb.expiresAt)>Date.now()?'scheduled':'pending'})
+    }
     default:return reply({error:'Unknown operation.'},400)
    }
   }

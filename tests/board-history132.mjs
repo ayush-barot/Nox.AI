@@ -10,9 +10,9 @@ const deps={...common,createHash,randomBytes,async head(name){reads++;const b=bl
  return b?{statusCode:200,blob:{etag:'"'+b.etag+'"',url:name},stream:new Response(b.data).body}:null
 },async put(name,data,opts){
  assert.equal(opts.access,'private');const prior=blobs.get(name)
- if(opts.ifMatch!==prior?.etag||(!opts.allowOverwrite&&prior))throw Error('Precondition failed')
+ if(opts.ifMatch?.replace(/^"|"$/g,'')!==prior?.etag||(!opts.allowOverwrite&&prior))throw Error('Precondition failed')
  const etag=randomBytes(16).toString('hex');blobs.set(name,{data,etag});writes++;return {etag}
-},async del(name,opts){if(blobs.get(name)?.etag!==opts.ifMatch)throw Error('Precondition failed');blobs.delete(name)}}
+},async del(name,opts){if(blobs.get(name)?.etag!==opts.ifMatch?.replace(/^"|"$/g,''))throw Error('Precondition failed');blobs.delete(name)}}
 delete deps.default
 const handler=new Function(...Object.keys(deps),source)(...Object.values(deps))
 process.env.BLOB_READ_WRITE_TOKEN=randomBytes(32).toString('hex')

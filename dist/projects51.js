@@ -66,7 +66,7 @@
   }
   if(!r.ok)throw Error(p.error||'Could not update this project.')
   if(op==='history'){if(!Array.isArray(p.versions)||!p.current||p.item!==data.item||!Number.isSafeInteger(p.revision))throw Error('Invalid note history.');historyView={...p,selected:null};render();return true}
-  if(p.removed){home();return true}
+  if(p.removed){home();note.textContent=p.cleanup==='scheduled'?'Board removed. An empty cleanup marker will expire automatically.':p.cleanup==='pending'?'Board removed. Physical cleanup of the empty marker is pending.':'Board deleted.';return true}
   code=p.code||body.code
   project=p
   if(remoteRevision!==null&&project.revision>=remoteRevision)remoteRevision=null

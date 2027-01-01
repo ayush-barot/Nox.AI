@@ -9,7 +9,7 @@ const deps={...common,createHash,randomBytes,waitUntil:p=>tasks.push(p),async he
  const b=blobs.get(name)
  return b?{statusCode:200,blob:{etag:`"${b.etag}"`,url:name},stream:new Response(b.data).body}:null
 },async put(name,data,options){
- assert.equal(options.ifMatch,blobs.get(name)?.etag)
+ assert.equal(options.ifMatch?.replace(/^"|"$/g,''),blobs.get(name)?.etag)
  const etag=randomBytes(16).toString('hex')
  blobs.set(name,{data,etag})
  return {etag}
