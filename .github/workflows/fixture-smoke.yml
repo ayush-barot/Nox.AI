@@ -159,3 +159,5 @@ jobs:
         run: python tests/research-citation159.py
       - name: Verify exact supplied evidence and metadata-only citation review
         run: python tests/research-evidence160.py
+      - name: Verify research topic, workspace and request cancellation guards
+        run: python tests/research-race161.py

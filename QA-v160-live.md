@@ -1,0 +1,6 @@
+# V160 live research source and citation audit verification
+1 January 2027; production signed-in phone-frame browser, not physical iPhone. Created a fresh disposable test chat, no private topic or user files. One public source search for "photosynthesis chlorophyll light energy" returned **14 sources, 7 with retrieved excerpts**. Chose excerpts only, drafted 7 numbered sources (5 Wikipedia and 2 OpenAlex, prompt 5,649 characters), and explicitly sent one standalone cited research synthesis. No previously saved chat context.
+
+The actual response rendered a structural citation review: **6 of 7 supplied numbers matched**, cited 1,2,3,5,6,7; 4 not cited; no unknown citation numbers detected; 7 supplied excerpt labels, 0 metadata only and 0 unlabelled. Expanded a supplied excerpt in the audit. The app preserved exact supplied evidence lines and source links. This is a real research flow and citation-number coverage, not verification that every factual claim is true or supported by its citation. No general research/model superiority claim.
+
+Deleted only the disposable synthetic research chat using its visible Chat options → Delete, verified return to fresh home. No existing user chat or project was modified. V161 stale-search and cancel protections were tested separately with deterministic fixtures.
