@@ -107,3 +107,5 @@ jobs:
         run: python tests/app-accessibility-repair137.py
       - name: Verify exact accessibility changes across app revisions
         run: python tests/app-accessibility-delta138.py
+      - name: Verify local CSS vector image rendering
+        run: python tests/app-css-assets139.py

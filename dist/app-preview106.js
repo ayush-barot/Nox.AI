@@ -43,19 +43,65 @@
    return {path:name,hash:u.hash.slice(1)}
   }catch{return null}
  }
+ // Rewrite only simple CSS url() tokens for project-local SVG images. Quoted
+ // CSS strings, comments, escaped/compound URLs and external references are left
+ // unchanged. The existing opaque sandbox/CSP remains the network boundary.
+ function cssAssets139(path,source,map=files,budget={bytes:600000,count:24}){
+  let i=0,at=0,linked=0,out=[];const n=source.length
+  const readString=(pos,q)=>{let j=pos+1;for(;j<n;j++){if(source[j]==='\\'){j++;continue}if(source[j]===q)return j+1}return n}
+  while(i<n){
+   const c=source[i]
+   if(c==='/'&&source[i+1]==='*'){const end=source.indexOf('*/',i+2);i=end<0?n:end+2;continue}
+   if(c==='"'||c==="'"){i=readString(i,c);continue}
+   const start=i
+   if(/[uU]/.test(c)&&(!i||!/[a-z0-9_\\-]/i.test(source[i-1]))){
+    const match=source.slice(i,i+12).match(/^url\s*\(/i)
+    if(match){
+     let j=i+match[0].length;while(j<n&&/\s/.test(source[j]))j++
+     let raw='',end=-1
+     if(source[j]==='"'||source[j]==="'"){
+      const q=source[j],after=readString(j,q)
+      if(after<=n&&source[after-1]===q){raw=source.slice(j+1,after-1);j=after;while(j<n&&/\s/.test(source[j]))j++;if(source[j]===')')end=j+1}
+     }else{
+      const close=source.indexOf(')',j);if(close>=0){raw=source.slice(j,close).trim();end=close+1}
+     }
+     if(end>0){
+      i=end
+      if(!raw||/[\\()"']/.test(raw)||/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(raw)||raw.includes('%'))continue
+      if(budget.count<=0||budget.bytes<=0)continue
+      try{
+       const u=new URL(raw,'https://nox-local.invalid/'+path),name=u.pathname.slice(1)
+       if(u.origin!=='https://nox-local.invalid'||u.search||u.hash||!/\.svg$/i.test(name)||!map?.has(name))continue
+       const payload=encodeURIComponent(map.get(name)).replace(/[!'()*]/g,x=>'%'+x.charCodeAt(0).toString(16).toUpperCase())
+       if(payload.length>budget.bytes)continue
+       budget.bytes-=payload.length;budget.count--
+       out.push(source.slice(at,start),'url("data:image/svg+xml,'+payload+'")');at=end;linked++
+      }catch{}
+      continue
+     }
+    }
+   }
+   i++
+  }
+  out.push(source.slice(at));return {text:out.join(''),linked}
+ }
  function renderHtml(path,hash,nonce){
   const t=document.createElement('template');t.innerHTML=files.get(path)
-  const root=t.content,deferred=[];let linked=0,skipped=0
+  const root=t.content,deferred=[],linkedStyles=new WeakSet(),assetBudget={bytes:600000,count:24};let linked=0,skipped=0
   for(const node of root.querySelectorAll('script[src],link[href]')){
    const script=node.tagName==='SCRIPT',target=resolve(path,node.getAttribute(script?'src':'href'))
    const rel=node.getAttribute('rel')||'',type=node.getAttribute('type')||''
    if(!target||target.hash||script&&node.hasAttribute('nomodule')||!(script?/\.js$/i.test(target.path)&&(!type||/^(?:text|application)\/javascript$/i.test(type)):rel.toLowerCase()==='stylesheet'&&/\.css$/i.test(target.path))){node.remove();skipped++;continue}
    const replacement=document.createElement(script?'script':'style')
-   replacement.textContent=files.get(target.path).replace(/<\/(script|style)/gi,'<\\/$1')
+   let raw=files.get(target.path)
+   if(!script){const assets=cssAssets139(target.path,raw,files,assetBudget);raw=assets.text;linked+=assets.linked;linkedStyles.add(replacement)}
+   replacement.textContent=raw.replace(/<\/(script|style)/gi,'<\\/$1')
    if(!script&&node.getAttribute('media'))replacement.setAttribute('media',node.getAttribute('media'))
    if(script&&(node.hasAttribute('defer')||node.hasAttribute('async'))){deferred.push(replacement);node.remove()}else node.replaceWith(replacement);linked++
   }
   root.append(...deferred)
+  for(const style of root.querySelectorAll('style'))if(!linkedStyles.has(style)){const assets=cssAssets139(path,style.textContent,files,assetBudget);style.textContent=assets.text;linked+=assets.linked}
+  for(const node of root.querySelectorAll('[style]')){const assets=cssAssets139(path,node.getAttribute('style'),files,assetBudget);if(assets.linked){node.setAttribute('style',assets.text);linked+=assets.linked}}
   for(const node of root.querySelectorAll('base,meta[http-equiv],iframe,frame,object,embed,portal,link,script[type=module],audio,video,source,track')){
    node.remove();skipped++
   }
@@ -535,5 +581,5 @@
  }
  import111.addEventListener('close',()=>{if(!import111.open){resetImport111('');importOwner111=null;flat111.value='';folder111.value='';zip111.value='';name111.value=''}})
  new MutationObserver(()=>{if(import111.open&&importOwner111!==active)import111.close()}).observe(document.getElementById('thread'),{childList:true})
- window.NoxApp106={open,working,persist107,restore107,validate:validEntries,edit,isRevision,revisionRequest,revisionResult,repairCandidates109,reviewRepair109,importOpen111}
+ window.NoxApp106={cssAssets139,open,working,persist107,restore107,validate:validEntries,edit,isRevision,revisionRequest,revisionResult,repairCandidates109,reviewRepair109,importOpen111}
 })()
