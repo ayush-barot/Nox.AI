@@ -8,6 +8,9 @@
  const status=el('p','',d);status.setAttribute('role','status')
  const checkButton=btn('Compare static checks',compareChecks,d);checkButton.hidden=true
  const accessButton=btn('Compare accessibility checks',compareAccess,d);accessButton.hidden=true
+ const layoutButton150=btn('Compare measured layout',layoutCompare150,d);layoutButton150.hidden=true
+ let layoutAbort150=null
+ function stopLayout150(){layoutAbort150?.abort();layoutAbort150=null}
  const checkResults=el('section','',d);checkResults.hidden=true;checkResults.id='appRevisionChecks124';checkResults.setAttribute('aria-label','Static check comparison')
  const picker=el('select','',d);picker.setAttribute('aria-label','Changed project file')
  const note=el('p','',d);note.id='appDiffNote120'
@@ -58,7 +61,7 @@
  // Match findings as a multiset, not a Set: repeated identical messages count separately.
  function compareChecks(){
   if(!review?.revision||active!==review.owner||busy||reading)return
-  try{
+  stopLayout150();try{
    const before=NoxAppChecks121.inspect(review.before),after=NoxAppChecks121.inspect(review.after)
    checkResults.replaceChildren();checkResults.hidden=false;checkResults.setAttribute('aria-label','Static check comparison')
    const totals=label=>{const x=label==='Sent'?before:after;return label+': '+x.issues+' issue(s), '+x.notes+' note(s), '+x.pages.length+' HTML page(s), '+x.checked+' references checked'}
@@ -83,7 +86,7 @@
  }
  function compareAccess(){
   if(!review?.revision||active!==review.owner||busy||reading)return
-  try{
+  stopLayout150();try{
    const before=NoxAppChecks121.inspectAccessibility(review.before),after=NoxAppChecks121.inspectAccessibility(review.after)
    checkResults.replaceChildren();checkResults.hidden=false;checkResults.setAttribute('aria-label','Accessibility check comparison')
    const totals=(label,x)=>label+': '+x.issues+' issue(s), '+x.reviews+' review note(s), '+x.pages.length+' HTML page(s), '+x.checked+' elements checked'
@@ -105,6 +108,33 @@
    }
   }catch(e){checkResults.hidden=false;checkResults.textContent=e.message||'Could not compare accessibility checks.'}
  }
+ function layoutCompare150(){
+  if(!review?.revision||active!==review.owner||busy||reading)return
+  stopLayout150();checkResults.replaceChildren();checkResults.hidden=false;checkResults.setAttribute('aria-label','Measured static layout comparison')
+  el('h3','Measured static layout before and after',checkResults)
+  el('p','Measures the same page and viewport from exact sent/returned source. Project scripts and local photo metadata are excluded on both sides. Advisory static overflow only, not runtime or device certification.',checkResults)
+  const r=review,common=r.before.map(x=>x[0]).filter(path=>/\.html$/i.test(path)&&r.after.some(y=>y[0]===path))
+  const page=el('select','',checkResults);page.setAttribute('aria-label','Compare layout page');page.replaceChildren(...common.map(x=>new Option(x,x)))
+  const preset=el('select','',checkResults);preset.setAttribute('aria-label','Compare layout viewport')
+  const sizes={phone:[390,844],tablet:[768,1024],desktop:[1280,800]};for(const [key,x] of Object.entries(sizes))preset.add(new Option(key+' '+x[0]+' × '+x[1],key))
+  const output=el('p','Choose the page and viewport; nothing measured yet.',checkResults);output.setAttribute('aria-live','polite')
+  const run=btn('Measure both revisions',async()=>{
+   if(!d.open||review!==r||active!==r.owner||busy||reading||!common.includes(page.value))return
+   stopLayout150();const controller=new AbortController();layoutAbort150=controller
+   const path=page.value,[width,height]=sizes[preset.value],current=()=>d.open&&review===r&&active===r.owner&&layoutAbort150===controller&&!controller.signal.aborted
+   output.textContent='Measuring sent and returned static layouts at '+width+' px…';run.disabled=true
+   try{
+    const before=await NoxApp106.measureStatic150(r.before,path,width,height,controller.signal)
+    if(!current())return
+    const after=await NoxApp106.measureStatic150(r.after,path,width,height,controller.signal)
+    if(!current())return
+    output.textContent=path+' · '+width+' px · Sent '+before.overflow+' px horizontal overflow · Returned '+after.overflow+' px horizontal overflow · '+(after.overflow<before.overflow?'Reduced by '+(before.overflow-after.overflow)+' px':after.overflow>before.overflow?'Increased by '+(after.overflow-before.overflow)+' px':'No measured change')
+   }catch(e){if(current())output.textContent=e.message||'Measurement unavailable.'}
+   finally{if(current()){layoutAbort150=null;run.disabled=false}}
+  },checkResults)
+  run.disabled=!common.length
+  page.onchange=preset.onchange=()=>{stopLayout150();run.disabled=!common.length;output.textContent='Selection changed. Measure both revisions to compare.'}
+ }
  picker.onchange=renderFile
  function open(reply,owner,original,working,revision=false){
   if(busy||reading||active!==owner||!owner.includes(reply))return notice('Open the original app conversation first.')
@@ -114,7 +144,7 @@
    for(const [path,v] of before){if(!after.has(path))changes.push({path,kind:'Removed',original:v});else if(after.get(path)!==v)changes.push({path,kind:'Modified',original:v,working:after.get(path),trailing:v.trimEnd()===after.get(path).trimEnd()})}
    for(const [path,v] of after)if(!before.has(path))changes.push({path,kind:'Added',working:v})
    changes.sort((a,b)=>a.path.localeCompare(b.path))
-   review={owner,reply,changes,revision,before:revision?[...before]:null,after:revision?[...after]:null};checkButton.hidden=!revision;accessButton.hidden=!revision;checkResults.hidden=true;checkResults.replaceChildren()
+   review={owner,reply,changes,revision,before:revision?[...before]:null,after:revision?[...after]:null};checkButton.hidden=!revision;accessButton.hidden=!revision;layoutButton150.hidden=!revision;stopLayout150();checkResults.hidden=true;checkResults.replaceChildren()
    heading.textContent=revision?'Compare AI revision':'Review project changes';d.setAttribute('aria-label',heading.textContent)
    explanation.textContent=revision?'Compare the exact source embedded in the sent revision request with the original returned project, before any local working edits. Read-only local comparison; nothing is saved, sent or deployed.':'Compare the original generated or imported source with the current working files. Read-only, local comparison; nothing is saved, sent or deployed.'
    rawTitle.textContent=revision?'View exact sent and returned file':'View exact original and working file'
@@ -128,7 +158,7 @@
    picker.hidden=!changes.length;picker.value='0';renderFile();d.showModal()
   }catch(e){notice(e.message||'Could not review this project.')}
  }
- d.addEventListener('close',()=>{if(d.open)return;review=null;checkButton.hidden=true;accessButton.hidden=true;checkResults.hidden=true;checkResults.replaceChildren();picker.replaceChildren();diff.replaceChildren();note.textContent='';status.textContent='';for(const area of areas)area.value=''})
+ d.addEventListener('close',()=>{if(d.open)return;review=null;stopLayout150();checkButton.hidden=true;accessButton.hidden=true;layoutButton150.hidden=true;checkResults.hidden=true;checkResults.replaceChildren();picker.replaceChildren();diff.replaceChildren();note.textContent='';status.textContent='';for(const area of areas)area.value=''})
  new MutationObserver(()=>{if(d.open&&review?.owner!==active)d.close()}).observe(document.getElementById('thread'),{childList:true})
  const css=el('style','',document.head);css.textContent=`
  #appReview120{width:min(920px,94vw);max-width:none;max-height:90dvh;box-sizing:border-box;overflow:auto}

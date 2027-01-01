@@ -75,12 +75,12 @@
   if(!map.has('index.html'))throw Error('index.html is missing.')
   return map
  }
- function resolve(path,raw){
+ function resolve(path,raw,map=files){
   if(typeof raw!=='string'||!raw.trim()||/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(raw.trim())||raw.includes('\\')||raw.includes('%'))return null
   try{
    const u=new URL(raw,'https://nox-local.invalid/'+path)
    const name=u.pathname.slice(1)
-   if(u.origin!=='https://nox-local.invalid'||u.search||!files?.has(name))return null
+   if(u.origin!=='https://nox-local.invalid'||u.search||!map?.has(name))return null
    return {path:name,hash:u.hash.slice(1)}
   }catch{return null}
  }
@@ -126,35 +126,35 @@
   }
   out.push(source.slice(at));return {text:out.join(''),linked}
  }
- function photoUrl140(path,raw){
+ function photoUrl140(path,raw,raster=photos140){
   if(!raw||/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(raw.trim())||raw.includes('\\')||raw.includes('%'))return null
-  try{const u=new URL(raw,'https://nox-local.invalid/'+path);return u.origin==='https://nox-local.invalid'&&!u.hash&&!u.search?photos140.get(u.pathname.slice(1))||null:null}catch{return null}
+  try{const u=new URL(raw,'https://nox-local.invalid/'+path);return u.origin==='https://nox-local.invalid'&&!u.hash&&!u.search?raster.get(u.pathname.slice(1))||null:null}catch{return null}
  }
- function renderHtml(path,hash,nonce,staticAudit=false){
-  const t=document.createElement('template');t.innerHTML=files.get(path)
+ function renderHtml(path,hash,nonce,staticAudit=false,sourceMap=files,rasterMap=photos140){
+  const t=document.createElement('template');t.innerHTML=sourceMap.get(path)
   const root=t.content,deferred=[],linkedStyles=new WeakSet(),assetBudget={bytes:600000,count:24};let linked=0,skipped=0
   for(const node of root.querySelectorAll('script[src],link[href]')){
-   const script=node.tagName==='SCRIPT',target=resolve(path,node.getAttribute(script?'src':'href'))
+   const script=node.tagName==='SCRIPT',target=resolve(path,node.getAttribute(script?'src':'href'),sourceMap)
    const rel=node.getAttribute('rel')||'',type=node.getAttribute('type')||''
    if(!target||target.hash||script&&node.hasAttribute('nomodule')||!(script?/\.js$/i.test(target.path)&&(!type||/^(?:text|application)\/javascript$/i.test(type)):rel.toLowerCase()==='stylesheet'&&/\.css$/i.test(target.path))){node.remove();skipped++;continue}
    const replacement=document.createElement(script?'script':'style')
-   let raw=files.get(target.path)
-   if(!script){const assets=cssAssets139(target.path,raw,files,assetBudget,photos140);raw=assets.text;linked+=assets.linked;linkedStyles.add(replacement)}
+   let raw=sourceMap.get(target.path)
+   if(!script){const assets=cssAssets139(target.path,raw,sourceMap,assetBudget,rasterMap);raw=assets.text;linked+=assets.linked;linkedStyles.add(replacement)}
    replacement.textContent=raw.replace(/<\/(script|style)/gi,'<\\/$1')
    if(!script&&node.getAttribute('media'))replacement.setAttribute('media',node.getAttribute('media'))
    if(script&&(node.hasAttribute('defer')||node.hasAttribute('async'))){deferred.push(replacement);node.remove()}else node.replaceWith(replacement);linked++
   }
   root.append(...deferred)
-  for(const style of root.querySelectorAll('style'))if(!linkedStyles.has(style)){const assets=cssAssets139(path,style.textContent,files,assetBudget,photos140);style.textContent=assets.text;linked+=assets.linked}
-  for(const node of root.querySelectorAll('[style]')){const assets=cssAssets139(path,node.getAttribute('style'),files,assetBudget,photos140);if(assets.linked){node.setAttribute('style',assets.text);linked+=assets.linked}}
+  for(const style of root.querySelectorAll('style'))if(!linkedStyles.has(style)){const assets=cssAssets139(path,style.textContent,sourceMap,assetBudget,rasterMap);style.textContent=assets.text;linked+=assets.linked}
+  for(const node of root.querySelectorAll('[style]')){const assets=cssAssets139(path,node.getAttribute('style'),sourceMap,assetBudget,rasterMap);if(assets.linked){node.setAttribute('style',assets.text);linked+=assets.linked}}
   for(const node of root.querySelectorAll('base,meta[http-equiv],iframe,frame,object,embed,portal,link,script[type=module],audio,video,source,track')){
    node.remove();skipped++
   }
   for(const img of root.querySelectorAll('img')){
    const src=img.getAttribute('src')||'';img.removeAttribute('srcset')
-   const local=resolve(path,src),raster=photoUrl140(path,src)
+   const local=resolve(path,src,sourceMap),raster=photoUrl140(path,src,rasterMap)
    if(raster){img.setAttribute('src',raster);linked++}
-   else if(local&&/\.svg$/i.test(local.path)&&!local.hash){img.setAttribute('src','data:image/svg+xml,'+encodeURIComponent(files.get(local.path)));linked++}
+   else if(local&&/\.svg$/i.test(local.path)&&!local.hash){img.setAttribute('src','data:image/svg+xml,'+encodeURIComponent(sourceMap.get(local.path)));linked++}
    else if(!/^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(src)){if(src)skipped++;img.removeAttribute('src')}
   }
   for(const a of root.querySelectorAll('a,area')){
@@ -162,7 +162,7 @@
    a.removeAttribute('target');a.removeAttribute('ping');a.removeAttribute('download')
    a.removeAttribute('data-nox-page');a.removeAttribute('data-nox-anchor')
    if(raw.startsWith('#')){a.setAttribute('href',raw);continue}
-   const dest=resolve(path,raw)
+   const dest=resolve(path,raw,sourceMap)
    if(dest&&/\.html$/i.test(dest.path)){
     a.setAttribute('href','#');a.dataset.noxPage=dest.path;a.dataset.noxAnchor=dest.hash
    }else{a.removeAttribute('href');a.setAttribute('aria-disabled','true');if(raw)skipped++}
@@ -207,6 +207,24 @@
   bridge.textContent=bridge.textContent.replace(/<\/script/gi,'<\\/script')
   const html='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+meta+bridge.outerHTML+'</head><body>'+t.innerHTML+'</body></html>'
   return {html,linked,skipped}
+ }
+ // One bounded, source-only layout measurement for revision comparison.
+ // No project scripts or photos; same opaque sandbox and nonce-only bridge.
+ function measureStatic150(entries,path,width,height,signal){
+  const sourceMap=validEntries(entries)
+  if(!sourceMap.has(path)||!/\.html$/i.test(path)||![[390,844],[768,1024],[1280,800]].some(x=>x[0]===width&&x[1]===height))return Promise.reject(Error('Choose a common HTML page and supported viewport.'))
+  if(signal?.aborted)return Promise.reject(Error('Measurement cancelled.'))
+  return new Promise((resolve,reject)=>{
+   const nonce=crypto.randomUUID(),test=el('iframe');test.title='Temporary isolated static layout measurement';test.sandbox='allow-scripts';test.referrerPolicy='no-referrer';test.setAttribute('aria-hidden','true');test.tabIndex=-1
+   test.style.cssText='position:fixed;left:-20000px;top:0;pointer-events:none;visibility:hidden;border:0;width:'+width+'px;height:'+height+'px'
+   let timer,done=false,loads=0
+   function finish(err,value){if(done)return;done=true;clearTimeout(timer);window.removeEventListener('message',receive);signal?.removeEventListener('abort',cancel);test.remove();if(err)reject(Error(err));else resolve(value)}
+   function cancel(){finish('Measurement cancelled.')}
+   function receive(e){const m=e.data;if(e.source!==test.contentWindow||e.origin!=='null'||m?.type!=='nox-static-layout147'||m.token!==nonce||m.width!==width||!Number.isSafeInteger(m.overflow)||m.overflow<0||m.overflow>1000000)return;finish(null,{width,overflow:m.overflow})}
+   window.addEventListener('message',receive);signal?.addEventListener('abort',cancel,{once:true});timer=setTimeout(()=>finish('Static layout measurement unavailable.'),5000)
+   test.onload=()=>{if(++loads>1)finish('Unexpected navigation stopped.')}
+   try{test.srcdoc=renderHtml(path,'',nonce,true,sourceMap,new Map()).html;document.body.append(test)}catch(e){finish(e.message||'Could not render static source.')}
+  })
  }
  // Real browsing-context dimensions: resize without reloading the running app.
  function resize119(){
@@ -887,5 +905,5 @@
  }
  import111.addEventListener('close',()=>{if(!import111.open){resetImport111('');importOwner111=null;flat111.value='';folder111.value='';zip111.value='';name111.value=''}})
  new MutationObserver(()=>{if(import111.open&&importOwner111!==active)import111.close()}).observe(document.getElementById('thread'),{childList:true})
- window.NoxApp106={photos,photoZip140,openPhotos140,openPlacement143,imageTargets143,cssPhotoTargets144,finishRevisionPhotos142,cssAssets139,open,working,persist107,restore107,validate:validEntries,edit,isRevision,revisionRequest,revisionResult,repairCandidates109,reviewRepair109,importOpen111}
+ window.NoxApp106={measureStatic150,photos,photoZip140,openPhotos140,openPlacement143,imageTargets143,cssPhotoTargets144,finishRevisionPhotos142,cssAssets139,open,working,persist107,restore107,validate:validEntries,edit,isRevision,revisionRequest,revisionResult,repairCandidates109,reviewRepair109,importOpen111}
 })()
