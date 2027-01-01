@@ -99,3 +99,5 @@ jobs:
           python tests/board-history132.py
       - name: Verify compare-and-swap board removal and expiry fallback
         run: node tests/board-delete133.mjs
+      - name: Verify missing or weak GET revision metadata recovery
+        run: node tests/board-etag135.mjs

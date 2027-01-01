@@ -1,4 +1,4 @@
-import {get,put,del} from '@vercel/blob'
+import {get,put,del,head} from '@vercel/blob'
 import {randomBytes,createHash} from 'node:crypto'
 import {identity52,seal47,unseal47} from './chat.mjs'
 
@@ -44,7 +44,23 @@ export default {async fetch(req){
  const code=fresh?token()+'.'+token():b?.code
  if(typeof code!=='string'||!/^([0-9a-f]{64})\.([0-9a-f]{64})$/.test(code))return denied()
  const [id,key]=code.split('.'),path='nox/projects51/'+id+'.enc',who=hash(key)
- let state,etag,invite,blobUrl,stage='read'
+ let state,etag,invite,blobUrl,readCiphertext,stage='read'
+ const staleTag=()=>b.op==='delete'?reply({error:'Storage revision could not be verified. Nothing was removed.',code:'delete_etag'},409):conflict()
+ async function ensureWriteTag(){
+  if(validEtag(etag))return true
+  // A consistent read can omit a strong entity tag. Recover the tag only when
+  // two metadata reads bracket a second consistent read of identical ciphertext.
+  // The final storage ifMatch still prevents a concurrent write or removal.
+  stage='metadata_fallback'
+  const before=await head(path),again=await get(path,{access:'private',useCache:false})
+  if(!again||again.statusCode!==200)return false
+  const sameBytes=await new Response(again.stream).text()===readCiphertext
+  const after=await head(path)
+  if(!sameBytes||!validEtag(before?.etag)||before.etag!==after?.etag)return false
+  const normalize=t=>String(t).replace(/^"|"$/g,'')
+  if(validEtag(again.blob?.etag)&&normalize(again.blob.etag)!==normalize(before.etag))return false
+  etag=before.etag;blobUrl=after.url||again.blob?.url||blobUrl;return true
+ }
  try{
   if(fresh){
    if(!valid(b.name,80))return reply({error:'Use a project name of 1–80 characters.'},400)
@@ -56,13 +72,11 @@ export default {async fetch(req){
    const found=await get(path,{access:'private',useCache:false})
    if(!found||found.statusCode!==200)return denied()
    blobUrl=found.blob?.url
-   state=unseal47(secret,path,await new Response(found.stream).text())
+   readCiphertext=await new Response(found.stream).text()
+   state=unseal47(secret,path,readCiphertext)
    if(!state)return denied()
    if(!readOnly){
-    // The consistent private read supplies the exact ETag of the decrypted bytes.
-    // The storage CAS is authoritative; separate HEAD requests may lag after overwrite.
     etag=found.blob?.etag
-    if(!validEtag(etag))return b.op==='delete'?reply({error:'Storage did not provide a usable board revision. Nothing was removed.',code:'delete_etag'},409):conflict()
    }
   }
   const actor=state.members.find(m=>m.id===who)
@@ -77,6 +91,7 @@ export default {async fetch(req){
     if(actor.role==='owner')return denied()
     if(b.op!=='claim')return b.op==='read'?reply({error:'This invite has not been claimed. Claim it for your verified account.',code:'claim_required'},409):denied()
     if(b.confirm!==true)return reply({error:'Confirm claiming the invite for your signed-in account.'},400)
+    if(!await ensureWriteTag())return staleTag()
     actor.account=boundAccount(account);state.revision++
     await put(path,seal47(secret,path,state),{access:'private',contentType:'text/plain',addRandomSuffix:false,allowOverwrite:true,ifMatch:etag})
     return reply(view())
@@ -94,6 +109,7 @@ export default {async fetch(req){
   if(!fresh){
    if(actor.role==='viewer'||(['invite','revoke','delete'].includes(b.op)&&actor.role!=='owner'))return denied()
    if(b.revision!==state.revision)return b.op==='delete'?reply({error:'Board revision changed. Refresh before deletion.',code:'delete_revision'},409):conflict()
+   if(!await ensureWriteTag())return staleTag()
    switch(b.op){
     case 'invite':{
      if(!valid(b.label,48)||!['editor','viewer'].includes(b.role)||state.members.length>=24)return reply({error:'Choose a role and a name. Limit 24 members.'},400)
