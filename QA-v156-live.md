@@ -1,0 +1,5 @@
+# V156 live existing app and gallery staging smoke
+
+1 January 2027. Signed-in production Nox mobile frame: opened the existing fictional Clay & Chai QA project after V156; its recovered four-file Groq response still has the app card and V151 wrapper recovery label. No real user project was changed.
+
+Opened Manage local project photos, confirmed opt-in local upload optimization and Choose from saved images present. Searched only for the prior fictional cube test and chose the actual previously saved generated red ceramic cube. The project manager showed **Original-byte gallery copy ready**, gallery original unchanged, path **assets/gallery-photo-1.jpg**, **1024×1024 · 208 KB**, with explicit Save required. Cancelled, reopened photo manager, confirmed no staged or saved photo, and cancelled again. No new generation or upload. This smoke verified real gallery-to-project staging and cancellation; oversized WebP optimization and exact ZIP export are verified in V152–153 local fixtures, not claimed as a live oversized test.
