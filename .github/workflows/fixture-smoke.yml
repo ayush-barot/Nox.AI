@@ -80,3 +80,8 @@ jobs:
         run: |
           python tests/team-note127.py
           python tests/team-note128.py
+      - name: Verify hosted board note editing and account guards
+        run: |
+          node tests/projects51.mjs
+          node tests/board-edit129.mjs
+          python tests/board-edit129.py

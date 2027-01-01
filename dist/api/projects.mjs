@@ -1,16 +1,17 @@
 import {get,put,del,head} from '@vercel/blob'
 import {randomBytes,createHash} from 'node:crypto'
-import {authenticated,seal47,unseal47} from './chat.mjs'
+import {identity52,seal47,unseal47} from './chat.mjs'
 
 const reply=(body,status=200)=>Response.json(body,{status,headers:{'cache-control':'no-store','x-content-type-options':'nosniff'}})
 const token=()=>randomBytes(32).toString('hex')
 const hash=v=>createHash('sha256').update(v).digest('hex')
 const valid=(v,n)=>typeof v==='string'&&v.trim()&&v.length<=n
-const conflict=()=>reply({error:'Project changed. Copy unsaved text and refresh before editing.'},409)
+const conflict=()=>reply({error:'Project changed. Review the latest revision before saving.'},409)
 const denied=()=>reply({error:'Project unavailable or access revoked.'},403)
 export default {async fetch(req){
  if(req.method!=='POST'||req.headers.get('origin')!==new URL(req.url).origin||req.headers.get('x-nox-project')!=='51')return denied()
- if(!authenticated(req))return reply({error:'Sign in to Nox Cloud first.'},401)
+ const account=identity52(req)
+ if(!account)return reply({error:'Sign in to Nox Cloud first.'},401)
  const secret=process.env.BLOB_READ_WRITE_TOKEN
  if(!secret)return reply({error:'Project storage unavailable.'},503)
  let b
@@ -19,6 +20,9 @@ export default {async fetch(req){
   if(Buffer.byteLength(raw)>64000)return reply({error:'Request too large.'},413)
   b=JSON.parse(raw)
  }catch{return reply({error:'Expected JSON.'},400)}
+ if(!b||typeof b!=='object'||Array.isArray(b))return reply({error:'Expected JSON object.'},400)
+ // Pin new clients to the identity they opened the board with; existing bearer-code access remains compatible.
+ if((b.accountBinding!==undefined&&b.accountBinding!==account)||(b.op==='edit'&&account!=='legacy'&&b.accountBinding!==account))return reply({error:'Account changed. Reopen the board.',code:'account_changed'},409)
  const fresh=b?.op==='create'
  const code=fresh?token()+'.'+token():b?.code
  if(typeof code!=='string'||!/^([0-9a-f]{64})\.([0-9a-f]{64})$/.test(code))return denied()
@@ -36,7 +40,7 @@ export default {async fetch(req){
    if(!state)return denied()
    if(b.op!=='read'){
     etag=(await head(path))?.etag
-    if(!etag||etag!==before?.etag)return conflict()
+    if(!etag||etag!==before?.etag||String(found.blob?.etag||'').replace(/^"|"$/g,'')!==String(etag).replace(/^"|"$/g,''))return conflict()
    }
   }
   const actor=state.members.find(m=>m.id===who)
@@ -63,6 +67,13 @@ export default {async fetch(req){
     case 'add':
      if(!['task','note','chat'].includes(b.kind)||!valid(b.text,12000)||state.items.length>=200)return reply({error:'Use 1–12,000 characters. Limit 200 entries.'},400)
      state.items.push({id:token(),author:actor.label,time:Date.now(),kind:b.kind,text:b.text.trim(),done:false});break
+    case 'edit':{
+     const item=state.items.find(v=>v.id===b.item&&v.kind==='note')
+     if(!item)return reply({error:'Choose an existing note; chat excerpts and tasks are not editable here.'},400)
+     if(!valid(b.text,12000))return reply({error:'Use 1–12,000 characters.'},400)
+     item.text=b.text.trim();item.editedBy=actor.label;item.editedAt=Date.now()
+     break
+    }
     case 'toggle':{
      const task=state.items.find(v=>v.id===b.item&&v.kind==='task')
      if(!task)return reply({error:'Unknown task.'},400)
