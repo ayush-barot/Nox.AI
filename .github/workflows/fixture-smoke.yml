@@ -127,3 +127,5 @@ jobs:
         run: python tests/app-webp146.py
       - name: Verify static responsive layout measurements in isolated preview
         run: python tests/app-layout147.py
+      - name: Verify local measured layout report and clipboard
+        run: python tests/app-layout-report148.py

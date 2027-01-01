@@ -19,8 +19,22 @@
  viewport119.style.cssText='max-width:100%;min-height:44px;font-size:16px';viewport119.onchange=resize119
  const layout147=el('button','Review static layout',controls);layout147.type='button';layout147.title='Switching preview modes reloads the current page and resets temporary state.'
  const layoutReport147=el('p','',d);layoutReport147.setAttribute('aria-live','polite');layoutReport147.id='appLayout147';layoutReport147.hidden=true;layoutReport147.style.cssText='font-size:12px;margin:0;overflow-wrap:anywhere'
+ const collected148=el('details','',d);collected148.hidden=true
+ const collectedTitle148=el('summary','Measured layout report · 0 observations',collected148)
+ const auditRows148=el('pre','',collected148);auditRows148.style.cssText='max-height:100px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;margin:4px 0'
+ const copyAudit148=el('button','Copy measured layout report',collected148),clearAudit148=el('button','Clear measurements',collected148);copyAudit148.type=clearAudit148.type='button'
+ const measurements148=new Map()
+ function renderReport148(){
+  const rows=[...measurements148.values()]
+  collectedTitle148.textContent='Measured layout report · '+rows.length+' observation(s)'
+  auditRows148.textContent=rows.map(x=>x.path+' · '+x.preset+' '+x.width+' px · '+x.overflow+' px overflow · '+x.missing+'/'+x.images+' HTML image(s) not loaded').join('\n')
+  copyAudit148.disabled=clearAudit148.disabled=!rows.length
+ }
+ copyAudit148.onclick=()=>{if(measurements148.size)copy('Static HTML/CSS measurements of the current local preview; project scripts disabled. Not runtime or physical-device certification. Only measured page/viewport combinations are listed.\n'+auditRows148.textContent)}
+ clearAudit148.onclick=()=>{measurements148.clear();renderReport148()}
+ renderReport148()
  let audit147=false,auditWidth147=0,auditTimer147=0
- layout147.onclick=()=>{audit147=!audit147;layout147.textContent=audit147?'Return to interactive preview':'Review static layout';layoutReport147.hidden=!audit147;show(page,'',false)}
+ layout147.onclick=()=>{audit147=!audit147;layout147.textContent=audit147?'Return to interactive preview':'Review static layout';layoutReport147.hidden=!audit147;collected148.hidden=!audit147;show(page,'',false)}
  const status=el('p','',d);status.setAttribute('role','status');status.style.cssText='margin:0;overflow-wrap:anywhere;font-size:12px'
  const host=el('div','',d);host.style.cssText='flex:1;min-height:0;min-width:0;overflow:hidden;position:relative;background:var(--hover,#7772)'
  document.body.append(d)
@@ -208,6 +222,9 @@
    const nums=[data.width,data.overflow,data.images,data.missing]
    if(!nums.every(n=>Number.isSafeInteger(n)&&n>=0&&n<=1000000)||data.width<1||data.missing>data.images)return
    const expected=viewports119[viewport119.value]?.[0]||host.clientWidth;if(Math.abs(data.width-expected)>1)return
+   const preset=viewport119.value,measurement={path:page,preset,width:data.width,overflow:data.overflow,images:data.images,missing:data.missing}
+   const key=page+'|'+preset
+   if(measurements148.has(key)||measurements148.size<120){measurements148.set(key,measurement);renderReport148()}
    clearTimeout(auditTimer147);layoutReport147.textContent='Static layout · '+data.width+' px · '+(data.overflow?data.overflow+' px horizontal overflow':'No horizontal overflow detected')+' · '+data.missing+' of '+data.images+' visible HTML image(s) not loaded. Project scripts disabled; no runtime or device certification.'
    return
   }
@@ -216,11 +233,11 @@
   const delay=Math.max(0,250-(performance.now()-lastMove))
   if(delay){if(!routeTimer109)routeTimer109=setTimeout(move,delay)}else move()
  })
- d.addEventListener('close',()=>{if(d.open)return;observer119?.disconnect();observer119=null;summary119='';audit147=false;clearTimeout(auditTimer147);auditWidth147=0;layoutReport147.hidden=true;layoutReport147.textContent='';clearTimeout(routeTimer109);routeTimer109=0;host.replaceChildren();files=null;photos140=new Map();frame=null;page='';history=[];token='';owner=null})
+ d.addEventListener('close',()=>{if(d.open)return;observer119?.disconnect();observer119=null;summary119='';audit147=false;clearTimeout(auditTimer147);auditWidth147=0;measurements148.clear();collected148.hidden=true;collected148.open=false;renderReport148();layoutReport147.hidden=true;layoutReport147.textContent='';clearTimeout(routeTimer109);routeTimer109=0;host.replaceChildren();files=null;photos140=new Map();frame=null;page='';history=[];token='';owner=null})
  if(document.getElementById('thread'))new MutationObserver(()=>{if(d.open&&owner!==active)d.close()}).observe(document.getElementById('thread'),{childList:true})
  function open(entries,skipRepair=false,media=[]){
   try{validEntries(entries);if(!NoxBackup.appMedia140({files:media,updated:0}))throw Error('Invalid project photos.');if(!skipRepair&&repairCandidates109(entries).length){reviewRepair109(entries,true,media);return}files=validEntries(entries);photos140=new Map(media)}catch(e){notice(e.message);return}
-  history=[];page='';lastMove=0;owner=active;viewport119.value='fit';audit147=false;layout147.textContent='Review static layout';layoutReport147.hidden=true;layoutReport147.textContent=''
+  history=[];page='';lastMove=0;owner=active;viewport119.value='fit';audit147=false;measurements148.clear();collected148.hidden=true;collected148.open=false;renderReport148();layout147.textContent='Review static layout';layoutReport147.hidden=true;layoutReport147.textContent=''
   picker.replaceChildren();for(const name of files.keys())if(/\.html$/i.test(name))picker.add(new Option(name,name))
   if(!d.open)d.showModal();show('index.html','',false);observer119?.disconnect();observer119=new ResizeObserver(resize119);observer119.observe(host)
  }
