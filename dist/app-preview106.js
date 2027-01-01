@@ -75,6 +75,30 @@
   if(!map.has('index.html'))throw Error('index.html is missing.')
   return map
  }
+ // The generated-file contract is shared by chat cards and automatic previews.
+ // Reject duplicate JSON members (JSON.parse itself silently keeps the last).
+ function portablePaths156(entries){
+  const seen=new Set()
+  return entries.every(([p])=>{
+   if(!NoxBackup.appPath107(p)||seen.has(p.toLowerCase())||/(?:^|\/)(?:node_modules|vendor|dist|build|coverage|__pycache__)(?:\/|$)/i.test(p))return false
+   seen.add(p.toLowerCase());return true
+  })
+ }
+ function generatedFiles156(text){
+  const raw=String(text||'').trim().replace(/^\x60\x60\x60(?:json)?\s*/i,'').replace(/\s*\x60\x60\x60$/,'')
+  if(!raw||raw.length>250000)throw Error('Generated project exceeds the bounded source limit. Your response is kept as text.')
+  let data;try{data=JSON.parse(raw)}catch{throw Error('Generated project is not complete valid JSON. Your response is kept as text.')}
+  if(!data||typeof data!=='object'||Array.isArray(data))throw Error('Generated app must be a JSON object of filenames and source strings.')
+  const entries=Object.entries(data)
+  if(entries.length<2||entries.length>30||entries.some(x=>typeof x[1]!=='string'))throw Error('Generated app needs index.html and 1–29 other text source files.')
+  // For a valid flat object of strings, exactly two JSON string tokens per
+  // unique member proves no duplicate key was discarded by JSON.parse.
+  const strings=raw.match(/"(?:\\.|[^"\\])*"/g)||[]
+  if(strings.length!==entries.length*2)throw Error('Generated app has repeated JSON filenames. Your response is kept as text.')
+  if(!portablePaths156(entries))throw Error('Generated app has duplicate, unsupported or unsafe relative paths.')
+  if(!NoxBackup.appDraft107({files:entries,updated:0}))throw Error('Generated app is missing index.html, exceeds source limits, or contains apparent credentials.')
+  return entries
+ }
  function resolve(path,raw,map=files){
   if(typeof raw!=='string'||!raw.trim()||/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(raw.trim())||raw.includes('\\')||raw.includes('%'))return null
   try{
@@ -314,7 +338,7 @@
  // reviewed composer draft, and the returned files create a new artifact.
  const revisionPrefix108='/app revise selected project'
  const isRevision=q=>typeof q==='string'&&q.toLowerCase().startsWith(revisionPrefix108)
- const sourceSafe108=entries=>NoxBackup.appDraft107({files:entries,updated:0})&&entries.length>=2&&entries.length<=8&&entries.reduce((n,x)=>n+x[1].length,0)<=4500&&!entries.some(x=>/data:image\//i.test(x[1]))
+ const sourceSafe108=entries=>NoxBackup.appDraft107({files:entries,updated:0})&&portablePaths156(entries)&&entries.length>=2&&entries.length<=8&&entries.reduce((n,x)=>n+x[1].length,0)<=4500&&!entries.some(x=>/data:image\//i.test(x[1]))
  function revisionRequest(q){
   if(!isRevision(q))return null
   if(!q.startsWith(revisionPrefix108+'\n')||q.length>7000)throw Error('Invalid app revision brief. Open AI edit from a project card.')
@@ -334,7 +358,7 @@
    if(raw.length>250000||!/^\[\s*\[/.test(raw)||!/\]\s*}$/.test(raw))throw Error('Incomplete app revision. No project files changed.')
    try{result=JSON.parse(raw.slice(0,-1)+']');recovered151=true}catch{throw Error('Incomplete app revision. No project files changed.')}
   }
-  if(!NoxBackup.appDraft107({files:result,updated:0})||result.length!==request.files.length||result.some(x=>!request.files.some(y=>x[0]===y[0])||/data:image\//i.test(x[1])))throw Error('Revision must return every selected path exactly once, with no new paths or apparent credentials. No project files changed.')
+  if(!NoxBackup.appDraft107({files:result,updated:0})||!portablePaths156(result)||result.length!==request.files.length||result.some(x=>!request.files.some(y=>x[0]===y[0])||/data:image\//i.test(x[1])))throw Error('Revision must return every selected path exactly once, with no new paths or apparent credentials. No project files changed.')
   const map=new Map(result)
   const ordered=request.files.map(([p])=>[p,map.get(p)])
   if(recovered151)Object.defineProperty(ordered,'wrapperRecovered151',{value:true})
@@ -981,5 +1005,5 @@
  }
  import111.addEventListener('close',()=>{if(!import111.open){resetImport111('');importOwner111=null;flat111.value='';folder111.value='';zip111.value='';name111.value=''}})
  new MutationObserver(()=>{if(import111.open&&importOwner111!==active)import111.close()}).observe(document.getElementById('thread'),{childList:true})
- window.NoxApp106={measureStatic150,photos,photoZip140,openPhotos140,openPlacement143,imageTargets143,cssPhotoTargets144,finishRevisionPhotos142,cssAssets139,open,working,persist107,restore107,validate:validEntries,edit,isRevision,revisionRequest,revisionResult,repairCandidates109,reviewRepair109,importOpen111}
+ window.NoxApp106={generatedFiles156,measureStatic150,photos,photoZip140,openPhotos140,openPlacement143,imageTargets143,cssPhotoTargets144,finishRevisionPhotos142,cssAssets139,open,working,persist107,restore107,validate:validEntries,edit,isRevision,revisionRequest,revisionResult,repairCandidates109,reviewRepair109,importOpen111}
 })()

@@ -149,3 +149,5 @@ jobs:
         run: |
           node tests/background-job-discard155.mjs
           python tests/background-job-discard-ui155.py
+      - name: Verify shared generated multi-file app source contract
+        run: python tests/app-contract156.py

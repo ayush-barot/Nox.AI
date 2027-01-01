@@ -62,14 +62,7 @@
  }
  function app(text,q){
   if(window.NoxApp106?.isRevision(q)){try{return {kind:'app',title:'Revised local app preview',files:window.NoxApp106.revisionResult(q,text)}}catch{return null}}
-  if(typeof text!=='string'||text.length>200000)return null
-  try{
-   const object=JSON.parse(text.trim().replace(/^\x60\x60\x60(?:json)?\s*/i,'').replace(/\s*\x60\x60\x60$/,''))
-   if(!object||Array.isArray(object)||typeof object['index.html']!=='string')return null
-   const entries=Object.entries(object)
-   if(entries.length>30||entries.some(([p,v])=>typeof v!=='string'||!/^([a-z0-9_-]+\/)*[a-z0-9_-][a-z0-9_.-]*\.(?:html|css|js|json|md|txt|svg|ts|jsx|tsx)$/i.test(p)||p.includes('..')))return null
-   return {kind:'app',title:'Local app preview',files:entries}
-  }catch{return null}
+  try{return {kind:'app',title:'Local app preview',files:window.NoxApp106.generatedFiles156(text)}}catch{return null}
  }
  function findArtifact(q,reply,allowAny=false){
   if(!reply||reply.role!=='assistant'||reply.interrupted)return null
@@ -513,7 +506,11 @@
   }
   if(!k&&!['pdf','docx','xlsx','pptx'].includes(docKind))return
   const item=findArtifact(q,reply)
-  if(!item){if(window.NoxApp106?.isRevision(q))notice('The revision did not return every selected file exactly once. No project files changed; retry the request.');else if(k)notice('A complete preview was not generated. Your answer is kept; use Retry or ask for a complete HTML document.');return}
+  if(!item){
+   if(window.NoxApp106?.isRevision(q)){try{window.NoxApp106.revisionResult(q,reply.content)}catch(e){notice(e.message||'The revision is incomplete. No project files changed.');return}}
+   if(k==='app'||docKind==='app'){try{window.NoxApp106.generatedFiles156(reply.content)}catch(e){notice(e.message||'Invalid generated app. Your response is kept as text.');return}}
+   if(k)notice('A complete preview was not generated. Your answer is kept; use Retry or ask for a complete HTML document.');return
+  }
   const isSourceEdit=normalized(q).startsWith(editPrefix105)
   if(selected&&item.reply&&!temporary&&!business){
    const assets=copyPhotoRefs105(selected.code,item.code,selected.photos)
