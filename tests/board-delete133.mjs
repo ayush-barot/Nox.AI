@@ -4,15 +4,15 @@ import {readFileSync} from 'node:fs'
 import {randomBytes,createHash} from 'node:crypto'
 import chat,* as common from '../dist/api/chat.mjs'
 const source=readFileSync(new URL('../dist/api/projects.mjs',import.meta.url),'utf8').replace(/^import .*$/gm,'').replace('export default {async fetch','return {async fetch')
-const blobs=new Map();let reads=0,writes=0,failDelete=false,missingExpiry=false,deletedUrl=null,beforePut=null
+const blobs=new Map();let reads=0,writes=0,fullUrl=false,failDelete=false,missingExpiry=false,deletedUrl=null,beforePut=null
 const deps={...common,createHash,randomBytes,async head(){throw Error('Stale HEAD must not be used for writes')},async get(name){
  reads++;const b=blobs.get(name)
- return b?{statusCode:200,blob:{etag:'"'+b.etag+'"',url:name},stream:new Response(b.data).body}:null
+ return b?{statusCode:200,blob:{etag:'"'+b.etag+'"',url:fullUrl?'https://fixture.private.blob.vercel-storage.com/'+name:name},stream:new Response(b.data).body}:null
 },async put(name,data,opts){
  assert.equal(opts.access,'private');if(beforePut){const hook=beforePut;beforePut=null;hook(name)}const prior=blobs.get(name)
  if(opts.ifMatch?.replace(/^"|"$/g,'')!==prior?.etag||(!opts.allowOverwrite&&prior))throw Error('Precondition failed')
  const etag=randomBytes(16).toString('hex');blobs.set(name,{data,etag,ttlDays:opts.ttlDays});writes++;return {etag:'"'+etag+'"',url:name,...(opts.ttlDays&&!missingExpiry?{expiresAt:new Date(Date.now()+86400000)}:{})}
-},async del(name,opts){deletedUrl=name;if(blobs.get(name)?.etag!==opts.ifMatch?.replace(/^"|"$/g,''))throw Error('Precondition failed');if(failDelete)throw Error('Provider delete unavailable');blobs.delete(name)}}
+},async del(name,opts){deletedUrl=name;name=name.replace('https://fixture.private.blob.vercel-storage.com/','');if(blobs.get(name)?.etag!==opts.ifMatch?.replace(/^"|"$/g,''))throw Error('Precondition failed');if(failDelete)throw Error('Provider delete unavailable');blobs.delete(name)}}
 delete deps.default
 const handler=new Function(...Object.keys(deps),source)(...Object.values(deps))
 process.env.BLOB_READ_WRITE_TOKEN=randomBytes(32).toString('hex')
@@ -63,3 +63,5 @@ result=await (await call(owner,{op:'delete',code:t.code,revision:t.revision})).j
 assert.deepEqual(result,{removed:true,cleanup:'pending'})
 assert.equal((await call(owner,{op:'read',code:t.code})).status,403)
 console.log('PASS exact read ETag with stale HEAD unavailable, stale/concurrent/non-owner deletion denied, CAS removes content and access, conditional physical deletion and truthful scheduled/pending fallback')
+
+fullUrl=true;failDelete=false;missingExpiry=false;t=await make();let beforeDirect=writes;result=await (await call(owner,{op:'delete',code:t.code,revision:t.revision})).json();assert.deepEqual(result,{removed:true,cleanup:'deleted'});assert.equal(writes,beforeDirect);assert.equal(deletedUrl,'https://fixture.private.blob.vercel-storage.com/'+t.path);assert.equal(blobs.has(t.path),false);console.log('PASS exact full URL conditional primary delete; no marker write if provider succeeds')

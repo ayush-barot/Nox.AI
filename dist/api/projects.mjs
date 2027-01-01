@@ -8,6 +8,7 @@ const hash=v=>createHash('sha256').update(v).digest('hex')
 const boundAccount=account=>hash('nox-board-account-v1:'+account)
 const verified=account=>/^[a-f0-9]{64}$/.test(account)
 const valid=(v,n)=>typeof v==='string'&&v.trim()&&v.length<=n
+const exactBlobUrl=(value,path)=>{try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&u.hostname.endsWith('.private.blob.vercel-storage.com')&&!u.search&&!u.hash&&u.pathname==='/'+path}catch{return false}}
 const validEtag=value=>typeof value==='string'&&value.length>0&&value.length<=256&&!/[\r\n*]/.test(value)&&!/^W\//i.test(value)
 const HISTORY_MAX=5,HISTORY_BYTES=100000,BOARD_BYTES=500000
 function snapshotNote(item,revision){
@@ -43,7 +44,7 @@ export default {async fetch(req){
  const code=fresh?token()+'.'+token():b?.code
  if(typeof code!=='string'||!/^([0-9a-f]{64})\.([0-9a-f]{64})$/.test(code))return denied()
  const [id,key]=code.split('.'),path='nox/projects51/'+id+'.enc',who=hash(key)
- let state,etag,invite
+ let state,etag,invite,blobUrl,stage='read'
  try{
   if(fresh){
    if(!valid(b.name,80))return reply({error:'Use a project name of 1–80 characters.'},400)
@@ -54,13 +55,14 @@ export default {async fetch(req){
    const readOnly=['read','status','history'].includes(b.op)
    const found=await get(path,{access:'private',useCache:false})
    if(!found||found.statusCode!==200)return denied()
+   blobUrl=found.blob?.url
    state=unseal47(secret,path,await new Response(found.stream).text())
    if(!state)return denied()
    if(!readOnly){
     // The consistent private read supplies the exact ETag of the decrypted bytes.
     // The storage CAS is authoritative; separate HEAD requests may lag after overwrite.
     etag=found.blob?.etag
-    if(!validEtag(etag))return conflict()
+    if(!validEtag(etag))return b.op==='delete'?reply({error:'Storage did not provide a usable board revision. Nothing was removed.',code:'delete_etag'},409):conflict()
    }
   }
   const actor=state.members.find(m=>m.id===who)
@@ -91,7 +93,7 @@ export default {async fetch(req){
   if(b.op==='read')return reply(view())
   if(!fresh){
    if(actor.role==='viewer'||(['invite','revoke','delete'].includes(b.op)&&actor.role!=='owner'))return denied()
-   if(b.revision!==state.revision)return conflict()
+   if(b.revision!==state.revision)return b.op==='delete'?reply({error:'Board revision changed. Refresh before deletion.',code:'delete_revision'},409):conflict()
    switch(b.op){
     case 'invite':{
      if(!valid(b.label,48)||!['editor','viewer'].includes(b.role)||state.members.length>=24)return reply({error:'Choose a role and a name. Limit 24 members.'},400)
@@ -133,6 +135,13 @@ export default {async fetch(req){
      // A rev-checked replacement makes access and all board content disappear atomically.
      // The empty, expired marker cannot be reopened or changed by any old capability.
      // Keep conditional physical deletion too; never delete an unconfirmed newer object.
+     // Some storage adapters require the returned full URL for conditional deletion.
+     // If this fails, the exact same CAS still guards the content-free overwrite.
+     if(exactBlobUrl(blobUrl,path)){
+      stage='conditional_delete'
+      try{await del(blobUrl,{ifMatch:etag});return reply({removed:true,cleanup:'deleted'})}catch{/* Do not retry unconditionally. */}
+     }
+     stage='conditional_marker'
      const tomb=await put(path,seal47(secret,path,{deleted:true,exp:Date.now()-1}),{access:'private',contentType:'text/plain',addRandomSuffix:false,allowOverwrite:true,ifMatch:etag,ttlDays:1})
      if(validEtag(tomb?.etag)){
       try{await del(tomb.url||path,{ifMatch:tomb.etag});return reply({removed:true,cleanup:'deleted'})}
@@ -150,6 +159,7 @@ export default {async fetch(req){
   return reply(view(),fresh?201:200)
  }catch(e){
   if(e.statusCode===404||e.status===404||/not[ _-]?found|does not exist|no such blob/i.test(e.name+' '+e.message))return denied()
+  if(b.op==='delete'){const precondition=/precondition|already exists/i.test(e.name+' '+e.message);return reply({error:precondition?'Storage revision conflict at '+stage+'. Nothing was removed.':'Private storage could not complete removal at '+stage+'.',code:'delete_'+stage},precondition?409:503)}
   return /precondition|already exists/i.test(e.name+' '+e.message)?conflict():reply({error:'Private project storage unavailable.'},503)
  }
 }}
