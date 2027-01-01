@@ -137,3 +137,5 @@ jobs:
         run: python tests/app-revision-wrapper151.py
       - name: Verify local saved gallery project photo copies and optimization
         run: python tests/app-gallery-photo152.py
+      - name: Verify explicit optimization of large uploaded project photos
+        run: python tests/app-upload-optimize153.py
