@@ -157,3 +157,5 @@ jobs:
         run: python tests/app-revision-flat158.py
       - name: Verify local research numbered citation audit
         run: python tests/research-citation159.py
+      - name: Verify exact supplied evidence and metadata-only citation review
+        run: python tests/research-evidence160.py

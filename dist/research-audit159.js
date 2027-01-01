@@ -10,7 +10,13 @@
   for(const m of query.matchAll(/^\[(\d{1,4})\] (https:\/\/(?:en\.wikipedia\.org|doi\.org)\/\S+) (Wikipedia|OpenAlex|Crossref) ([^\n]*)/gm)){
    const [,id,url,provider,title]=m
    try{const u=new URL(url);if(u.protocol!=='https:'||!['en.wikipedia.org','doi.org'].includes(u.hostname)||u.username||u.password)continue}catch{continue}
-   result.push({id:Number(id),url,name:'['+id+'] '+provider+' · '+title.trim().slice(0,120)})
+   // The research workspace deliberately flattens source excerpts to one
+   // text line. Only accept the explicit immediately following evidence label;
+   // older or edited prompts without it have unknown evidence, not invented text.
+   const following=query.slice(m.index+m[0].length).replace(/^\r?\n/,'').split(/\r?\n/,1)[0]||''
+   const retrieved=following.startsWith('Retrieved excerpt: ')?following.slice('Retrieved excerpt: '.length):''
+   const evidence=retrieved.trim()?'excerpt':following==='Metadata only; no excerpt available.'?'metadata':'unknown'
+   result.push({id:Number(id),url,name:'['+id+'] '+provider+' · '+title.trim().slice(0,120),evidence,excerpt:evidence==='excerpt'?retrieved:''})
    if(result.length>=30)break
   }
   return result
@@ -35,7 +41,8 @@
    }
   }
   const ambiguous=[...counts].filter(([,n])=>n>1).map(([id])=>id),uncited=[...counts.keys()].filter(id=>!cited.has(id)),matched=[...cited].filter(id=>counts.get(id)===1)
-  return {sources,cited:[...cited],matched,unknown:[...unknown],invalid,ambiguous,uncited,capped}
+  const metadataCited=sources.filter(x=>cited.has(x.id)&&x.evidence==='metadata').map(x=>x.id),unknownEvidenceCited=sources.filter(x=>cited.has(x.id)&&x.evidence==='unknown').map(x=>x.id)
+  return {sources,cited:[...cited],matched,unknown:[...unknown],invalid,ambiguous,uncited,capped,metadataCited,unknownEvidenceCited}
  }
  function warnings(query,answer){
   const a=inspect(query,answer);if(!a)return ''
@@ -43,6 +50,7 @@
   if(!a.cited.length)text+='\n\nCitation check: no numbered citations were found. Review the source excerpts before relying on this report.'
   if(a.unknown.length)text+='\n\nCheck citations: an index is outside the supplied sources.'
   if(a.invalid.length||a.ambiguous.length||a.capped)text+='\n\nCitation check: ambiguous, invalid or unreviewed citation groups were found.'
+  if(a.metadataCited.length)text+='\n\nEvidence check: metadata-only sources were cited (numbers '+[...new Set(a.metadataCited)].join(', ')+'). Metadata may establish a title or year, not a research finding.'
   return text
  }
  function card(parent,query,answer){
@@ -54,10 +62,17 @@
   if(a.invalid.length)el('p','Invalid citation groups: '+a.invalid.join(', '),d)
   if(a.ambiguous.length)el('p','Duplicate supplied source numbers: '+a.ambiguous.join(', '),d)
   if(a.capped)el('p','Review limit reached; more citation groups may exist.',d)
+  if(a.metadataCited.length)el('p','Cited metadata-only numbers: '+[...new Set(a.metadataCited)].join(', ')+'. Metadata alone does not establish findings.',d)
+  if(a.unknownEvidenceCited.length)el('p','Cited numbers with no explicit supplied evidence label: '+[...new Set(a.unknownEvidenceCited)].join(', ')+'. Review the original prompt.',d)
+  const withExcerpt=a.sources.filter(x=>x.evidence==='excerpt').length
+  el('p',withExcerpt+' with supplied excerpt · '+a.sources.filter(x=>x.evidence==='metadata').length+' metadata only · '+a.sources.filter(x=>x.evidence==='unknown').length+' unlabelled evidence',d)
   for(const x of a.sources){
    const label=a.ambiguous.includes(x.id)?'Ambiguous':a.cited.includes(x.id)?'Cited':'Not cited'
    const p=el('p',label+' · ',d),link=el('a',x.name,p);link.href=x.url;link.target='_blank';link.rel='noopener noreferrer'
+   if(x.evidence==='excerpt'){const excerpt=el('details','',d);el('summary','View supplied excerpt · '+x.id,excerpt);el('p',x.excerpt,excerpt)}
+   else el('p',x.evidence==='metadata'?'Metadata only; no excerpt was supplied.':'No explicit excerpt label in the saved prompt.',d)
   }
+  const cp=el('button','Copy supplied evidence report',d);cp.type='button';cp.onclick=()=>copy('Structural citation review; these are the exact supplied excerpt lines, not verified findings.\n'+a.sources.map(x=>(a.cited.includes(x.id)?'Cited':'Not cited')+' · '+x.name+'\n'+x.url+'\n'+(x.evidence==='excerpt'?'Supplied excerpt: '+x.excerpt:x.evidence==='metadata'?'Metadata only; no excerpt supplied.':'No explicit excerpt label.')).join('\n\n'))
  }
  const style=el('style','',document.head);style.textContent='.researchAudit159{border:1px solid var(--line);border-radius:10px;padding:8px;margin:8px 0;overflow-wrap:anywhere}.researchAudit159 summary{min-height:44px;cursor:pointer}.researchAudit159 p{margin:6px 0}'
  window.NoxCitation159={links,appendix,inspect,warnings,card}
