@@ -1,30 +1,46 @@
 import {waitUntil} from '@vercel/functions'
 import {get,put,head} from '@vercel/blob'
 import {randomBytes} from 'node:crypto'
-import {authenticated,owner47,seal47,unseal47,providers,clip47} from './chat.mjs'
+import {authenticated,identity52,owner47,seal47,unseal47,providers,clip47} from './chat.mjs'
 
 const reply=(body,status=200)=>Response.json(body,{status,headers:{'cache-control':'private, no-store'}})
 const home='https://nox.devs.surf'
 const key=()=>process.env.BLOB_READ_WRITE_TOKEN
 const statePath=id=>'nox/jobs48/'+id+'.json'
 const safeError='Job interrupted. Please retry.'
+const validTag154=t=>typeof t==='string'&&t.length>0&&t.length<=256&&!/[\r\n*]/.test(t)&&!/^W\//i.test(t)
+const normalize154=t=>String(t).replace(/^"|"$/g,'')
+async function recoverTag154(path,ciphertext){
+ // A consistent GET can omit a usable strong tag. Only recover when two
+ // metadata reads bracket a second consistent read of identical ciphertext.
+ const before=await head(path),again=await get(path,{access:'private',useCache:false})
+ if(!again||again.statusCode!==200)return null
+ const same=await new Response(again.stream).text()===ciphertext,after=await head(path)
+ if(!same||!validTag154(before?.etag)||before.etag!==after?.etag)return null
+ if(validTag154(again.blob?.etag)&&normalize154(again.blob.etag)!==normalize154(before.etag))return null
+ return before.etag
+}
 async function load(id,changing){
- const result=await get(statePath(id),{access:'private',useCache:false})
+ const path=statePath(id),result=await get(path,{access:'private',useCache:false})
  if(!result)return {}
- if(result.statusCode!==200||!result.blob.etag)throw Error('Storage read failed')
- const sealed=await new Response(result.stream).text()
- const value=unseal47(key(),'job/'+id,sealed)
+ if(result.statusCode!==200)throw Error('Storage read failed')
+ const sealed=await new Response(result.stream).text(),value=unseal47(key(),'job/'+id,sealed)
  if(!changing)return {value}
- const {etag}=await head(statePath(id))
- const normalize=t=>String(t).replace(/^"|"$/g,'')
- if(!etag||normalize(etag)!==normalize(result.blob.etag))return {conflict:true}
+ let etag
+ if(validTag154(result.blob?.etag)){
+  const current=await head(path)
+  if(validTag154(current?.etag)&&normalize154(current.etag)===normalize154(result.blob.etag))etag=current.etag
+ }else etag=await recoverTag154(path,sealed)
+ if(!validTag154(etag))return {conflict:true}
  return {value,etag}
 }
 async function save(id,value,etag){
- const body=seal47(key(),'job/'+id,{...value,exp:Date.now()+86400000})
- const result=await put(statePath(id),body,{access:'private',contentType:'text/plain',addRandomSuffix:false,allowOverwrite:!!etag,...(etag?{ifMatch:etag}:{})})
- if(!result.etag)throw Error('Missing storage revision')
- return result.etag
+ const path=statePath(id),body=seal47(key(),'job/'+id,{...value,exp:Date.now()+86400000})
+ if(etag!==undefined&&!validTag154(etag))throw Error('Precondition: invalid storage revision')
+ const result=await put(path,body,{access:'private',contentType:'text/plain',addRandomSuffix:false,allowOverwrite:!!etag,...(etag?{ifMatch:etag}:{})})
+ const tag=validTag154(result?.etag)?result.etag:await recoverTag154(path,body)
+ if(!validTag154(tag))throw Error('Missing storage revision')
+ return tag
 }
 async function answer(prompt){
  const end=Date.now()+36000
@@ -35,11 +51,11 @@ async function answer(prompt){
   if(p.name==='OpenRouter')payload.provider={max_price:{prompt:0,completion:0}}
   try{
    const r=await fetch(p.url,{method:'POST',headers:{authorization:'Bearer '+p.key,'content-type':'application/json'},body:JSON.stringify(payload),redirect:'error',signal:AbortSignal.timeout(Math.min(remaining,18000))})
-   const output=await r.json(),text=output.choices?.[0]?.message?.content
-   if(r.ok&&typeof text==='string'&&text.trim())return text.trim()
+   const output=await r.json(),choice=output.choices?.[0],text=choice?.message?.content
+   if(r.ok&&typeof text==='string'&&text.trim()&&text.trim().length<=18000&&String(choice.finish_reason||'').toLowerCase()==='stop')return {text:text.trim(),provider:p.name,model:p.model}
   }catch{}
  }
- throw Error('No provider answered in time.')
+ throw Error('No complete provider answer in time.')
 }
 async function review(){
  const [{default:bin},{chromium}]=await Promise.all([import('@sparticuz/chromium'),import('playwright-core')])
@@ -157,17 +173,17 @@ async function review(){
  }
 async function execute(id,entry,etag,body){
  try{
-  let text
+  let text,meta={}
   if(entry.kind==='review')text=await review()
   else if(entry.kind==='video'){
    const response=await clip47(body),output=await response.json()
    if(!response.ok)throw Error(output.error)
    text=output.text
-  }else text=await answer(body.prompt)
-  await save(id,{...entry,state:'done',text:text.slice(0,18000)},etag)
+  }else{const result=await answer(body.prompt);text=result.text;meta={provider:result.provider,model:result.model}}
+  await save(id,{...entry,state:'done',text:text.slice(0,18000),...meta,...(text.length>18000?{truncated:true}:{})},etag)
  }catch(e){
   console.error('Nox background job',entry.kind,entry.kind==='review'?String(e.message).slice(0,340):'provider unavailable')
-  const message=entry.kind==='review'?'Browser check could not finish.':entry.kind==='video'?'Video analysis failed. Check provider availability and video format.':'AI service unavailable. Try again later.'
+  const message=entry.kind==='review'?'Browser check could not finish.':entry.kind==='video'?'Video analysis failed. Check provider availability and video format.':'No complete AI result returned. Try a shorter task or retry later.'
   await save(id,{...entry,state:'failed',text:message},etag).catch(()=>{})
  }
 }
@@ -177,8 +193,9 @@ export default {async fetch(req){
  if(!key())return reply({error:'Private storage unavailable.'},503)
  if(Number(req.headers.get('content-length'))>3100000)return reply({error:'File too large.'},413)
  let body
- try{body=await req.json()}catch{return reply({error:'Invalid job.'},400)}
+ try{const raw=await req.text();if(Buffer.byteLength(raw)>3100000)return reply({error:'File too large.'},413);body=JSON.parse(raw)}catch{return reply({error:'Invalid job.'},400)}
  if(!body||!['status','start','clear'].includes(body.op))return reply({error:'Invalid action.'},400)
+ if(body.accountBinding!==undefined&&body.accountBinding!==identity52(req))return reply({error:'Account changed. Reopen background jobs.'},409)
  const id=owner47(req)
  try{
   const {value,etag,conflict}=await load(id,body.op!=='status')

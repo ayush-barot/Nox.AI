@@ -33,7 +33,7 @@ assert.equal((await call({op:'status'})).status,401)
 cookie=await login()
 assert.equal((await call({op:'start',kind:'answer',prompt:''})).status,400)
 let finish
-globalThis.fetch=()=>new Promise(resolve=>finish=()=>resolve(Response.json({choices:[{message:{content:'mock answer'}}]})))
+globalThis.fetch=()=>new Promise(resolve=>finish=()=>resolve(Response.json({choices:[{finish_reason:'stop',message:{content:'mock answer'}}]})))
 const start=await call({op:'start',kind:'answer',prompt:'private question'})
 assert.equal(start.status,202)
 const {run}=await start.json()

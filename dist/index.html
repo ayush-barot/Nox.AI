@@ -3027,34 +3027,42 @@ window.Nox41=(()=>{
  })
  const result48=el(hosted48,'div')
  result48.setAttribute('role','status')
+ const jobMeta154=el(hosted48,'p');jobMeta154.setAttribute('aria-live','polite');jobMeta154.style.fontSize='12px'
  const refresh48=control(hosted48,'Refresh result',()=>check48())
  const save48=control(hosted48,'Save result',()=>save40('Nox-job.txt',result48.textContent))
  const clear48=control(hosted48,'Clear result',async()=>{
   if(!confirm('Clear this saved cloud result?'))return
-  show48(await jobRequest48({op:'clear',previous:recent48.run}))
+  const scope=jobScope154(),seq=++seq48;posting48=true;clearTimeout(poll48)
+  try{const result=await jobRequest48({op:'clear',previous:recent48.run},scope);if(jobCurrent154(scope,seq))show48(result)}
+  finally{posting48=false;if(job47.open&&!jobCurrent154(scope,seq))check48().catch(()=>{})}
  })
  let recent48={},poll48=0,seq48=0,posting48=false
+ const jobScope154=()=>({space:ns,account:window.noxIdentity52?.account||null})
+ const jobScopeMatches154=s=>s.space===ns&&s.account===(window.noxIdentity52?.account||null)
+ const jobCurrent154=(scope,seq)=>job47.open&&seq===seq48&&jobScopeMatches154(scope)
  function show48(v){
   recent48=v;clearTimeout(poll48)
   const running=v.state==='running'
+  jobMeta154.textContent=v.state==='done'?(v.provider?(v.provider+' · '+(v.model||'Model not reported')):'')+(v.truncated?' · Result shortened to the display limit.':''):''
   result48.textContent=running?'Running in the cloud… You can close Nox now.':v.text||'No saved result in this session.'
   save48.hidden=v.state!=='done';clear48.hidden=!v.run||running
   for(const b of [start48,review48,demo48]){b.disabled=running;b.dataset.running48=String(running)}
   if(running&&job47.open&&!document.hidden)poll48=setTimeout(()=>check48().catch(e=>worker47.status.textContent=e.message),4000)
  }
- async function jobRequest48(data){
-  if(!cloudEligible()||!cloudAccess||!cloudConsent)throw Error('Open a signed-in cloud chat without attachments first.')
-  const r=await fetch('/api/jobs',{method:'POST',headers:{'content-type':'application/json','x-nox-job':'48'},body:JSON.stringify(data),signal:AbortSignal.timeout(35000)})
+ async function jobRequest48(data,scope=jobScope154()){
+  if(!jobScopeMatches154(scope)||!cloudEligible()||!cloudAccess||!cloudConsent||imageRefs35.length)throw Error('Open a signed-in cloud chat without attachments first.')
+  const r=await fetch('/api/jobs',{method:'POST',headers:{'content-type':'application/json','x-nox-job':'48'},body:JSON.stringify({...data,...(scope.account?{accountBinding:scope.account}:{})}),signal:AbortSignal.timeout(35000)})
   if(!r.headers.get('content-type')?.includes('json'))throw Error('Job service unavailable. Try again in a moment.')
   const value=await r.json()
+  if(!jobScopeMatches154(scope))throw Error('Account changed. Reopen background jobs.')
   if(!r.ok)throw Error(value.error||'Could not check the job.')
   return value
  }
  async function check48(){
   if(posting48||!job47.open)return
-  const seq=++seq48
-  const result=await jobRequest48({op:'status'})
-  if(seq===seq48&&job47.open){worker47.status.textContent='';show48(result)}
+  const seq=++seq48,scope=jobScope154()
+  try{const result=await jobRequest48({op:'status'},scope);if(jobCurrent154(scope,seq)){worker47.status.textContent='';show48(result)}}
+  catch(e){if(jobCurrent154(scope,seq))worker47.status.textContent=e.message}
  }
  async function launch48(body){
   if(posting48)return
@@ -3062,16 +3070,16 @@ window.Nox41=(()=>{
   if(recent48.state==='running')throw Error('Wait for the current job.')
   const note=body.kind==='answer'?'Send only this task to your configured AI providers?':body.kind==='review'?'Check Nox at mobile and desktop widths using a fresh, signed-out Chromium browser?':'Send this clip, including sound, to Gemini for analysis?'
   if(!confirm(note+(recent48.run?' This replaces the last result.':'')))return
-  posting48=true;seq48++;clearTimeout(poll48);worker47.status.textContent='Starting…'
+  const scope=jobScope154(),seq=++seq48;posting48=true;clearTimeout(poll48);worker47.status.textContent='Starting…'
   try{
-   const result=await jobRequest48({...body,op:'start',previous:recent48.run})
-   worker47.status.textContent='';show48(result)
-   if(body.kind==='answer'&&prompt48.value.trim()===body.prompt)prompt48.value=''
-  }finally{posting48=false}
+   const result=await jobRequest48({...body,op:'start',previous:recent48.run},scope)
+   if(jobCurrent154(scope,seq)){worker47.status.textContent='';show48(result);if(body.kind==='answer'&&prompt48.value.trim()===body.prompt)prompt48.value=''}
+  }catch(e){if(jobCurrent154(scope,seq))worker47.status.textContent=e.message}
+  finally{posting48=false;if(job47.open&&!jobCurrent154(scope,seq))check48().catch(()=>{})}
  }
  new MutationObserver(()=>{
   if(job47.open){useDraft48.hidden=!$('q').value.trim();worker47.status.textContent='Checking job status…';check48().catch(e=>worker47.status.textContent=e.message)}
-  else{clearTimeout(poll48);seq48++;result48.textContent='';recent48={}}
+  else{clearTimeout(poll48);seq48++;result48.textContent='';jobMeta154.textContent='';recent48={}}
  }).observe(job47,{attributes:true,attributeFilter:['open']})
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&job47.open)check48().catch(e=>worker47.status.textContent=e.message)})
  show48({})
@@ -3875,7 +3883,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='153',account=$('account')
+ const build='154',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)

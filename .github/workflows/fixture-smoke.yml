@@ -139,3 +139,9 @@ jobs:
         run: python tests/app-gallery-photo152.py
       - name: Verify explicit optimization of large uploaded project photos
         run: python tests/app-upload-optimize153.py
+      - name: Verify authenticated encrypted cloud background job storage and completeness
+        run: |
+          node tests/background-v48.mjs
+          node tests/background-job-reliability154.mjs
+      - name: Verify cloud background job controls and stale account response guard
+        run: python tests/background-job-ui154.py
