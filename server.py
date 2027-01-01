@@ -36,6 +36,9 @@ def init():
         CREATE TABLE IF NOT EXISTS invites(code TEXT PRIMARY KEY,team TEXT REFERENCES teams(id),expires INTEGER);''')
         cols={r['name'] for r in c.execute('PRAGMA table_info(snapshots)')}
         if 'revision' not in cols:c.execute('ALTER TABLE snapshots ADD COLUMN revision INTEGER NOT NULL DEFAULT 1')
+        team_cols={r['name'] for r in c.execute('PRAGMA table_info(teams)')}
+        if 'revision' not in team_cols:c.execute('ALTER TABLE teams ADD COLUMN revision INTEGER NOT NULL DEFAULT 0')
+        if 'updated_by' not in team_cols:c.execute('ALTER TABLE teams ADD COLUMN updated_by TEXT')
         c.execute("CREATE TABLE IF NOT EXISTS workspace_notes(user TEXT REFERENCES users(id),space TEXT,note TEXT NOT NULL,revision INTEGER NOT NULL,PRIMARY KEY(user,space))")
         c.execute("CREATE TABLE IF NOT EXISTS vault_records(user TEXT REFERENCES users(id),space TEXT,id TEXT,kind TEXT,name TEXT,content TEXT,revision INTEGER NOT NULL,PRIMARY KEY(user,space,id))")
         jobs.init(c)
@@ -128,15 +131,26 @@ def operation(c,user,path,b):
     if path=='team/join':
         code=hash_token(string(b,'invite',100));row=c.execute('SELECT team FROM invites WHERE code=? AND expires>?',(code,int(time.time()))).fetchone();need(row,'Invite invalid or expired',403);tid=row['team'];need(c.execute('DELETE FROM invites WHERE code=?',(code,)).rowcount==1,'Invite already used',403);c.execute('INSERT OR IGNORE INTO members VALUES(?,?,?)',(tid,user,'member'));return {'id':tid,'message':'Joined team'}
     if path.startswith('team/'):
-        tid=string(b,'team',100);r=role(c,user,tid)
+        tid=string(b,'team',100)
+        # Serialize authorization and writes so removal cannot race a stale save.
+        if path in ('team/write','team/remove','team/invite'):c.execute('BEGIN IMMEDIATE')
+        else:c.execute('BEGIN')
+        r=role(c,user,tid)
         if path=='team/members':return {'members':[dict(x) for x in c.execute('SELECT user,role FROM members WHERE team=? ORDER BY role,user',(tid,))]}
         if path=='team/invite':
             need(r=='owner','Owner only',403);code=secrets.token_urlsafe(24);c.execute('INSERT INTO invites VALUES(?,?,?)',(hash_token(code),tid,int(time.time())+86400));return {'invite':code,'expires':'24 hours; single use'}
         if path=='team/remove':
             need(r=='owner','Owner only',403);member=string(b,'member',40).lower();need(member!=user,'Cannot remove team owner');need(c.execute('DELETE FROM members WHERE team=? AND user=?',(tid,member)).rowcount,'Member not found',404);return {'message':'Member removed'}
-        if path=='team/read':return {'note':c.execute('SELECT note FROM teams WHERE id=?',(tid,)).fetchone()['note'],'role':r}
+        if path=='team/read':
+            row=c.execute('SELECT note,revision,updated_by FROM teams WHERE id=?',(tid,)).fetchone()
+            return {'team':tid,'user':user,'note':row['note'],'revision':row['revision'],'updated_by':row['updated_by'],'role':r}
         if path=='team/write':
-            note=string(b,'note',200000);c.execute('UPDATE teams SET note=? WHERE id=?',(note,tid));return {'message':'Team note updated'}
+            need(b.get('user')==user,'Account changed. Read the team note again.',409)
+            note=string(b,'note',200000);rev=b.get('revision');need(type(rev) is int and rev>=0,'Read the latest team note before saving',409)
+            row=c.execute('SELECT revision FROM teams WHERE id=?',(tid,)).fetchone()
+            need(rev==row['revision'],'Team note changed elsewhere. Keep your draft and review the latest revision.',409)
+            c.execute('UPDATE teams SET note=?,revision=revision+1,updated_by=? WHERE id=?',(note,user,tid))
+            return {'message':'Team note updated','team':tid,'user':user,'revision':rev+1,'updated_by':user}
     raise APIError('Unknown operation',404)
 
 # Model endpoints are fixed loopback addresses, never caller-supplied URLs.

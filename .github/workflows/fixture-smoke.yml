@@ -8,12 +8,22 @@ on:
     branches: [main]
     paths:
       - 'dist/**'
+      - 'server.py'
+      - 'jobs.py'
+      - 'connectors.py'
+      - 'oauth.py'
+      - 'artifacts.py'
       - 'tests/**'
       - 'requirements-smoke.txt'
       - '.github/workflows/fixture-smoke.yml'
   pull_request:
     paths:
       - 'dist/**'
+      - 'server.py'
+      - 'jobs.py'
+      - 'connectors.py'
+      - 'oauth.py'
+      - 'artifacts.py'
       - 'tests/**'
       - 'requirements-smoke.txt'
       - '.github/workflows/fixture-smoke.yml'
@@ -66,3 +76,5 @@ jobs:
           python tests/voice-turn125.py
           python tests/connector-readiness135.py
           python tests/image-compare127.py
+      - name: Verify authenticated local team collaboration
+        run: python tests/team-note127.py

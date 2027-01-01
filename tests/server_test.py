@@ -51,7 +51,7 @@ class Companion(unittest.TestCase):
         invite=self.call('team/invite',{'team':tid},ac)[1]['invite'];self.assertEqual(self.call('team/join',{'invite':invite},bc)[0],200)
         self.assertEqual(self.call('team/join',{'invite':invite},bc)[0],403)
         self.assertEqual(self.call('team/invite',{'team':tid},bc)[0],403)
-        self.assertEqual(self.call('team/write',{'team':tid,'note':'Shared note'},bc)[0],200)
+        self.assertEqual(self.call('team/write',{'team':tid,'note':'Shared note','user':'member','revision':0},bc)[0],200)
         self.assertEqual(self.call('team/read',{'team':tid},ac)[1]['note'],'Shared note')
         self.assertEqual(self.call('team/list',cookie=bc)[1]['teams'][0]['role'],'member')
         self.assertEqual(self.call('team/remove',{'team':tid,'member':'owner'},bc)[0],403)
