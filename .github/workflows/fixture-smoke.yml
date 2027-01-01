@@ -125,3 +125,5 @@ jobs:
         run: python tests/app-asset-review145.py
       - name: Verify static WebP photo import, preview and original-byte ZIP
         run: python tests/app-webp146.py
+      - name: Verify static responsive layout measurements in isolated preview
+        run: python tests/app-layout147.py

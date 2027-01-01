@@ -17,6 +17,10 @@
  const viewports119={fit:null,phone:[390,844],tablet:[768,1024],desktop:[1280,800]}
  for(const [key,label] of [['fit','Fit available space'],['phone','Phone 390 × 844'],['tablet','Tablet 768 × 1024'],['desktop','Desktop 1280 × 800']])viewport119.add(new Option(label,key))
  viewport119.style.cssText='max-width:100%;min-height:44px;font-size:16px';viewport119.onchange=resize119
+ const layout147=el('button','Review static layout',controls);layout147.type='button';layout147.title='Switching preview modes reloads the current page and resets temporary state.'
+ const layoutReport147=el('p','',d);layoutReport147.setAttribute('aria-live','polite');layoutReport147.id='appLayout147';layoutReport147.hidden=true;layoutReport147.style.cssText='font-size:12px;margin:0;overflow-wrap:anywhere'
+ let audit147=false,auditWidth147=0,auditTimer147=0
+ layout147.onclick=()=>{audit147=!audit147;layout147.textContent=audit147?'Return to interactive preview':'Review static layout';layoutReport147.hidden=!audit147;show(page,'',false)}
  const status=el('p','',d);status.setAttribute('role','status');status.style.cssText='margin:0;overflow-wrap:anywhere;font-size:12px'
  const host=el('div','',d);host.style.cssText='flex:1;min-height:0;min-width:0;overflow:hidden;position:relative;background:var(--hover,#7772)'
  document.body.append(d)
@@ -89,7 +93,7 @@
   if(!raw||/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(raw.trim())||raw.includes('\\')||raw.includes('%'))return null
   try{const u=new URL(raw,'https://nox-local.invalid/'+path);return u.origin==='https://nox-local.invalid'&&!u.hash&&!u.search?photos140.get(u.pathname.slice(1))||null:null}catch{return null}
  }
- function renderHtml(path,hash,nonce){
+ function renderHtml(path,hash,nonce,staticAudit=false){
   const t=document.createElement('template');t.innerHTML=files.get(path)
   const root=t.content,deferred=[],linkedStyles=new WeakSet(),assetBudget={bytes:600000,count:24};let linked=0,skipped=0
   for(const node of root.querySelectorAll('script[src],link[href]')){
@@ -127,7 +131,11 @@
    }else{a.removeAttribute('href');a.setAttribute('aria-disabled','true');if(raw)skipped++}
   }
   for(const form of root.querySelectorAll('form')){form.removeAttribute('action');form.removeAttribute('target')}
-  const policy="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+  if(staticAudit){
+   for(const node of root.querySelectorAll('script'))node.remove()
+   for(const node of root.querySelectorAll('*'))for(const attr of [...node.attributes])if(/^on/i.test(attr.name)||attr.name==='nonce')node.removeAttribute(attr.name)
+  }
+  const policy="default-src 'none'; script-src "+(staticAudit?"'nonce-"+nonce+"'":"'unsafe-inline'")+"; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
   const meta='<meta http-equiv="Content-Security-Policy" content="'+policy+'">'
   const bridge=document.createElement('script')
   bridge.textContent=`(()=>{
@@ -144,6 +152,19 @@
    document.addEventListener('submit',e=>e.preventDefault(),true)
    if(anchor)document.addEventListener('DOMContentLoaded',()=>jump(anchor),{once:true})
   })()`
+  if(staticAudit){
+   bridge.setAttribute('nonce',nonce)
+   bridge.textContent=`(()=>{
+    const token=${JSON.stringify(nonce)};let timer=0
+    const measure=()=>{
+     const width=window.innerWidth,scrollWidth=Math.max(document.documentElement.scrollWidth,document.body?.scrollWidth||0),images=[...document.images].filter(x=>x.getClientRects().length>0)
+     parent.postMessage({type:'nox-static-layout147',token,width,overflow:Math.max(0,scrollWidth-width),images:images.length,missing:images.filter(x=>!x.complete||!x.naturalWidth).length},'*')
+    }
+    const schedule=()=>{clearTimeout(timer);timer=setTimeout(measure,120)}
+    document.addEventListener('click',e=>e.preventDefault(),true);document.addEventListener('submit',e=>e.preventDefault(),true)
+    window.addEventListener('load',schedule);window.addEventListener('resize',schedule)
+   })()`
+  }
   // token and hash originate from the reviewed bounded project. Escape
   // closing script sequences even when the anchor contains arbitrary text.
   bridge.textContent=bridge.textContent.replace(/<\/script/gi,'<\\/script')
@@ -160,17 +181,19 @@
   frame.style.width=w+'px';frame.style.height=h+'px'
   frame.style.transformOrigin='top left';frame.style.transform='scale('+scale+')'
   frame.style.left=Math.max(0,(available-w*scale)/2)+'px';frame.style.top=Math.max(0,(height-h*scale)/2)+'px'
+  if(audit147&&auditWidth147!==w){auditWidth147=w;clearTimeout(auditTimer147);layoutReport147.textContent='Static layout review: project scripts disabled. Measuring '+w+' px…';auditTimer147=setTimeout(()=>{if(audit147&&d.open&&auditWidth147===w)layoutReport147.textContent='Static layout measurement unavailable. Try reloading the page. Project scripts remain disabled.'},4000)}
   status.textContent=summary119+' · '+w+' × '+h+' px'+(scale<0.999?' (scaled to fit)':'')+'. Layout viewport only; not a physical device.'
  }
  function show(path,hash='',push=true){
   if(!d.open||!files?.has(path)||!/\.html$/i.test(path))return
-  clearTimeout(routeTimer109);routeTimer109=0
+  clearTimeout(routeTimer109);routeTimer109=0;clearTimeout(auditTimer147);auditWidth147=0
   if(push&&page)history.push({path:page});if(history.length>50)history.shift()
   page=path;picker.value=page;back.disabled=!history.length
   token=crypto.randomUUID();const next=el('iframe');next.title='Isolated app page';next.sandbox='allow-scripts';next.referrerPolicy='no-referrer'
   next.style.cssText='position:absolute;display:block;width:100%;height:100%;border:0;background:white'
-  const result=renderHtml(path,hash,token);let loads=0
-  next.onload=()=>{if(next!==frame)return;if(++loads>1){host.replaceChildren();frame=null;token='';status.textContent='Unexpected navigation stopped. Choose a local project page to resume.'}}
+  const result=renderHtml(path,hash,token,audit147);let loads=0
+  if(audit147)layoutReport147.textContent='Static layout review: project scripts disabled; navigation blocked. Measuring…'
+  next.onload=()=>{if(next!==frame)return;if(++loads>1){host.replaceChildren();frame=null;token='';clearTimeout(auditTimer147);if(audit147)layoutReport147.textContent='Static layout measurement unavailable after unexpected navigation.';status.textContent='Unexpected navigation stopped. Choose a local project page to resume.'}}
   next.srcdoc=result.html;frame=next;host.replaceChildren(next)
   summary119=path+' · '+result.linked+' linked local resource(s) · '+result.skipped+' unsupported item(s) removed. Local preview only; no backend or persistent storage. Page changes reset in-memory state.';resize119()
  }
@@ -180,16 +203,24 @@
  window.addEventListener('message',e=>{
   if(!d.open||!frame||e.source!==frame.contentWindow||e.origin!=='null')return
   const data=e.data
+  if(audit147){
+   if(!data||data.type!=='nox-static-layout147'||data.token!==token)return
+   const nums=[data.width,data.overflow,data.images,data.missing]
+   if(!nums.every(n=>Number.isSafeInteger(n)&&n>=0&&n<=1000000)||data.width<1||data.missing>data.images)return
+   const expected=viewports119[viewport119.value]?.[0]||host.clientWidth;if(Math.abs(data.width-expected)>1)return
+   clearTimeout(auditTimer147);layoutReport147.textContent='Static layout · '+data.width+' px · '+(data.overflow?data.overflow+' px horizontal overflow':'No horizontal overflow detected')+' · '+data.missing+' of '+data.images+' visible HTML image(s) not loaded. Project scripts disabled; no runtime or device certification.'
+   return
+  }
   if(!data||data.type!=='nox-local-route106'||data.token!==token||typeof data.path!=='string'||!files?.has(data.path)||!/\.html$/i.test(data.path)||typeof data.hash!=='string'||data.hash.length>200)return
   const move=()=>{routeTimer109=0;if(!d.open||!frame||e.source!==frame.contentWindow||data.token!==token)return;lastMove=performance.now();show(data.path,data.hash)}
   const delay=Math.max(0,250-(performance.now()-lastMove))
   if(delay){if(!routeTimer109)routeTimer109=setTimeout(move,delay)}else move()
  })
- d.addEventListener('close',()=>{if(d.open)return;observer119?.disconnect();observer119=null;summary119='';clearTimeout(routeTimer109);routeTimer109=0;host.replaceChildren();files=null;photos140=new Map();frame=null;page='';history=[];token='';owner=null})
+ d.addEventListener('close',()=>{if(d.open)return;observer119?.disconnect();observer119=null;summary119='';audit147=false;clearTimeout(auditTimer147);auditWidth147=0;layoutReport147.hidden=true;layoutReport147.textContent='';clearTimeout(routeTimer109);routeTimer109=0;host.replaceChildren();files=null;photos140=new Map();frame=null;page='';history=[];token='';owner=null})
  if(document.getElementById('thread'))new MutationObserver(()=>{if(d.open&&owner!==active)d.close()}).observe(document.getElementById('thread'),{childList:true})
  function open(entries,skipRepair=false,media=[]){
   try{validEntries(entries);if(!NoxBackup.appMedia140({files:media,updated:0}))throw Error('Invalid project photos.');if(!skipRepair&&repairCandidates109(entries).length){reviewRepair109(entries,true,media);return}files=validEntries(entries);photos140=new Map(media)}catch(e){notice(e.message);return}
-  history=[];page='';lastMove=0;owner=active;viewport119.value='fit'
+  history=[];page='';lastMove=0;owner=active;viewport119.value='fit';audit147=false;layout147.textContent='Review static layout';layoutReport147.hidden=true;layoutReport147.textContent=''
   picker.replaceChildren();for(const name of files.keys())if(/\.html$/i.test(name))picker.add(new Option(name,name))
   if(!d.open)d.showModal();show('index.html','',false);observer119?.disconnect();observer119=new ResizeObserver(resize119);observer119.observe(host)
  }
