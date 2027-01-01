@@ -7,12 +7,21 @@
  el('p','Static checks for HTML page links, anchor targets, stylesheets, scripts and images in the current working files. External URLs are not requested. This does not test dynamic JavaScript routes, CSS imports, runtime behavior, accessibility compliance or security.',D)
  const summary=el('p','',D);summary.setAttribute('role','status')
  const filter=el('select','',D);filter.setAttribute('aria-label','Check results by page')
+ const accessButton=button('Accessibility review',showAccessibility,D)
+ const accessPanel=el('section','',D);accessPanel.id='appAccessibility136';accessPanel.hidden=true
+ el('h3','Accessibility review',accessPanel)
+ el('p','Local HTML source heuristics: names, labels, language, heading structure and keyboard hints. No layout, screen-reader, contrast, runtime or WCAG certification.',accessPanel)
+ const accessStatus=el('p','',accessPanel);accessStatus.setAttribute('aria-live','polite');accessStatus.id='appAccessStatus136'
+ const accessFilter=el('select','',accessPanel);accessFilter.setAttribute('aria-label','Accessibility results by page')
+ const accessList=el('div','',accessPanel);accessList.className='appCheckResults121'
+ button('Copy accessibility report',()=>{if(accessReport)copy([accessStatus.textContent,...accessReport.findings.map(x=>x.page+' · '+x.kind+' · '+x.description)].join('\n'))},accessPanel)
+ button('Close accessibility review',()=>{accessPanel.hidden=true;accessButton.focus()},accessPanel)
  const controls=el('div','',D);controls.className='appCheckRepair122'
  const repair=button('Review AI repair draft',reviewRepair,controls)
  const selectedNote=el('p','',controls);selectedNote.setAttribute('aria-live','polite')
  const list=el('div','',D);list.className='appCheckResults121'
  button('Copy check report',()=>{if(report)copy([summary.textContent,...report.findings.map(x=>x.page+' · '+x.kind+' · '+x.description)].join('\n'))},D)
- let report=null,owner=null,replyOwner=null,source=null,snapshot='',selected=new Set()
+ let report=null,owner=null,replyOwner=null,source=null,snapshot='',selected=new Set(),accessReport=null
  function inspect(entries){
   const files=NoxApp106.validate(entries),pages=new Map(),findings=[];let issues=0,notes=0,checked=0
   for(const [path,source] of files)if(/\.html$/i.test(path)){
@@ -84,6 +93,84 @@
   }
   return {findings,issues,notes,checked,pages:[...pages.keys()],omitted:issues+notes-findings.length}
  }
+ function inspectAccessibility(entries){
+  const files=NoxApp106.validate(entries),findings=[],pages=[];let issues=0,reviews=0,checked=0
+  const add=(page,kind,description)=>{if(kind==='Issue')issues++;else reviews++;if(findings.length<120)findings.push({page,kind,description})}
+  const clean=value=>String(value||'').replace(/\s+/g,' ').trim()
+  const hint=node=>node.id?' #'+String(node.id).slice(0,60):''
+  for(const [page,html] of files){
+   if(!/\.html$/i.test(page))continue
+   pages.push(page)
+   const t=document.createElement('template');t.innerHTML=html
+   const root=t.content,ids=new Map()
+   for(const node of root.querySelectorAll('[id]'))if(node.id&&!ids.has(node.id))ids.set(node.id,node)
+   const visible=node=>!node.closest('[hidden],[aria-hidden="true" i],template')
+   const meaningful=node=>{
+    if(!node)return ''
+    const copyNode=node.cloneNode(true)
+    for(const item of copyNode.querySelectorAll('[hidden],[aria-hidden="true" i],script,style,template'))item.remove()
+    return clean(copyNode.textContent)||clean([...copyNode.querySelectorAll('img[alt]')].map(x=>x.getAttribute('alt')).join(' '))
+   }
+   const refs=(node,name)=>clean(node.getAttribute(name)).split(' ').filter(Boolean)
+   const ariaName=node=>clean(refs(node,'aria-labelledby').map(id=>meaningful(ids.get(id))).join(' '))||clean(node.getAttribute('aria-label'))
+   const labels=[...root.querySelectorAll('label')]
+   const formLabel=node=>ariaName(node)||clean(labels.filter(l=>node.id&&l.htmlFor===node.id||l.contains(node)&&!l.htmlFor).map(meaningful).join(' '))||clean(node.getAttribute('title'))
+   // Template content is inert. Root language is a source-only heuristic because the
+   // template parser intentionally omits the outer html element. Ignore comments.
+   const tag=html.replace(/<!--[\s\S]*?-->/g,'').match(/<html\b[^>]*>/i)?.[0]||''
+   const lang=tag.match(/(?:^|\s)lang\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i)
+   if(!clean(lang?.[1]||lang?.[2]||lang?.[3]))add(page,'Issue','Document language is missing or empty in the source html element.')
+   const headings=[...root.querySelectorAll('h1,h2,h3,h4,h5,h6')].filter(visible)
+   if(!headings.some(n=>n.tagName==='H1'))add(page,'Review','No visible H1 found; review the page heading structure.')
+   let last=0
+   for(const h of headings){
+    checked++;const level=Number(h.tagName.slice(1))
+    if(!meaningful(h))add(page,'Issue','Heading '+h.tagName+hint(h)+' is empty in source.')
+    if(last&&level>last+1)add(page,'Review','Heading level jumps from H'+last+' to H'+level+hint(h)+'.')
+    last=level
+   }
+   for(const node of root.querySelectorAll('button,a[href],input,select,textarea,[role="button"],[role="link"]')){
+    if(!visible(node)||node.matches('input[type="hidden" i]'))continue
+    checked++;const type=(node.getAttribute('type')||'text').toLowerCase(),tag=node.tagName
+    if(tag==='INPUT'&&['submit','reset','button','image'].includes(type)){
+     const name=ariaName(node)||clean(node.getAttribute('title'))||(type==='image'?clean(node.getAttribute('alt')):node.hasAttribute('value')?clean(node.getAttribute('value')):['submit','reset'].includes(type)?type:'')
+     if(!name)add(page,'Issue','Input '+type+hint(node)+' has no detectable accessible name.')
+    }else if(['INPUT','SELECT','TEXTAREA'].includes(tag)){
+     if(!formLabel(node))add(page,'Issue',tag.toLowerCase()+hint(node)+' has no detectable associated label; placeholder text alone is not a label.')
+    }else if(!(ariaName(node)||meaningful(node)||clean(node.getAttribute('title')))){
+     add(page,'Issue',tag.toLowerCase()+hint(node)+' has no detectable accessible name.')
+    }
+   }
+   for(const img of root.querySelectorAll('img'))if(visible(img)){
+    checked++;if(!img.hasAttribute('alt'))add(page,'Issue','Image'+hint(img)+' is missing alt text (use empty alt only if decorative).')
+   }
+   for(const node of root.querySelectorAll('[aria-labelledby],[aria-describedby]'))if(visible(node)){
+    for(const attr of ['aria-labelledby','aria-describedby'])for(const id of refs(node,attr))if(!ids.has(id))add(page,'Issue',attr+hint(node)+' points to a missing ID #'+id.slice(0,60)+'.')
+   }
+   for(const node of root.querySelectorAll('[onclick],[tabindex]'))if(visible(node)){
+    if(node.hasAttribute('tabindex')&&Number(node.getAttribute('tabindex'))>0)add(page,'Review','Positive tabindex'+hint(node)+': review keyboard focus order.')
+    if(node.hasAttribute('onclick')&&!node.matches('button,a[href],input,select,textarea,summary,[role="button"][tabindex],[role="link"][tabindex]'))add(page,'Review','Clickable '+node.tagName.toLowerCase()+hint(node)+' may require semantic keyboard interaction.')
+   }
+  }
+  return {pages,findings,issues,reviews,checked,omitted:issues+reviews-findings.length}
+ }
+ function renderAccessibility(){
+  accessList.replaceChildren();if(!accessReport)return
+  const rows=accessReport.findings.filter(x=>!accessFilter.value||x.page===accessFilter.value)
+  if(!rows.length)el('p','No listed heuristic findings in this selection. Test the live experience separately.',accessList)
+  for(const row of rows){const card=el('section','',accessList);el('strong',row.kind+' · '+row.page,card);el('p',row.description,card)}
+  if(accessReport.omitted)el('p',accessReport.omitted+' additional findings not displayed.',accessList)
+ }
+ function showAccessibility(){
+  if(!source||JSON.stringify(source)!==snapshot){notice('Working source changed. Close and rerun checks first.');return}
+  try{
+   accessReport=inspectAccessibility(source)
+   accessStatus.textContent=accessReport.pages.length+' HTML page(s) · '+accessReport.checked+' elements checked · '+accessReport.issues+' issue(s) · '+accessReport.reviews+' review note(s)'
+   accessFilter.replaceChildren(new Option('All HTML pages',''),...accessReport.pages.map(p=>new Option(p,p)))
+   renderAccessibility();accessPanel.hidden=false;accessPanel.scrollIntoView({block:'nearest'})
+  }catch(e){notice(e.message||'Could not review accessibility.')}
+ }
+ accessFilter.onchange=renderAccessibility
  // Findings are local data, not model instructions. Only explicit selected
  // issue descriptions can seed the existing reviewed, bounded revision workflow.
  function canRepair(){return !!report&&!temporary&&!business&&!busy&&!reading&&active===owner&&chats.includes(owner)&&owner.includes(replyOwner)}
@@ -127,7 +214,7 @@
    filter.replaceChildren(new Option('All HTML pages',''),...report.pages.map(p=>new Option(p,p)));render();D.showModal()
   }catch(e){notice(e.message||'Could not check the project.')}
  }
- D.addEventListener('close',()=>{if(!D.open){report=null;owner=null;replyOwner=null;source=null;snapshot='';selected.clear();summary.textContent='';selectedNote.textContent='';list.replaceChildren();filter.replaceChildren()}})
+ D.addEventListener('close',()=>{if(!D.open){report=null;accessReport=null;accessPanel.hidden=true;accessStatus.textContent='';accessList.replaceChildren();accessFilter.replaceChildren();owner=null;replyOwner=null;source=null;snapshot='';selected.clear();summary.textContent='';selectedNote.textContent='';list.replaceChildren();filter.replaceChildren()}})
  new MutationObserver(()=>{if(D.open&&owner!==active)D.close()}).observe(document.getElementById('thread'),{childList:true})
  const style=el('style','',document.head);style.textContent=`
  #appChecks121{width:min(760px,94vw);max-width:none;max-height:90dvh;box-sizing:border-box;overflow:auto}#appChecks121 header{position:sticky;top:0;background:var(--card);display:flex;align-items:center;justify-content:space-between;z-index:1;gap:8px}
@@ -136,5 +223,5 @@
  .appCheckResults121 section{padding:10px;border:1px solid var(--line);border-radius:10px;margin:8px 0;overflow-wrap:anywhere}.appCheckResults121 p{margin:5px 0}
  @media(max-width:700px){#appChecks121[open]{position:fixed;inset:var(--phoneY,0px) 0 auto;width:100%;height:var(--phoneH,100dvh);max-height:none;margin:0;border:0;border-radius:0;padding:calc(12px + env(safe-area-inset-top)) 12px calc(14px + env(safe-area-inset-bottom))}}
  `
- window.NoxAppChecks121={open,inspect}
+ window.NoxAppChecks121={open,inspect,inspectAccessibility}
 })()

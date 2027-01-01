@@ -101,3 +101,5 @@ jobs:
         run: node tests/board-delete133.mjs
       - name: Verify missing or weak GET revision metadata recovery
         run: node tests/board-etag135.mjs
+      - name: Verify source-only app accessibility review
+        run: python tests/app-accessibility136.py
