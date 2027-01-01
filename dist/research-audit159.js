@@ -1,0 +1,65 @@
+/* Local structural citation review of exact research brief source numbers.
+   No browsing, claim verification, or model calls. */
+;(()=>{
+ const el=(tag,text='',parent)=>{const e=document.createElement(tag);e.textContent=text;parent?.append(e);return e}
+ const prefix='Write a concise research brief about '
+ const marker='\n\nSources supplied for this brief\n'
+ function links(query){
+  if(typeof query!=='string'||!query.startsWith(prefix)||query.length>12000)return []
+  const result=[]
+  for(const m of query.matchAll(/^\[(\d{1,4})\] (https:\/\/(?:en\.wikipedia\.org|doi\.org)\/\S+) (Wikipedia|OpenAlex|Crossref) ([^\n]*)/gm)){
+   const [,id,url,provider,title]=m
+   try{const u=new URL(url);if(u.protocol!=='https:'||!['en.wikipedia.org','doi.org'].includes(u.hostname)||u.username||u.password)continue}catch{continue}
+   result.push({id:Number(id),url,name:'['+id+'] '+provider+' · '+title.trim().slice(0,120)})
+   if(result.length>=30)break
+  }
+  return result
+ }
+ const appendix=rows=>marker+rows.map(x=>x.name+' '+x.url).join('\n')
+ function inspect(query,answer){
+  const sources=links(query);if(!sources.length)return null
+  const suffix=appendix(sources),raw=String(answer||'')
+  const body=(raw.endsWith(suffix)?raw.slice(0,-suffix.length):raw).replace(/\x60\x60\x60[\s\S]*?\x60\x60\x60/g,'').replace(/\x60[^\x60\n]*\x60/g,'')
+  const counts=new Map(),cited=new Set(),unknown=new Set(),invalid=[]
+  for(const x of sources)counts.set(x.id,(counts.get(x.id)||0)+1)
+  let scanned=0,capped=false
+  for(const m of body.matchAll(/\[([0-9]+(?:\s*[,\-–]\s*[0-9]+)*)\]/g)){
+   if(++scanned>200){capped=true;break}
+   for(const part of m[1].split(',')){
+    const pair=part.trim().split(/[-–]/).map(x=>Number(x.trim()))
+    if(pair.length>2||pair.some(n=>!Number.isSafeInteger(n)||n<1||n>9999)||pair.length===2&&(pair[1]<pair[0]||pair[1]-pair[0]>20)){
+     if(invalid.length<30)invalid.push(m[0].slice(0,80));continue
+    }
+    const first=pair[0],last=pair.at(-1)
+    for(let n=first;n<=last;n++){cited.add(n);if(!counts.has(n))unknown.add(n)}
+   }
+  }
+  const ambiguous=[...counts].filter(([,n])=>n>1).map(([id])=>id),uncited=[...counts.keys()].filter(id=>!cited.has(id)),matched=[...cited].filter(id=>counts.get(id)===1)
+  return {sources,cited:[...cited],matched,unknown:[...unknown],invalid,ambiguous,uncited,capped}
+ }
+ function warnings(query,answer){
+  const a=inspect(query,answer);if(!a)return ''
+  let text=''
+  if(!a.cited.length)text+='\n\nCitation check: no numbered citations were found. Review the source excerpts before relying on this report.'
+  if(a.unknown.length)text+='\n\nCheck citations: an index is outside the supplied sources.'
+  if(a.invalid.length||a.ambiguous.length||a.capped)text+='\n\nCitation check: ambiguous, invalid or unreviewed citation groups were found.'
+  return text
+ }
+ function card(parent,query,answer){
+  const a=inspect(query,answer);if(!a)return
+  const d=el('details','',parent);d.className='researchAudit159'
+  el('summary','Review numbered citations · '+a.matched.length+' of '+new Set(a.sources.map(x=>x.id)).size+' supplied numbers matched',d)
+  el('p','Structural reference check only. This does not verify that any source supports a claim. Uncited supplied sources are not necessarily an error.',d)
+  el('p',a.unknown.length?'Unknown citation numbers: '+a.unknown.join(', '):'No unknown numbers detected in the checked groups.',d)
+  if(a.invalid.length)el('p','Invalid citation groups: '+a.invalid.join(', '),d)
+  if(a.ambiguous.length)el('p','Duplicate supplied source numbers: '+a.ambiguous.join(', '),d)
+  if(a.capped)el('p','Review limit reached; more citation groups may exist.',d)
+  for(const x of a.sources){
+   const label=a.ambiguous.includes(x.id)?'Ambiguous':a.cited.includes(x.id)?'Cited':'Not cited'
+   const p=el('p',label+' · ',d),link=el('a',x.name,p);link.href=x.url;link.target='_blank';link.rel='noopener noreferrer'
+  }
+ }
+ const style=el('style','',document.head);style.textContent='.researchAudit159{border:1px solid var(--line);border-radius:10px;padding:8px;margin:8px 0;overflow-wrap:anywhere}.researchAudit159 summary{min-height:44px;cursor:pointer}.researchAudit159 p{margin:6px 0}'
+ window.NoxCitation159={links,appendix,inspect,warnings,card}
+ if(!busy&&active.some(m=>m.role==='user'&&links(m.content).length))render()
+})()

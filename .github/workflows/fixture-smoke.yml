@@ -155,3 +155,5 @@ jobs:
         run: python tests/quality-artifacts157.py
       - name: Verify bounded exact flat filename/source revision regrouping
         run: python tests/app-revision-flat158.py
+      - name: Verify local research numbered citation audit
+        run: python tests/research-citation159.py

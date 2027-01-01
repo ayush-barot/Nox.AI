@@ -1064,12 +1064,9 @@ document.querySelector('form').onsubmit=async e=>{
  let unsupported=nums(answer.replace(/\[\d+\]/g,'')).filter(n=>!known.has(n))
  if(unsupported.length)answer+='\n\nCheck the figures: some numbers do not appear in the selected excerpts.'
  }
- const links40=!doc&&query.startsWith('Write a concise research brief about ')?[...query.matchAll(/^\[(\d+)\] (https:\/\/(?:en\.wikipedia\.org|doi\.org)\/\S+) (Wikipedia|OpenAlex|Crossref) ([^\n]*)/gm)].map(([,id,url,provider,title])=>({url,name:'['+id+'] '+provider+' · '+title.trim().slice(0,120)})):[]
- if(links40.length){
-  const cited40=[...answer.matchAll(/\[(\d+)\]/g)];if(!cited40.length)answer+='\n\nCitation check: no numbered citations were found. Review the source excerpts before relying on this report.'
-  if(cited40.some(m=>!links40.some(l=>l.name.startsWith(m[0]))))answer+='\n\nCheck citations: an index is outside the supplied sources.'
-  answer+='\n\nSources supplied for this brief\n'+links40.map(l=>l.name+' '+l.url).join('\n')
- }
+ const research159=!doc&&window.NoxCitation159?.links(query)||[]
+ const links40=research159.map(({name,url})=>({name,url}))
+ if(links40.length){answer+=window.NoxCitation159.warnings(query,answer);answer+=window.NoxCitation159.appendix(research159)}
  const repoLinks73=!doc&&typeof NoxRepo73!=='undefined'?NoxRepo73.links(query):[]
  if(repoLinks73.length)answer+='\n\nPublic source excerpts supplied (pinned revision; not executed)\n'+repoLinks73.map(l=>l.name+' '+l.url).join('\n')
  if(refs)delete refs.text
@@ -1209,6 +1206,7 @@ function message(m,i){
   assistantContent33(row,m.content)
   files20(row,m,i)
  }
+ if(m.role==='assistant'&&!m.interrupted)window.NoxCitation159?.card(row,active[i-1]?.content||'',m.content)
  let bar=add('nav','',row)
  action(bar,'Copy',()=>copy(m.content))
  if(m.role==='user'){action(bar,'Edit',()=>fork(i,false));if(!temporary)action(bar,'Remember',()=>{let t=prompt('Save this exact fact or preference?',m.content.slice(0,400));if(t?.trim())addMemory(t,'User message')})}
@@ -3889,7 +3887,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='158',account=$('account')
+ const build='159',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
@@ -4916,6 +4914,7 @@ body.workPreview61 main{margin-right:min(51vw,840px)}
 @media(max-width:700px){#quality81[open]{position:fixed!important;inset:var(--phoneY,0px) 0 auto!important;width:100%!important;max-width:none!important;height:var(--phoneH,100dvh)!important;max-height:none!important;margin:0!important;border:0!important;border-radius:0!important;overflow:auto!important;box-sizing:border-box!important;padding:16px!important}}
 </style>
 <script src="quality81.js?v=157"></script>
+<script src="research-audit159.js"></script>
 
 <style>
 #githubWrite82{width:min(850px,94vw);max-height:90dvh}
