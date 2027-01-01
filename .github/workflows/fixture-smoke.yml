@@ -103,3 +103,5 @@ jobs:
         run: node tests/board-etag135.mjs
       - name: Verify source-only app accessibility review
         run: python tests/app-accessibility136.py
+      - name: Verify selected accessibility repair and explicit revision
+        run: python tests/app-accessibility-repair137.py
