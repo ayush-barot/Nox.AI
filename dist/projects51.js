@@ -52,6 +52,10 @@
    note.textContent=p.error||'This board is unavailable. Check your access.'
    return false
   }
+  if(r.status===409&&p.code==='claim_required'&&op==='read'){
+   if(confirm('Claim this invitation for your verified Nox account? Once claimed, another account cannot use the code.'))return run('claim',{code:body.code,confirm:true})
+   note.textContent='Invitation not claimed.';return false
+  }
   if(r.status===409&&op==='edit'&&editDraft){
    editDraft.conflict=true;editDraft.reviewed=false;render()
    note.textContent='Project changed. Your edit is still here. Review the latest revision before saving.'
@@ -75,9 +79,11 @@
  }
  function home(){
   reset();accountBinding=window.noxIdentity52?.account||null
-  add('p','Create a private board for notes, tasks and selected chat text. Access expires after 90 days. Every participant must sign in to Nox Cloud. Keep your personal code safe. Anyone signed in with that code gets its permissions.',box)
+  add('p','Create a private board for notes, tasks and selected chat text. Access expires after 90 days. Every participant must sign in to Nox Cloud. Account-bound boards require both the code and the verified account that claimed it. Older code-only boards work as before.',box)
   const name=input('Project name');name.maxLength=80
-  button('Create board',()=>run('create',{name:name.value}))
+  const boundLabel=add('label','',box),bound=add('input','',boundLabel);bound.type='checkbox';bound.checked=/^[a-f0-9]{64}$/.test(accountBinding||'');bound.disabled=!bound.checked;bound.setAttribute('aria-label','Bind access to verified account');add('span',' Bind access to verified account (recommended)',boundLabel)
+  if(bound.disabled)add('p','Verified sign-in is required for account-bound boards.',box)
+  button('Create board',()=>run('create',{name:name.value,accountBound:bound.checked}))
   const key=input('Your project code');key.type='password'
   button('Open board',()=>run('read',{code:key.value.trim()}))
  }
@@ -113,13 +119,13 @@
  }
  function render(){
   box.replaceChildren()
-  note.textContent=project.name+' · '+project.role+' · revision '+project.revision+' · expires '+new Date(project.exp).toLocaleDateString()
+  note.textContent=project.name+' · '+project.role+' · revision '+project.revision+' · expires '+new Date(project.exp).toLocaleDateString()+(project.accessMode==='account-v1'?' · Account-bound access':'')
   button('Refresh',()=>run('read'))
   button('Leave board',()=>{if(leave())home()})
   if(project.role==='owner'){
    const details=add('details','',box)
    add('summary','Owner code and members',details)
-   add('p','Save this owner code before closing. It cannot be recovered. Share only individual invite codes.',details)
+   add('p',project.accessMode==='account-v1'?'Save the owner code before closing. Only your verified account can use it. Invite codes bind to the first verified account that claims them.':'Save this owner code before closing. It cannot be recovered. Share only individual invite codes.',details)
    const reveal=(parent,v)=>{
     const x=add('input','',parent);x.value=v;x.readOnly=true;x.style.width='100%';x.setAttribute('aria-label','Private code');x.onclick=()=>x.select()
     button('Copy code',async()=>{await navigator.clipboard.writeText(v);note.textContent='Code copied. Keep it private.'},parent)
@@ -132,7 +138,7 @@
    roles.add(new Option('Viewer','viewer'));roles.add(new Option('Editor','editor'))
    button('Create invite',()=>run('invite',{label:label.value,role:roles.value}),details)
    for(const m of project.members.filter(m=>m.role!=='owner')){
-    const row=add('p',m.label+' · '+m.role+' ',details)
+    const row=add('p',m.label+' · '+m.role+(project.accessMode==='account-v1'?(m.claimed?' · Claimed':' · Awaiting claim'):'')+' ',details)
     button('Revoke',()=>confirm('Revoke access for '+m.label+'?')&&run('revoke',{member:m.id}),row)
    }
    button('Delete board',()=>confirm('Delete this board for everyone permanently?')&&run('delete'),details)

@@ -85,3 +85,7 @@ jobs:
           node tests/projects51.mjs
           node tests/board-edit129.mjs
           python tests/board-edit129.py
+      - name: Verify account-bound board invitation claim
+        run: |
+          node tests/board-access130.mjs
+          python tests/board-access130.py

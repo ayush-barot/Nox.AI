@@ -5,6 +5,8 @@ import {identity52,seal47,unseal47} from './chat.mjs'
 const reply=(body,status=200)=>Response.json(body,{status,headers:{'cache-control':'no-store','x-content-type-options':'nosniff'}})
 const token=()=>randomBytes(32).toString('hex')
 const hash=v=>createHash('sha256').update(v).digest('hex')
+const boundAccount=account=>hash('nox-board-account-v1:'+account)
+const verified=account=>/^[a-f0-9]{64}$/.test(account)
 const valid=(v,n)=>typeof v==='string'&&v.trim()&&v.length<=n
 const conflict=()=>reply({error:'Project changed. Review the latest revision before saving.'},409)
 const denied=()=>reply({error:'Project unavailable or access revoked.'},403)
@@ -31,7 +33,9 @@ export default {async fetch(req){
  try{
   if(fresh){
    if(!valid(b.name,80))return reply({error:'Use a project name of 1–80 characters.'},400)
-   state={name:b.name.trim(),members:[{id:who,label:'Owner',role:'owner'}],items:[],revision:0,exp:Date.now()+90*86400000}
+   if(b.accountBound===true&&(!verified(account)||b.accountBinding!==account))return reply({error:'Verified account required for an account-bound board.'},403)
+   const accountBound=b.accountBound===true
+   state={name:b.name.trim(),...(accountBound?{accessMode:'account-v1'}:{}),members:[{id:who,label:'Owner',role:'owner',...(accountBound?{account:boundAccount(account)}:{})}],items:[],revision:0,exp:Date.now()+90*86400000}
   }else{
    const before=b.op==='read'?null:await head(path)
    const found=await get(path,{access:'private',useCache:false})
@@ -45,8 +49,22 @@ export default {async fetch(req){
   }
   const actor=state.members.find(m=>m.id===who)
   if(!actor)return denied()
-  const view=()=>({name:state.name,role:actor.role,revision:state.revision,items:state.items,exp:state.exp,
-    ...(actor.role==='owner'?{members:state.members}:{}),...(fresh?{code}:{}),...(invite?{invite}:{})})
+  const accountBound=state.accessMode==='account-v1'
+  const view=()=>({name:state.name,role:actor.role,revision:state.revision,items:state.items,exp:state.exp,accessMode:accountBound?'account-v1':'code',
+    ...(actor.role==='owner'?{members:state.members.map(m=>({id:m.id,label:m.label,role:m.role,...(accountBound?{claimed:!!m.account}:{})}))}:{}),...(fresh?{code}:{}),...(invite?{invite}:{})})
+  if(accountBound){
+   if(!verified(account)||b.accountBinding!==account)return denied()
+   if(actor.account&&actor.account!==boundAccount(account))return denied()
+   if(!actor.account){
+    if(actor.role==='owner')return denied()
+    if(b.op!=='claim')return b.op==='read'?reply({error:'This invite has not been claimed. Claim it for your verified account.',code:'claim_required'},409):denied()
+    if(b.confirm!==true)return reply({error:'Confirm claiming the invite for your signed-in account.'},400)
+    actor.account=boundAccount(account);state.revision++
+    await put(path,seal47(secret,path,state),{access:'private',contentType:'text/plain',addRandomSuffix:false,allowOverwrite:true,ifMatch:etag})
+    return reply(view())
+   }
+   if(b.op==='claim')return reply(view())
+  }else if(b.op==='claim')return reply({error:'This board uses a personal access code. Open it normally.'},400)
   if(b.op==='read')return reply(view())
   if(!fresh){
    if(actor.role==='viewer'||(['invite','revoke','delete'].includes(b.op)&&actor.role!=='owner'))return denied()
