@@ -105,3 +105,5 @@ jobs:
         run: python tests/app-accessibility136.py
       - name: Verify selected accessibility repair and explicit revision
         run: python tests/app-accessibility-repair137.py
+      - name: Verify exact accessibility changes across app revisions
+        run: python tests/app-accessibility-delta138.py
