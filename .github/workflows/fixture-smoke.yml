@@ -133,3 +133,5 @@ jobs:
         run: python tests/app-layout-repair149.py
       - name: Verify measured responsive layout comparison of exact AI revision source
         run: python tests/app-layout-delta150.py
+      - name: Verify narrow recovery of malformed app revision JSON wrapper
+        run: python tests/app-revision-wrapper151.py
