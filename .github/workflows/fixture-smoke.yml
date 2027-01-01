@@ -121,3 +121,5 @@ jobs:
         run: python tests/app-photo-place143.py
       - name: Verify reviewed project CSS background photo placement
         run: python tests/app-photo-place144.py
+      - name: Verify read-only project image asset review
+        run: python tests/app-asset-review145.py

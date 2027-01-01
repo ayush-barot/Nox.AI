@@ -18,6 +18,16 @@
  const accessList=el('div','',accessPanel);accessList.className='appCheckResults121'
  button('Copy accessibility report',()=>{if(accessReport)copy([accessStatus.textContent,...accessReport.findings.map(x=>x.page+' · '+x.kind+' · '+x.description)].join('\n'))},accessPanel)
  button('Close accessibility review',()=>{accessPanel.hidden=true;accessButton.focus()},accessPanel)
+ const assetButton=button('Image asset review',showAssets145,D)
+ const assetPanel=el('section','',D);assetPanel.id='appAssetReview145';assetPanel.hidden=true
+ el('h3','Image asset review',assetPanel)
+ el('p','Checks HTML image src and simple single URL background declarations in CSS files and inline styles. No network or execution. Unreferenced photos may still be used dynamically, by srcset, complex backgrounds or other code; never delete automatically.',assetPanel)
+ const assetStatus=el('p','',assetPanel);assetStatus.setAttribute('aria-live','polite')
+ const assetFilter=el('select','',assetPanel);assetFilter.setAttribute('aria-label','Image review category')
+ const assetRows=el('div','',assetPanel);assetRows.className='appCheckResults121'
+ button('Copy image asset report',()=>{if(assetReport145)copy([assetStatus.textContent,...assetReport145.rows.map(x=>x.kind+' · '+x.path+' · '+x.description)].join('\n'))},assetPanel)
+ button('Close image asset review',()=>{assetPanel.hidden=true;assetButton.focus()},assetPanel)
+ let assetReport145=null
  const controls=el('div','',D);controls.className='appCheckRepair122'
  const repair=button('Review AI repair draft',reviewRepair,controls)
  const selectedNote=el('p','',controls);selectedNote.setAttribute('aria-live','polite')
@@ -94,6 +104,61 @@
    for(const form of root.querySelectorAll('form[action]'))if((form.getAttribute('action')||'').trim())add(page,'Preview limit','Form submission is blocked in local preview; backend integration not checked.')
   }
   return {findings,issues,notes,checked,pages:[...pages.keys()],omitted:issues+notes-findings.length}
+ }
+ function inspectAssets145(entries,media=[]){
+  const files=NoxApp106.validate(entries),localPhotos=new Set(media.map(x=>x[0])),seen=new Set(),rows=[],counts={Found:0,Missing:0,External:0,Embedded:0,Unsupported:0},limit=200
+  let checked=0,capped=false
+  const add=(kind,path,description)=>{rows.push({kind,path,description})}
+  function ref(path,raw,where){
+   if(checked>=limit){capped=true;return}
+   checked++;raw=String(raw||'').trim()
+   if(/^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(raw)){counts.Embedded++;add('Embedded',path,where+' uses an embedded raster image; bytes not displayed.');return}
+   if(/^(?:https?:|\/\/)/i.test(raw)){counts.External++;add('External',path,where+' uses an external URL; not loaded or verified.');return}
+   if(raw&&(/^[a-z][a-z0-9+.-]*:/i.test(raw)||/[\\%]/.test(raw))){counts.Unsupported++;add('Unsupported',path,where+' has an unsupported URL format; not loaded.');return}
+   if(!raw){counts.Missing++;add('Missing',path,where+' has no image path.');return}
+   try{
+    const u=new URL(raw,'https://nox-local.invalid/'+path),resolved=u.pathname.slice(1)
+    if(u.origin!=='https://nox-local.invalid'||u.search||u.hash){counts.Unsupported++;add('Unsupported',path,where+' has query/fragment or an unsupported path; not verified.');return}
+    if(localPhotos.has(resolved)||/\.svg$/i.test(resolved)&&files.has(resolved)){
+     counts.Found++;seen.add(resolved);add('Found',path,where+' → '+resolved);return
+    }
+    if(files.has(resolved)){counts.Unsupported++;add('Unsupported',path,where+' points to a non-image project file: '+resolved);return}
+    counts.Missing++;add('Missing',path,where+' → '+resolved.slice(0,180))
+   }catch{counts.Unsupported++;add('Unsupported',path,where+' has an invalid URL.')}
+  }
+  function css(path,source,where){
+   const targets=NoxApp106.cssPhotoTargets144([[path.replace(/\.html$/i,'.css'),source]])
+   if(targets.length>=80)capped=true
+   for(const t of targets)ref(path,t.value,where)
+  }
+  for(const [path,source] of files){
+   if(/\.css$/i.test(path))css(path,source,'CSS background')
+   if(!/\.html$/i.test(path))continue
+   const t=document.createElement('template');t.innerHTML=source
+   for(const im of t.content.querySelectorAll('img'))ref(path,im.getAttribute('src'),'HTML image')
+   for(const st of t.content.querySelectorAll('style'))css(path,st.textContent,'Inline CSS background')
+   for(const st of t.content.querySelectorAll('[style]'))css(path,'x{'+st.getAttribute('style')+'}','Style attribute background')
+  }
+  const unreferenced=[...localPhotos].filter(p=>!seen.has(p))
+  for(const path of unreferenced)add('Not referenced in sample',path,'No supported static reference detected in this review. This is not proof the photo is unused.')
+  return {checked,counts,rows,unreferenced:unreferenced.length,capped}
+ }
+ function renderAssets145(){
+  assetRows.replaceChildren();if(!assetReport145)return
+  const rows=assetReport145.rows.filter(x=>!assetFilter.value||x.kind===assetFilter.value)
+  if(!rows.length)el('p','No listed entries in this category.',assetRows)
+  for(const x of rows){const card=el('section','',assetRows);el('strong',x.kind+' · '+x.path,card);el('p',x.description,card)}
+ }
+ assetFilter.onchange=renderAssets145
+ function showAssets145(){
+  if(!source||JSON.stringify(source)!==snapshot||active!==owner){notice('Working source changed. Close and rerun checks.');return}
+  try{
+   assetReport145=inspectAssets145(source,NoxApp106.photos(replyOwner))
+   const a=assetReport145,c=a.counts
+   assetStatus.textContent=a.checked+' image reference(s) · '+c.Found+' found · '+c.Missing+' missing · '+c.External+' external · '+c.Embedded+' embedded · '+c.Unsupported+' unsupported · '+a.unreferenced+' local photo(s) not referenced in sample'+(a.capped?' · Review limit reached.':'')
+   assetFilter.replaceChildren(new Option('All categories',''),...Object.keys(c).concat('Not referenced in sample').map(x=>new Option(x,x)))
+   renderAssets145();assetPanel.hidden=false;assetPanel.scrollIntoView({block:'nearest'})
+  }catch(e){notice(e.message||'Could not review image assets.')}
  }
  function inspectAccessibility(entries){
   const files=NoxApp106.validate(entries),findings=[],pages=[];let issues=0,reviews=0,checked=0
@@ -238,7 +303,7 @@
    filter.replaceChildren(new Option('All HTML pages',''),...report.pages.map(p=>new Option(p,p)));render();D.showModal()
   }catch(e){notice(e.message||'Could not check the project.')}
  }
- D.addEventListener('close',()=>{if(!D.open){report=null;accessReport=null;accessSelected.clear();accessSelectedNote.textContent='';accessPanel.hidden=true;accessStatus.textContent='';accessList.replaceChildren();accessFilter.replaceChildren();owner=null;replyOwner=null;source=null;snapshot='';selected.clear();summary.textContent='';selectedNote.textContent='';list.replaceChildren();filter.replaceChildren()}})
+ D.addEventListener('close',()=>{if(!D.open){report=null;assetReport145=null;assetPanel.hidden=true;assetStatus.textContent='';assetRows.replaceChildren();assetFilter.replaceChildren();accessReport=null;accessSelected.clear();accessSelectedNote.textContent='';accessPanel.hidden=true;accessStatus.textContent='';accessList.replaceChildren();accessFilter.replaceChildren();owner=null;replyOwner=null;source=null;snapshot='';selected.clear();summary.textContent='';selectedNote.textContent='';list.replaceChildren();filter.replaceChildren()}})
  new MutationObserver(()=>{if(D.open&&owner!==active)D.close()}).observe(document.getElementById('thread'),{childList:true})
  const style=el('style','',document.head);style.textContent=`
  #appChecks121{width:min(760px,94vw);max-width:none;max-height:90dvh;box-sizing:border-box;overflow:auto}#appChecks121 header{position:sticky;top:0;background:var(--card);display:flex;align-items:center;justify-content:space-between;z-index:1;gap:8px}
@@ -247,5 +312,5 @@
  .appCheckResults121 section{padding:10px;border:1px solid var(--line);border-radius:10px;margin:8px 0;overflow-wrap:anywhere}.appCheckResults121 p{margin:5px 0}
  @media(max-width:700px){#appChecks121[open]{position:fixed;inset:var(--phoneY,0px) 0 auto;width:100%;height:var(--phoneH,100dvh);max-height:none;margin:0;border:0;border-radius:0;padding:calc(12px + env(safe-area-inset-top)) 12px calc(14px + env(safe-area-inset-bottom))}}
  `
- window.NoxAppChecks121={open,inspect,inspectAccessibility}
+ window.NoxAppChecks121={open,inspect,inspectAccessibility,inspectAssets145}
 })()
