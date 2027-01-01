@@ -24,10 +24,38 @@ const NoxBackup=(()=>{
   return seen.has('index.html')&&size<=200000
  }
  // Project photos are metadata, separate from text source and model context.
- const appPhotoPath140=p=>str(p)&&p.length<=180&&/^([a-z0-9_-]+\/)*[a-z0-9_-][a-z0-9_.-]*\.(?:png|jpe?g)$/i.test(p)&&!p.includes('..')&&!/(?:^|\/)(?:node_modules|vendor|dist|build|coverage|__pycache__)(?:\/|$)/i.test(p)
+ const appPhotoPath140=p=>str(p)&&p.length<=180&&/^([a-z0-9_-]+\/)*[a-z0-9_-][a-z0-9_.-]*\.(?:png|jpe?g|webp)$/i.test(p)&&!p.includes('..')&&!/(?:^|\/)(?:node_modules|vendor|dist|build|coverage|__pycache__)(?:\/|$)/i.test(p)
+ // Bounded static WebP container validation for local photo backups/import.
+ // The attachment/import path additionally requires an actual browser decode.
+ function webp146(bytes,v){
+  const n=bytes.length,tag=i=>String.fromCharCode(...bytes.subarray(i,i+4))
+  if(n<26||tag(0)!=='RIFF'||v.getUint32(4,true)!==n-8||tag(8)!=='WEBP')return null
+  let dims=null,canvas=null,chunks=0
+  for(let i=12;i<n;){
+   if(i+8>n||++chunks>100)return null
+   const kind=tag(i),len=v.getUint32(i+4,true),start=i+8,end=start+len,next=end+(len&1)
+   if(end>n||next>n||(len&1)&&bytes[end]!==0)return null
+   if(kind==='ANIM'||kind==='ANMF')return null
+   if(kind==='VP8X'){
+    if(canvas||i!==12||len!==10||(bytes[start]&0xc3)||bytes[start+1]||bytes[start+2]||bytes[start+3])return null
+    const u24=j=>bytes[j]|bytes[j+1]<<8|bytes[j+2]<<16
+    canvas=[1+u24(start+4),1+u24(start+7)]
+   }else if(kind==='VP8 '){
+    if(dims||len<10||(bytes[start]&1)||bytes[start+3]!==0x9d||bytes[start+4]!==1||bytes[start+5]!==0x2a)return null
+    dims=[v.getUint16(start+6,true)&0x3fff,v.getUint16(start+8,true)&0x3fff]
+   }else if(kind==='VP8L'){
+    if(dims||len<5||bytes[start]!==0x2f)return null
+    const bits=v.getUint32(start+1,true);if(bits>>>29)return null
+    dims=[1+(bits&0x3fff),1+((bits>>>14)&0x3fff)]
+   }else if(!['ALPH','ICCP','EXIF','XMP '].includes(kind))return null
+   i=next
+  }
+  if(!dims||canvas&&(canvas[0]!==dims[0]||canvas[1]!==dims[1]))return null
+  return dims
+ }
  function appPhoto140(path,value){
   if(!appPhotoPath140(path)||!str(value)||value.length>340000)return null
-  const mime=/\.png$/i.test(path)?'image/png':'image/jpeg',prefix='data:'+mime+';base64,'
+  const mime=/\.png$/i.test(path)?'image/png':/\.webp$/i.test(path)?'image/webp':'image/jpeg',prefix='data:'+mime+';base64,'
   if(!value.startsWith(prefix))return null
   const encoded=value.slice(prefix.length)
   if(!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)||encoded.length%4)return null
@@ -38,6 +66,8 @@ const NoxBackup=(()=>{
   if(mime==='image/png'){
    if(bytes.length<45||![137,80,78,71,13,10,26,10].every((b,i)=>bytes[i]===b)||v.getUint32(8)!==13||v.getUint32(12)!==0x49484452||v.getUint32(bytes.length-8)!==0x49454e44)return null
    w=v.getUint32(16);h=v.getUint32(20)
+  }else if(mime==='image/webp'){
+   const dims=webp146(bytes,v);if(!dims)return null;[w,h]=dims
   }else{
    if(bytes.length<8||bytes[0]!==255||bytes[1]!==216||bytes.at(-2)!==255||bytes.at(-1)!==217)return null
    for(let i=2;i+3<bytes.length;){

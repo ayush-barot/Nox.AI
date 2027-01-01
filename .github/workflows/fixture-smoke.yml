@@ -123,3 +123,5 @@ jobs:
         run: python tests/app-photo-place144.py
       - name: Verify read-only project image asset review
         run: python tests/app-asset-review145.py
+      - name: Verify static WebP photo import, preview and original-byte ZIP
+        run: python tests/app-webp146.py

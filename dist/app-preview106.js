@@ -434,9 +434,9 @@
  const photoCache140=new WeakMap()
  function photos(reply){const record=reply?.appMedia140;if(!record||typeof record!=="object")return [];if(!photoCache140.has(record))photoCache140.set(record,NoxBackup.appMedia140(record)?record.files.map(x=>x.slice()):[]);return photoCache140.get(record).map(x=>x.slice())}
  async function decodePhoto141(path,bytes){
-  if(!NoxBackup.appPhotoPath140(path)||!(bytes instanceof Uint8Array)||!bytes.length||bytes.length>250000)throw Error('Choose PNG or JPEG assets no larger than 250 KB.')
+  if(!NoxBackup.appPhotoPath140(path)||!(bytes instanceof Uint8Array)||!bytes.length||bytes.length>250000)throw Error('Choose PNG, JPEG or static WebP assets no larger than 250 KB.')
   let raw='';for(let i=0;i<bytes.length;i+=4096)raw+=String.fromCharCode(...bytes.subarray(i,i+4096))
-  const value='data:image/'+(/\.png$/i.test(path)?'png':'jpeg')+';base64,'+btoa(raw),p=NoxBackup.appPhoto140(path,value)
+  const value='data:image/'+(/\.png$/i.test(path)?'png':/\.webp$/i.test(path)?'webp':'jpeg')+';base64,'+btoa(raw),p=NoxBackup.appPhoto140(path,value)
   if(!p)throw Error('Invalid photo format, dimensions or size.')
   const bitmap=await createImageBitmap(new Blob([p.bytes],{type:p.mime}));const valid=(bitmap.width===p.w&&bitmap.height===p.h)||(bitmap.width===p.h&&bitmap.height===p.w);bitmap.close()
   if(!valid)throw Error('Photo dimensions did not match decoded image.')
@@ -445,8 +445,8 @@
  function photoZip140(reply){return photos(reply).map(([path,value])=>{const p=NoxBackup.appPhoto140(path,value);return [path,new Blob([p.bytes],{type:p.mime})]})}
  const photoDialog=el('dialog');photoDialog.id='appPhotos140';photoDialog.setAttribute('aria-label','Local project photos');photoDialog.style.cssText='width:min(680px,94vw);max-height:90dvh;overflow:auto;box-sizing:border-box'
  el('h2','Local project photos',photoDialog)
- el('p','Choose PNG or JPEG photos up to 250 KB each, four files and 500 KB total. Reference the displayed relative path in your HTML or CSS. Photos stay local to this project, included in explicit ZIP exports and chat backups; not sent to the AI model or private preview server. Original bytes retain embedded image metadata.',photoDialog)
- const photoInput=el('input','',photoDialog);photoInput.type='file';photoInput.multiple=true;photoInput.accept='.png,.jpg,.jpeg,image/png,image/jpeg';photoInput.setAttribute('aria-label','Choose project photos')
+ el('p','Choose PNG, JPEG or static WebP photos up to 250 KB each, four files and 500 KB total. Reference the displayed relative path in your HTML or CSS. Photos stay local to this project, included in explicit ZIP exports and chat backups; not sent to the AI model or private preview server. Original bytes retain embedded image metadata.',photoDialog)
+ const photoInput=el('input','',photoDialog);photoInput.type='file';photoInput.multiple=true;photoInput.accept='.png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp';photoInput.setAttribute('aria-label','Choose project photos')
  const photoStatus=el('p','',photoDialog);photoStatus.setAttribute('role','status')
  const photoList=el('div','',photoDialog)
  const photoSave=el('button','Save project photos',photoDialog),photoCancel=el('button','Cancel photo changes',photoDialog)
@@ -478,8 +478,8 @@
    if(selected.length+s.files.length>4)throw Error('Choose up to four project photos total.')
    const next=s.files.map(x=>x.slice()),seen=new Set(next.map(x=>x[0].toLowerCase()))
    for(const file of selected){
-    const ext=file.name.toLowerCase().match(/\.(png|jpe?g)$/)?.[1]
-    if(!ext||file.size<1||file.size>250000)throw Error('Choose PNG or JPEG photos no larger than 250 KB each.')
+    const ext=file.name.toLowerCase().match(/\.(png|jpe?g|webp)$/)?.[1]
+    if(!ext||file.size<1||file.size>250000)throw Error('Choose PNG, JPEG or static WebP photos no larger than 250 KB each.')
     const base=file.name.slice(0,-ext.length-1).toLowerCase().replace(/[^a-z0-9_-]+/g,'-').replace(/^[-_]+|[-_]+$/g,'').slice(0,70)||'photo'
     const path='assets/'+base+'.'+ext;if(seen.has(path))throw Error('A photo already has this relative path. Remove or rename it first.')
     const bytes=new Uint8Array(await file.arrayBuffer());if(!photoActive()||s!==photoSession||ticket!==photoEpoch)return
@@ -639,7 +639,7 @@
  const import111=el('dialog');import111.id='appImport111';import111.setAttribute('aria-label','Import local app project')
  import111.style.cssText='width:min(780px,96vw);max-width:none;max-height:90dvh;padding:18px;overflow:auto;box-sizing:border-box'
  el('h2','Import local app project',import111)
- el('p','Choose a small static project with index.html and at least one other source file. Select flat source files, a clean folder, or a small compatible project ZIP. PNG/JPEG project photos at safe relative paths are accepted within the local photo size limits. Original bytes retain any embedded image metadata. No other binary assets, hidden files, dependencies, encrypted archives, server execution or credentials. Nothing goes to AI or is deployed when you import. The new local chat can be included in later backups/sync or model context if you explicitly use those workflows; review files and remove secrets first.',import111)
+ el('p','Choose a small static project with index.html and at least one other source file. Select flat source files, a clean folder, or a small compatible project ZIP. PNG/JPEG/static WebP project photos at safe relative paths are accepted within the local photo size limits. Original bytes retain any embedded image metadata. No other binary assets, hidden files, dependencies, encrypted archives, server execution or credentials. Nothing goes to AI or is deployed when you import. The new local chat can be included in later backups/sync or model context if you explicitly use those workflows; review files and remove secrets first.',import111)
  const name111=el('input','',import111);name111.type='text';name111.maxLength=80;name111.placeholder='Project name (optional)';name111.setAttribute('aria-label','Imported project name');name111.style.width='100%'
  const flat111=el('input','',import111);flat111.type='file';flat111.multiple=true;flat111.setAttribute('aria-label','Choose source files');flat111.accept='.html,.css,.js,.json,.md,.txt,.svg,.ts,.jsx,.tsx'
  const zip111=el('input','',import111);zip111.type='file';zip111.accept='.zip,application/zip';zip111.setAttribute('aria-label','Choose project ZIP')
