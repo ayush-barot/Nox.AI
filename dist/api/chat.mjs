@@ -72,8 +72,9 @@ async function imageError166(response){
  else if(code===3006||status===413){reason='input-too-large';error='Image request or reference is too large. Try a smaller image or fewer references.'}
  else if(code===3007||code===3008||status===408){reason='timeout';error='Image provider timed out or interrupted the request. Your draft is retained.'}
  else if(code===5007||code===3042||code===5028){reason='model-unavailable';error='The configured image model is unavailable. Check the model configuration.'}
- else if(/(?:content|safety|moderation|policy) (?:filter|check|violation|block|reject)|blocked by (?:safety|moderation)/i.test(messages)){reason='moderation';error='The image provider declined this request. Review the prompt or reference; Nox will not retry it automatically.'}
+ else if(/(?:content|safety|moderation|policy) (?:filter|check|violation|block|reject)|blocked by (?:safety|moderation)|\b(?:nsfw|copyright|public persona|public figure)s?\b|(?:prompt|input).{0,50}flagged/i.test(messages)){reason='moderation';error='The image provider declined this request. Review the prompt or reference; Nox will not retry it automatically.'}
  else if(/(?:width|height|dimension|resolution|aspect ratio).{0,100}(?:multiple|divisible|invalid|unsupported|range|must|between)|(?:invalid|unsupported).{0,40}(?:width|height|dimension|resolution|aspect ratio)/i.test(messages)){reason='dimensions';error='The image provider rejected the requested dimensions. Try a standard square, 4:3 or 3:4 size.'}
+ else if(code===3030){reason='model-input';error='Cloudflare did not accept the model input (3030). Check the prompt, reference and output size. This is not a confirmed quota error.'}
  else if(status===400){reason='invalid-request';error='The image provider rejected this prompt or input (HTTP 400). Change the prompt or reference and retry.'}
  if(code)error+=' Cloudflare code '+code+'.'
  return reply({error,reason,...diagnostic,...(retryAfter?{retryAfter}:{})},reason==='daily-quota'||reason==='temporary-capacity'?429:status===400?400:502)
@@ -83,7 +84,7 @@ async function generateImage(req,body){
  const prompt=typeof body?.prompt==='string'?body.prompt.trim():'',refs=body?.references??[];
  if(!prompt||prompt.length>2048||!Array.isArray(refs)||refs.length>4)return reply({error:'Use a description up to 2048 characters and at most four reference photos.'},400);
  const form=new FormData();form.set('prompt',prompt);
- const sizes={'square':[1024,1024],'portrait':[768,1024],'landscape':[1024,768],'wide':[1280,720],'tall':[720,1280]},[w,h]=sizes[body.aspect]||sizes.square;
+ const sizes={'square':[1024,1024],'portrait':[768,1024],'landscape':[1024,768],'wide':[1280,720],'tall':[576,1024]},[w,h]=sizes[body.aspect]||sizes.square;
  form.set('width',String(w));form.set('height',String(h));
  for(let i=0;i<refs.length;i++){
   const data=refs[i];if(typeof data!=='string'||data.length>800000||!/^[A-Za-z0-9+/]+={0,2}$/.test(data))return reply({error:'Invalid reference image.'},400);
@@ -158,7 +159,7 @@ export default {async fetch(req){
  const parsed47=new URL(req.url)
  if(parsed47.pathname.startsWith('/api/auth/')||parsed47.searchParams.has('auth52'))return account52(req,(user,h,expires)=>issue52(req,user,h,expires))
  if(req.method==='GET'&&parsed47.searchParams.has('state'))return callbackHandler47(req,parsed47)
- if(req.method==='GET')return reply({cloud:enabled(),authenticated:authenticated(req),syncSession:authenticated(req)?owner47(req):null,account:identity52(req)||null,accessRequired:false,appleSignIn:process.env.NOX_APPLE_LOGIN==='enabled',imageAvailable:imageEnabled(),imageEditing:imageEnabled(),version:'166',setup:enabled()?'ready':(process.env.NOX_ACCESS_CODE||'').length<16?'access-code-missing-or-too-short':'provider-configuration-missing'});
+ if(req.method==='GET')return reply({cloud:enabled(),authenticated:authenticated(req),syncSession:authenticated(req)?owner47(req):null,account:identity52(req)||null,accessRequired:false,appleSignIn:process.env.NOX_APPLE_LOGIN==='enabled',imageAvailable:imageEnabled(),imageEditing:imageEnabled(),version:'167',setup:enabled()?'ready':(process.env.NOX_ACCESS_CODE||'').length<16?'access-code-missing-or-too-short':'provider-configuration-missing'});
  if(req.method!=='POST')return reply({error:'Method not allowed'},405);
  if(req.headers.get('origin')!==new URL(req.url).origin)return reply({error:'Origin denied'},403);
  if(req.headers.get('x-nox-session-action')==='logout'){

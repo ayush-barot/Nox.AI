@@ -47,7 +47,7 @@ with sync_playwright() as p:
   assert posts[0]['aspect']=='tall' and len(posts[0]['references'])==1
   assert 'Preserve the reference subject' in posts[0]['prompt']
   im=Image.open(BytesIO(base64.b64decode(posts[0]['references'][0])))
-  assert im.size==(288,512)
+  assert im.size==(279,496)
   send('Pichli photo ko warm banao',2)
   assert posts[1]['aspect']=='tall' and len(posts[1]['references'])==1
   assert Image.open(BytesIO(base64.b64decode(posts[1]['references'][0]))).size==(90,160)

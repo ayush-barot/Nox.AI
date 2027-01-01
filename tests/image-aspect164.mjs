@@ -21,5 +21,5 @@ const send=aspect=>chat.fetch(new Request(base+'/api/chat',{method:'POST',header
 assert.equal((await send('wide')).status,200)
 assert.equal((await send('tall')).status,200)
 assert.equal((await send('portrait')).status,200)
-assert.deepEqual(calls,[['1280','720','image/jpeg'],['720','1280','image/jpeg'],['768','1024','image/jpeg']])
+assert.deepEqual(calls,[['1280','720','image/jpeg'],['576','1024','image/jpeg'],['768','1024','image/jpeg']])
 console.log('PASS authenticated model dimensions and reference multipart')

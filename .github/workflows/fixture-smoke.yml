@@ -175,3 +175,6 @@ jobs:
           python tests/image-hinglish165.py
       - name: Verify image provider failure reasons and quota diagnostics
         run: node tests/image-errors166.mjs
+      - name: Verify bounded photo capacity retry and cancellation
+        run: |
+          python tests/image-retry167.py

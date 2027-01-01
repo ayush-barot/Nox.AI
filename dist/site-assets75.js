@@ -113,7 +113,7 @@
   if(!cloudAccess||!cloudConsent||!cloudEligible()||temporary||business)throw Error('Sign in to a regular Cloud AI chat to create photos.')
   const framing=aspect==='wide'?'Wide 16:9 editorial framing with important details safely inside the central area. ':aspect==='tall'?'Vertical 9:16 editorial framing, subject centered with breathing room. ':''
   const prompt='Photorealistic editorial commercial photography for a premium website. '+description.slice(0,320)+'. '+framing+'Natural light, authentic textures, intentional composition, realistic proportions, high-quality professional photo. No text, logos, watermark, borders, mockup or UI.'
-  const r=await fetch('/api/chat',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json','x-nox-session-action':'image'},body:JSON.stringify({prompt,aspect,references:[]}),signal})
+  const r=await requestImage167({prompt,aspect,references:[]},signal,n=>notice('Image provider busy · retrying once in '+n+' seconds.'))
   window.NoxUsage65?.record('Website photo','HTTP '+r.status,'Cloudflare')
   if(!r.ok){const v=await r.json().catch(()=>({}));throw Error((v.error||'Photo generation failed.')+(Number.isFinite(v.retryAfter)?' Wait about '+Math.max(1,Math.min(120,Math.ceil(v.retryAfter)))+' seconds before retrying.':''))}
   return jpeg(await r.blob())

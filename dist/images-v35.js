@@ -120,7 +120,7 @@ async function imageAspect164(request,refs){
 function canvas35(w,h){const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c}
 function blob35(c,type='image/png',quality=.9){return new Promise((resolve,reject)=>c.toBlob(b=>b?resolve(b):reject(Error('Image encoding failed.')),type,quality))}
 async function bitmap35(b,max=2048){const im=await createImageBitmap(b);const scale=Math.min(1,max/Math.max(im.width,im.height));const c=canvas35(im.width*scale,im.height*scale);c.getContext('2d').drawImage(im,0,0,c.width,c.height);im.close();return c}
-async function reference35(b){const c=await bitmap35(b,512);const dst=canvas35(c.width,c.height),ctx=dst.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,dst.width,dst.height);ctx.drawImage(c,0,0);const jpeg=await blob35(dst,'image/jpeg',.87);const a=new Uint8Array(await jpeg.arrayBuffer());let s='';for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode(...a.subarray(i,i+8192));return btoa(s)}
+async function reference35(b){const c=await bitmap35(b,496);const dst=canvas35(c.width,c.height),ctx=dst.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,dst.width,dst.height);ctx.drawImage(c,0,0);const jpeg=await blob35(dst,'image/jpeg',.87);const a=new Uint8Array(await jpeg.arrayBuffer());let s='';for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode(...a.subarray(i,i+8192));return btoa(s)}
 function removeBg35(c,q=''){
  const tolerance=/strict|low tolerance/i.test(q)?30:/strong|high tolerance/i.test(q)?85:55;
  // Border-connected color key, not neural subject segmentation.
@@ -568,6 +568,19 @@ async function understand40(refs,prompt,signal){
  if(!done||!answer.trim())throw Error('Incomplete vision response.')
  return answer
 }
+// A single bounded retry for explicit local busy / documented Cloudflare
+// capacity only. Never retry a 400, quota, moderation, or ambiguous timeout.
+async function requestImage167(payload,signal,onWait=()=>{}){
+ const started=Date.now(),send=()=>fetch('/api/chat',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json','x-nox-session-action':'image'},body:JSON.stringify(payload),signal})
+ const first=await send()
+ if(first.status!==429||signal?.aborted)return first
+ const v=await first.clone().json().catch(()=>({})),seconds=Number(v.retryAfter)
+ if(!((v.reason==='local-busy')||(v.reason==='temporary-capacity'&&v.providerCode===3040))||!Number.isInteger(seconds)||seconds<1||seconds>8||Date.now()-started>8000)return first
+ onWait(seconds)
+ await new Promise((resolve,reject)=>{let timer;const abort=()=>{clearTimeout(timer);reject(new DOMException('Aborted','AbortError'))};if(signal?.aborted)return abort();signal?.addEventListener('abort',abort,{once:true});timer=setTimeout(()=>{signal?.removeEventListener('abort',abort);resolve()},seconds*1000)})
+ if(signal?.aborted)throw new DOMException('Aborted','AbortError')
+ return send()
+}
 async function runImage35(query,request){
  const vision=request.op==='vision';let answer40=''
  const local=['matte','superres','transform','remove-background','upscale','expand-canvas','collage','animate'].includes(request.op);
@@ -606,7 +619,7 @@ async function runImage35(query,request){
    const prompt=(request.size?'Create a full-bleed vertical phone wallpaper. Keep the subject within the central narrow column, with uncluttered space at the top for a clock. Render only the artwork, no phone mockup, frame, UI, icons, clock or watermark. If the user gives no subject, use flowing luminous blue and teal glass ribbons on deep midnight black. ':'')+(request.op==='edit'&&request.aspect==='match'?'Preserve the reference subject, camera framing and composition except for the requested changes. ':'')+(request.op==='expand'?'Extend the original scene into the added borders; preserve the center subject. ':request.op==='variations'?'Create a distinct variation of the reference, maintaining its subject. ':request.op==='merge'?'Blend the reference images into a single coherent composition. ':'')+request.prompt;
    for(let k=0;k<request.count;k++){
     loader.step(k+1,request.count);
-    const res=await fetch('/api/chat',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json','x-nox-session-action':'image'},body:JSON.stringify({prompt:prompt.slice(0,2048),references,aspect}),signal:ctrl.signal}).catch(e=>{globalThis.NoxUsage65?.record('Image generation','network error','Cloudflare');throw e});
+    const res=await requestImage167({prompt:prompt.slice(0,2048),references,aspect},ctrl.signal,n=>notice('Image provider busy · retrying once in '+n+' seconds.')).catch(e=>{globalThis.NoxUsage65?.record('Image generation','network error','Cloudflare');throw e});
     globalThis.NoxUsage65?.record('Image generation','HTTP '+res.status,'Cloudflare');
     if(res.status===401){cloudAccess=false;cloudConsent=false;updateCloudMode();throw Error('Session expired. Retry to sign in again.')}
     if(!res.ok){const v=await res.json().catch(()=>({}));const e=Error(v.error||'Image request failed.');if(Number.isFinite(v.retryAfter))e.retryAfter=Math.max(1,Math.min(120,Math.ceil(v.retryAfter)));e.reason=v.reason;throw e}
