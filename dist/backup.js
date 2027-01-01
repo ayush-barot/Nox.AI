@@ -53,15 +53,9 @@ const NoxBackup=(()=>{
   if(!dims||canvas&&(canvas[0]!==dims[0]||canvas[1]!==dims[1]))return null
   return dims
  }
- function appPhoto140(path,value){
-  if(!appPhotoPath140(path)||!str(value)||value.length>340000)return null
-  const mime=/\.png$/i.test(path)?'image/png':/\.webp$/i.test(path)?'image/webp':'image/jpeg',prefix='data:'+mime+';base64,'
-  if(!value.startsWith(prefix))return null
-  const encoded=value.slice(prefix.length)
-  if(!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)||encoded.length%4)return null
-  let raw
-  try{raw=atob(encoded);if(!raw.length||raw.length>250000||btoa(raw)!==encoded)return null}catch{return null}
-  const bytes=Uint8Array.from(raw,c=>c.charCodeAt(0)),v=new DataView(bytes.buffer)
+ function photoDimensions152(bytes,mime){
+  if(!(bytes instanceof Uint8Array)||!bytes.length||bytes.length>10000000||!['image/png','image/jpeg','image/webp'].includes(mime))return null
+  const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength)
   let w=0,h=0
   if(mime==='image/png'){
    if(bytes.length<45||![137,80,78,71,13,10,26,10].every((b,i)=>bytes[i]===b)||v.getUint32(8)!==13||v.getUint32(12)!==0x49484452||v.getUint32(bytes.length-8)!==0x49454e44)return null
@@ -83,7 +77,19 @@ const NoxBackup=(()=>{
    }
   }
   if(!w||!h||w>4096||h>4096||w*h>8000000)return null
-  return {mime,bytes,w,h}
+  return {w,h}
+ }
+ function appPhoto140(path,value){
+  if(!appPhotoPath140(path)||!str(value)||value.length>340000)return null
+  const mime=/\.png$/i.test(path)?'image/png':/\.webp$/i.test(path)?'image/webp':'image/jpeg',prefix='data:'+mime+';base64,'
+  if(!value.startsWith(prefix))return null
+  const encoded=value.slice(prefix.length)
+  if(!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)||encoded.length%4)return null
+  let raw
+  try{raw=atob(encoded);if(!raw.length||raw.length>250000||btoa(raw)!==encoded)return null}catch{return null}
+  const bytes=Uint8Array.from(raw,c=>c.charCodeAt(0))
+  const dims=photoDimensions152(bytes,mime);if(!dims)return null
+  return {mime,bytes,...dims}
  }
  function appMedia140(x){
   if(!obj(x)||!Array.isArray(x.files)||x.files.length>4||!Number.isSafeInteger(x.updated)||x.updated<0)return false
@@ -180,6 +186,6 @@ const NoxBackup=(()=>{
  throw Error('Storage write failed. Import rolled back. Check available browser space.')
  }
  }
- return {keys,labels,capture,validate,plan,commit,appDraft107,appPath107,appSecret107,appPhotoPath140,appPhoto140,appMedia140}
+ return {keys,labels,capture,validate,plan,commit,appDraft107,appPath107,appSecret107,appPhotoPath140,appPhoto140,appMedia140,photoDimensions152}
 })()
 if(typeof module!=='undefined')module.exports=NoxBackup

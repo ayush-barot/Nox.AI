@@ -544,13 +544,15 @@
  el('h2','Local project photos',photoDialog)
  el('p','Choose PNG, JPEG or static WebP photos up to 250 KB each, four files and 500 KB total. Reference the displayed relative path in your HTML or CSS. Photos stay local to this project, included in explicit ZIP exports and chat backups; not sent to the AI model or private preview server. Original bytes retain embedded image metadata.',photoDialog)
  const photoInput=el('input','',photoDialog);photoInput.type='file';photoInput.multiple=true;photoInput.accept='.png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp';photoInput.setAttribute('aria-label','Choose project photos')
+ const galleryPhoto152=el('button','Choose from saved images',photoDialog);galleryPhoto152.type='button'
+ el('p','Saved gallery photos can be copied locally. Larger files are resized if needed and encoded as static WebP to fit the project limit. The gallery original is preserved; save separately to attach the copy.',photoDialog)
  const photoStatus=el('p','',photoDialog);photoStatus.setAttribute('role','status')
  const photoList=el('div','',photoDialog)
  const photoSave=el('button','Save project photos',photoDialog),photoCancel=el('button','Cancel photo changes',photoDialog)
  photoSave.type=photoCancel.type='button';photoCancel.onclick=()=>photoDialog.close();document.body.append(photoDialog)
  css.textContent+='@media(max-width:700px){#appPhotos140[open]{position:fixed!important;inset:var(--phoneY,0px) 0 auto!important;width:100%!important;height:var(--phoneH,100dvh)!important;max-height:none!important;margin:0!important;padding:16px!important}}'
- let photoSession=null,photoEpoch=0
- const photoActive=()=>photoDialog.open&&photoSession?.chat===active&&!temporary&&!business&&!busy&&!reading&&chats.includes(active)&&active.includes(photoSession.reply)
+ let photoSession=null,photoEpoch=0,galleryBusy152=false
+ const photoActive=()=>photoDialog.open&&photoSession?.chat===active&&!temporary&&!business&&!busy&&!reading&&chats.includes(active)&&active.includes(photoSession.reply)&&photoSession.scope===ns&&photoSession.account===(window.noxIdentity52?.account||null)
  function photoRender(){
   photoList.replaceChildren();const rows=photoSession?.files||[]
   for(const [path,data] of rows){
@@ -558,16 +560,68 @@
    const img=el('img','',row);img.src=data;img.alt='Local photo preview';img.style.cssText='width:88px;height:64px;object-fit:cover;border-radius:8px'
    el('span',path+' · '+p.w+'×'+p.h+' · '+Math.ceil(p.bytes.length/1024)+' KB',row)
    const cp=el('button','Copy path',row);cp.type='button';cp.onclick=()=>copy(path)
-   const remove=el('button','Remove photo',row);remove.type='button';remove.onclick=()=>{if(!photoActive())return;photoEpoch++;photoInput.value='';photoSession.files=photoSession.files.filter(x=>x[0]!==path);photoRender();photoStatus.textContent='Photo removal staged; save to apply.'}
+   const remove=el('button','Remove photo',row);remove.type='button';remove.disabled=galleryBusy152;remove.onclick=()=>{if(!photoActive())return;photoEpoch++;photoInput.value='';photoSession.files=photoSession.files.filter(x=>x[0]!==path);photoRender();photoStatus.textContent='Photo removal staged; save to apply.'}
   }
-  photoSave.disabled=!photoActive()||JSON.stringify(rows)===photoSession?.original
+  photoSave.disabled=galleryBusy152||!photoActive()||JSON.stringify(rows)===photoSession?.original;galleryPhoto152.disabled=galleryBusy152||!photoActive()||rows.length>=4;photoInput.disabled=galleryBusy152
  }
  function openPhotos140(reply,chat,done){
   if(temporary||business||busy||reading||chat!==active||!chats.includes(chat)||!chat.includes(reply))throw Error('Open an idle saved personal project chat.')
-  photoEpoch++;photoInput.value='';photoSession={reply,chat,done,files:photos(reply),original:JSON.stringify(photos(reply))};photoStatus.textContent='Review local photos. Changes are staged until saved.';photoDialog.showModal();photoRender()
+  photoEpoch++;galleryBusy152=false;photoInput.value='';photoSession={reply,chat,done,files:photos(reply),original:JSON.stringify(photos(reply)),scope:ns,account:window.noxIdentity52?.account||null};photoStatus.textContent='Review local photos. Changes are staged until saved.';photoDialog.showModal();photoRender()
+ }
+ function galleryPath152(rows,ext){
+  const used=new Set(rows.map(x=>x[0].toLowerCase()))
+  for(let n=1;n<=5;n++){const path='assets/gallery-photo-'+n+'.'+ext;if(![...used].some(x=>x.startsWith('assets/gallery-photo-'+n+'.')))return path}
+  throw Error('Choose a different photo name.')
+ }
+ async function galleryCopy152(blob,rows,current){
+  if(!(blob instanceof Blob)||!/^image\/(png|jpeg|webp)$/.test(blob.type)||!blob.size||blob.size>10000000)throw Error('Choose a saved PNG, JPEG or static WebP up to 10 MB.')
+  const bytes=new Uint8Array(await blob.arrayBuffer());if(!current())return null
+  const dims=NoxBackup.photoDimensions152(bytes,blob.type);if(!dims)throw Error('Unsupported or oversized saved image (maximum 8 megapixels).')
+  const remaining=Math.min(250000,500000-rows.reduce((n,[p,v])=>n+NoxBackup.appPhoto140(p,v).bytes.length,0))
+  if(remaining<1000)throw Error('Project photo storage is full.')
+  const ext={'image/png':'png','image/jpeg':'jpg','image/webp':'webp'}[blob.type]
+  if(bytes.length<=remaining){const path=galleryPath152(rows,ext),value=await decodePhoto141(path,bytes);return current()?{path,value,optimized:false}:null}
+  const bitmap=await createImageBitmap(blob)
+  try{
+   if(!current())return null
+   if(!((bitmap.width===dims.w&&bitmap.height===dims.h)||(bitmap.width===dims.h&&bitmap.height===dims.w)))throw Error('Saved image dimensions did not match decoded image.')
+   const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');if(!ctx)throw Error('Canvas unavailable.')
+   const path=galleryPath152(rows,'webp')
+   for(const edge of [1200,900,650,420]){
+    if(!current())return null
+    const k=Math.min(1,edge/Math.max(bitmap.width,bitmap.height))
+    canvas.width=Math.max(1,Math.round(bitmap.width*k));canvas.height=Math.max(1,Math.round(bitmap.height*k));ctx.drawImage(bitmap,0,0,canvas.width,canvas.height)
+    for(const quality of [.85,.65,.45]){
+     const output=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',quality))
+     if(!current())return null
+     if(output?.type==='image/webp'&&output.size<=remaining){
+      const value=await decodePhoto141(path,new Uint8Array(await output.arrayBuffer()))
+      return current()?{path,value,optimized:true}:null
+     }
+    }
+   }
+   throw Error('Could not fit an optimized WebP copy in the remaining project limit.')
+  }finally{bitmap.close()}
+ }
+ galleryPhoto152.onclick=()=>{
+  if(!photoActive()||galleryBusy152||photoSession.files.length>=4)return
+  const s=photoSession,ticket=++photoEpoch,current=()=>photoActive()&&photoSession===s&&photoEpoch===ticket
+  const opened=window.NoxImageGallery118?.openProject152(current,async blob=>{
+   if(!current())return
+   galleryBusy152=true;photoRender();photoStatus.textContent='Preparing local gallery copy…'
+   try{
+    const result=await galleryCopy152(blob,s.files,current)
+    if(!result||!current())return
+    const next=[...s.files,[result.path,result.value]]
+    if(!NoxBackup.appMedia140({files:next,updated:0}))throw Error('Project photo limits reached.')
+    s.files=next;photoStatus.textContent=(result.optimized?'Optimized static WebP copy ready.':'Original-byte gallery copy ready.')+' Gallery original unchanged; save to attach locally.'
+   }catch(e){if(current())photoStatus.textContent=e.message||'Could not prepare gallery photo.'}
+   finally{if(current()){galleryBusy152=false;photoRender()}}
+  })
+  if(!opened)photoStatus.textContent='Saved images picker is unavailable. Try again.'
  }
  photoInput.onchange=async()=>{
-  if(!photoActive())return
+  if(!photoActive()||galleryBusy152)return
   const selected=Array.from(photoInput.files||[]),s=photoSession,ticket=++photoEpoch
   if(!selected.length)return
   photoSave.disabled=true;photoStatus.textContent='Validating selected photos locally…'
@@ -590,7 +644,7 @@
   finally{if(photoSession===s&&ticket===photoEpoch)photoInput.value=''}
  }
  photoSave.onclick=()=>{
-  if(!photoActive())return
+  if(!photoActive()||galleryBusy152)return
   const {reply,files:rows,done}=photoSession,key=ns+'nox',before=JSON.stringify(chats),previous=reply.appMedia140
   try{
    if(localStorage.getItem(key)!==before)throw Error('Saved chats changed elsewhere. Reopen before saving.')
@@ -600,7 +654,7 @@
    photoDialog.close();done?.();notice('Local project photos saved. No upload or AI request was made.')
   }catch(e){photoStatus.textContent=e.message}
  }
- photoDialog.addEventListener('close',()=>{if(!photoDialog.open){photoEpoch++;photoSession=null;photoInput.value='';photoList.replaceChildren()}})
+ photoDialog.addEventListener('close',()=>{if(!photoDialog.open){photoEpoch++;galleryBusy152=false;photoSession=null;photoInput.value='';photoInput.disabled=false;galleryPhoto152.disabled=false;window.NoxImageGallery118?.closeProject152();photoList.replaceChildren()}})
  new MutationObserver(()=>{if(photoDialog.open&&photoSession?.chat!==active)photoDialog.close()}).observe(document.getElementById('thread'),{childList:true})
  // Exact, reversible placement of a saved local photo into a quoted HTML img src.
  // Source is never reserialized. Skip comments/raw-text blocks, duplicate src and srcset.

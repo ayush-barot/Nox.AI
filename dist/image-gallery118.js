@@ -33,10 +33,10 @@
  const grid=make('div','',D);grid.className='galleryGrid118'
  const pager=make('nav','',D);pager.setAttribute('aria-label','Image gallery pages')
  const previous=button('Previous',()=>{page--;render()},pager),next=button('Next',()=>{page++;render()},pager)
- let urls=[],page=0,revision=0,selectionMode=false,zipping=false,attaching=false,comparing=false,unavailable=0
+ let urls=[],page=0,revision=0,selectionMode=false,zipping=false,attaching=false,comparing=false,unavailable=0,projectPick152=null
  const selected=new Map()
  const purge=()=>{for(const u of urls)URL.revokeObjectURL(u);urls=[]}
- D.addEventListener('close',()=>{if(!D.open){revision++;purge();grid.replaceChildren();selected.clear();selectionMode=false}})
+ D.addEventListener('close',()=>{if(!D.open){revision++;purge();grid.replaceChildren();selected.clear();selectionMode=false;projectPick152=null}})
  const visual=make('dialog','',document.body);visual.id='imageGalleryView118';visual.setAttribute('aria-label','Saved image preview')
  const visualHead=make('header','',visual),visualTitle=make('h2','Image',visualHead)
  button('Close preview',()=>visual.close(),visualHead)
@@ -212,21 +212,22 @@
  }
  async function render(){
   const ticket=++revision;purge();grid.replaceChildren();selected.clear();unavailable=0;recovery.hidden=true;updateSelection()
+  if(projectPick152&&!projectPick152.valid()){D.close();return}
   const q=search.value.trim().toLowerCase(),kind=filter.value,found=collect().filter(x=>(!kind||x.kind===kind)&&(!q||(x.title+' '+x.caption+' '+x.project+' '+x.kind).toLowerCase().includes(q)))
   const size=12,last=Math.max(0,Math.ceil(found.length/size)-1);page=Math.max(0,Math.min(last,page))
   previous.disabled=page===0;next.disabled=page===last
-  status.textContent=found.length?found.length+' saved image'+(found.length===1?'':'s')+' · Page '+(page+1)+' of '+(last+1):'No saved images match this view. Create an image or attach a photo in a saved chat.'
+  status.textContent=found.length?found.length+' saved image'+(found.length===1?'':'s')+' · Page '+(page+1)+' of '+(last+1):projectPick152?'No saved images match this view.':'No saved images match this view. Create an image or attach a photo in a saved chat.'
   const work=[]
   for(const item of found.slice(page*size,page*size+size)){
    const card=make('section','',grid);card.className='galleryCard118'
    const place=make('div','Loading image…',card);place.className='galleryPhoto118'
    const label=make('strong',item.kind,card);const caption=make('p',item.caption,card);caption.className='galleryTitle118';caption.title=item.caption;make('small',(item.project||'General')+(item.archived?' · Archived':''),card)
-   const bar=make('div','',card);bar.className='galleryActions118';button('Open chat',()=>openChatFor(item),bar)
+   const bar=make('div','',card);bar.className='galleryActions118';if(!projectPick152)button('Open chat',()=>openChatFor(item),bar)
    work.push({item,place,bar,card})
   }
   function missing(){
    if(ticket!==revision||!D.open)return
-   unavailable++;recovery.hidden=false
+   unavailable++;recovery.hidden=!!projectPick152
    recoveryText.textContent=unavailable+' image'+(unavailable===1?'':'s')+' on this page unavailable here. Cloud sync transfers chat history, not original photo files. On your previous device, export chats with images; on this device, restore missing originals from that ZIP. Existing files, including unreadable ones, are not overwritten.'
   }
   // Three concurrent reads, bounded page. A changed filter closes old object URLs.
@@ -240,6 +241,14 @@
     place.replaceChildren();const thumb=button('',()=>view(blob,item),place);thumb.setAttribute('aria-label','View '+item.kind.toLowerCase()+' image')
     const img=make('img','',thumb);img.alt=item.kind+' image';img.loading='lazy';img.src=u
     img.onerror=()=>{if(ticket===revision){thumb.remove();place.textContent='Image could not be decoded';missing()}}
+    if(projectPick152){
+     const pick=projectPick152,choose=button('Use in project',()=>{
+      if(ticket!==revision||!D.open||projectPick152!==pick||!pick.valid()||!chats.includes(item.chat)){status.textContent='Project or image changed. Close and try again.';return}
+      D.close();pick.choose(blob)
+     },bar)
+     if(!/^image\/(png|jpeg|webp)$/.test(blob.type)||!blob.size||blob.size>10000000){choose.disabled=true;make('small','Choose PNG, JPEG or static WebP up to 10 MB.',bar)}
+     return
+    }
     if(selectionMode){
      const selectLabel=make('label','',card);selectLabel.className='galleryPick118'
      const check=make('input','',selectLabel);check.type='checkbox';check.disabled=attaching||zipping||comparing;check.setAttribute('aria-label','Select '+item.kind.toLowerCase()+' image: '+item.caption)
@@ -252,12 +261,23 @@
    }))
   }
  }
+ function setup152(pick){
+  projectPick152=pick;D.setAttribute('aria-label',pick?'Choose saved photo for project':'Saved images');heading.textContent=pick?'Choose saved photo for project':'Saved images'
+  desc.textContent=pick?'Select one saved image from this account. A local optimized copy is prepared; the gallery original is not changed. Save separately in your app project.':'Browse images from saved chats in this workspace. Only images available on this browser can be opened or downloaded.'
+  create.hidden=selectBar.hidden=!!pick
+  search.value='';filter.value='';page=0;selectionMode=false
+  if(!D.open)D.showModal();render()
+ }
+ function openProject152(valid,choose){
+  if(D.open||busy||reading||temporary||business||typeof valid!=='function'||typeof choose!=='function'||!valid())return false
+  setup152({valid,choose});return true
+ }
+ function closeProject152(){if(D.open&&projectPick152)D.close()}
  function open(){
   if(busy||reading)return notice('Finish the current task first.')
   if(temporary)return notice('Leave temporary chat to browse saved images.')
   for(const id of ['lib','imageStudio'])if(by(id)?.open)by(id).close()
-  search.value='';filter.value='';page=0;selectionMode=false
-  if(!D.open)D.showModal();render()
+  setup152(null)
  }
  search.oninput=filter.onchange=()=>{page=0;render()}
  const launch=button('Saved images',open);launch.id='savedImages118';launch.className='item';by('library').after(launch)
@@ -273,7 +293,7 @@
  .galleryPhoto118{aspect-ratio:1.25;display:flex;align-items:center;justify-content:center;text-align:center;background:var(--hover);border-radius:9px;overflow:hidden;padding:5px;box-sizing:border-box;color:var(--muted)}
  .galleryPhoto118>button{padding:0;width:100%;height:100%;display:block}.galleryPhoto118 img{width:100%;height:100%;object-fit:contain;display:block}
  .galleryCard118 strong,.galleryCard118 small{display:block;margin:5px 0}.galleryTitle118{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;margin:4px 0;line-height:1.35;min-height:2.7em}
- .gallerySelection118{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}.gallerySelection118 button{border:1px solid var(--line);padding:7px 12px}.gallerySelection118 button[aria-pressed=true]{background:var(--hover)}.gallerySelection118 small{flex-basis:100%;color:var(--muted)}.galleryPick118{min-height:44px;display:flex;align-items:center;gap:6px;padding:4px 8px;margin-top:5px;border:1px solid var(--line);border-radius:9px}.galleryPick118 input{width:20px;height:20px;accent-color:#1670b8}
+ .gallerySelection118[hidden]{display:none!important}.gallerySelection118{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}.gallerySelection118 button{border:1px solid var(--line);padding:7px 12px}.gallerySelection118 button[aria-pressed=true]{background:var(--hover)}.gallerySelection118 small{flex-basis:100%;color:var(--muted)}.galleryPick118{min-height:44px;display:flex;align-items:center;gap:6px;padding:4px 8px;margin-top:5px;border:1px solid var(--line);border-radius:9px}.galleryPick118 input{width:20px;height:20px;accent-color:#1670b8}
  .galleryActions118{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:8px}.galleryActions118 button{border:1px solid var(--line);padding:4px;font-size:12px;white-space:normal}
  #imageGallery118 nav{display:flex;justify-content:space-between;margin-top:12px}#imageGalleryView118 img{max-height:75dvh;max-width:100%;object-fit:contain;display:block;margin:auto}
  .galleryCompareTools117{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.galleryCompareTools117 button{border:1px solid var(--line);padding:8px 12px}
@@ -282,5 +302,5 @@
  .galleryCompareGrid117[hidden],.galleryWipe117[hidden],.gallerySlide117[hidden]{display:none!important}
  @media(max-width:700px){#imageGallery118[open],#imageGalleryView118[open],#imageGalleryCompare117[open]{position:fixed;inset:var(--phoneY,0px) 0 auto;width:100%;max-width:none;height:var(--phoneH,100dvh);max-height:none;margin:0;border:0;border-radius:0;padding:calc(12px + env(safe-area-inset-top)) 12px calc(14px + env(safe-area-inset-bottom))}.galleryGrid118{grid-template-columns:repeat(2,minmax(0,1fr))}.galleryCard118{padding:7px}.galleryActions118 button{font-size:12px;min-height:44px}}
  `
- window.NoxImageGallery118={open}
+ window.NoxImageGallery118={open,openProject152,closeProject152}
 })()

@@ -135,3 +135,5 @@ jobs:
         run: python tests/app-layout-delta150.py
       - name: Verify narrow recovery of malformed app revision JSON wrapper
         run: python tests/app-revision-wrapper151.py
+      - name: Verify local saved gallery project photo copies and optimization
+        run: python tests/app-gallery-photo152.py
