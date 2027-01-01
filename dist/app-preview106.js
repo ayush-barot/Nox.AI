@@ -23,12 +23,35 @@
  const collectedTitle148=el('summary','Measured layout report · 0 observations',collected148)
  const auditRows148=el('pre','',collected148);auditRows148.style.cssText='max-height:100px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;margin:4px 0'
  const copyAudit148=el('button','Copy measured layout report',collected148),clearAudit148=el('button','Clear measurements',collected148);copyAudit148.type=clearAudit148.type='button'
+ const repairPick149=el('select','',collected148);repairPick149.setAttribute('aria-label','Measured overflow to repair');repairPick149.style.cssText='display:block;max-width:100%;min-height:44px;font-size:16px'
+ const repairLayout149=el('button','Review AI layout repair',collected148);repairLayout149.type='button';repairLayout149.style.minHeight='44px'
+ const repairLayoutStatus149=el('p','',collected148);repairLayoutStatus149.setAttribute('aria-live','polite');repairLayoutStatus149.style.cssText='font-size:12px;margin:4px 0'
+ let previewOrigin149=null
+ function reviewable149(){
+  const p=previewOrigin149
+  return !!p&&active===p.chat&&chats.includes(active)&&active.includes(p.reply)&&!temporary&&!business&&!busy&&!reading&&p.scope===ns&&p.account===(window.noxIdentity52?.account||null)&&JSON.stringify(p.entries)===p.snapshot&&JSON.stringify(photos(p.reply))===p.media&&sourceSafe108(p.entries)
+ }
+ function renderRepair149(){
+  const chosen=repairPick149.value,rows=[...measurements148].filter(([,x])=>x.overflow>0)
+  repairPick149.replaceChildren(new Option('Choose measured overflow',''),...rows.map(([k,x])=>new Option(x.path+' · '+x.width+' px viewport · '+x.overflow+' px overflow',k)))
+  if(rows.some(([k])=>k===chosen))repairPick149.value=chosen
+  repairLayout149.disabled=!repairPick149.value||!reviewable149()
+  repairLayoutStatus149.textContent=!rows.length?'No measured overflow to repair.':!reviewable149()?'AI repair needs an unchanged, idle saved app within the source review limit. Open Preview app from its card.':'Choose one measured overflow. Review exact source; no model call until you send.'
+ }
+ repairPick149.onchange=()=>{repairLayout149.disabled=!repairPick149.value||!reviewable149()}
+ repairLayout149.onclick=()=>{
+  const p=previewOrigin149,x=measurements148.get(repairPick149.value)
+  if(!audit147||!d.open||!x||!x.overflow||!reviewable149()){repairLayoutStatus149.textContent='Source or preview changed. Reopen the project and measure again.';return}
+  if(doc||imageRefs35.length){repairLayoutStatus149.textContent='Remove current attachments before a text-only revision.';return}
+  const goal='Fix measured horizontal overflow in '+x.path+' at '+x.width+' px viewport ('+x.overflow+' px overflow). Static HTML/CSS observation, not runtime diagnosis. Preserve design, behavior, other widths and local photo paths. Do not invent images, add external resources or clip content just to suppress scrolling.'
+  try{edit(p.reply,p.chat,p.entries,goal);d.close()}catch(e){repairLayoutStatus149.textContent=e.message||'Could not review layout repair.'}
+ }
  const measurements148=new Map()
  function renderReport148(){
   const rows=[...measurements148.values()]
   collectedTitle148.textContent='Measured layout report · '+rows.length+' observation(s)'
   auditRows148.textContent=rows.map(x=>x.path+' · '+x.preset+' '+x.width+' px · '+x.overflow+' px overflow · '+x.missing+'/'+x.images+' HTML image(s) not loaded').join('\n')
-  copyAudit148.disabled=clearAudit148.disabled=!rows.length
+  copyAudit148.disabled=clearAudit148.disabled=!rows.length;renderRepair149()
  }
  copyAudit148.onclick=()=>{if(measurements148.size)copy('Static HTML/CSS measurements of the current local preview; project scripts disabled. Not runtime or physical-device certification. Only measured page/viewport combinations are listed.\n'+auditRows148.textContent)}
  clearAudit148.onclick=()=>{measurements148.clear();renderReport148()}
@@ -233,11 +256,11 @@
   const delay=Math.max(0,250-(performance.now()-lastMove))
   if(delay){if(!routeTimer109)routeTimer109=setTimeout(move,delay)}else move()
  })
- d.addEventListener('close',()=>{if(d.open)return;observer119?.disconnect();observer119=null;summary119='';audit147=false;clearTimeout(auditTimer147);auditWidth147=0;measurements148.clear();collected148.hidden=true;collected148.open=false;renderReport148();layoutReport147.hidden=true;layoutReport147.textContent='';clearTimeout(routeTimer109);routeTimer109=0;host.replaceChildren();files=null;photos140=new Map();frame=null;page='';history=[];token='';owner=null})
+ d.addEventListener('close',()=>{if(d.open)return;observer119?.disconnect();observer119=null;summary119='';audit147=false;clearTimeout(auditTimer147);auditWidth147=0;previewOrigin149=null;measurements148.clear();collected148.hidden=true;collected148.open=false;renderReport148();layoutReport147.hidden=true;layoutReport147.textContent='';clearTimeout(routeTimer109);routeTimer109=0;host.replaceChildren();files=null;photos140=new Map();frame=null;page='';history=[];token='';owner=null})
  if(document.getElementById('thread'))new MutationObserver(()=>{if(d.open&&owner!==active)d.close()}).observe(document.getElementById('thread'),{childList:true})
- function open(entries,skipRepair=false,media=[]){
+ function open(entries,skipRepair=false,media=[],reply=null){
   try{validEntries(entries);if(!NoxBackup.appMedia140({files:media,updated:0}))throw Error('Invalid project photos.');if(!skipRepair&&repairCandidates109(entries).length){reviewRepair109(entries,true,media);return}files=validEntries(entries);photos140=new Map(media)}catch(e){notice(e.message);return}
-  history=[];page='';lastMove=0;owner=active;viewport119.value='fit';audit147=false;measurements148.clear();collected148.hidden=true;collected148.open=false;renderReport148();layout147.textContent='Review static layout';layoutReport147.hidden=true;layoutReport147.textContent=''
+  history=[];page='';lastMove=0;owner=active;previewOrigin149=reply&&active?.includes(reply)?{reply,chat:active,entries,snapshot:JSON.stringify(entries),media:JSON.stringify(media),scope:ns,account:window.noxIdentity52?.account||null}:null;viewport119.value='fit';audit147=false;measurements148.clear();collected148.hidden=true;collected148.open=false;renderReport148();layout147.textContent='Review static layout';layoutReport147.hidden=true;layoutReport147.textContent=''
   picker.replaceChildren();for(const name of files.keys())if(/\.html$/i.test(name))picker.add(new Option(name,name))
   if(!d.open)d.showModal();show('index.html','',false);observer119?.disconnect();observer119=new ResizeObserver(resize119);observer119.observe(host)
  }

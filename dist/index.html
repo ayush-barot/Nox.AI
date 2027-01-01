@@ -3316,7 +3316,7 @@ window.Nox41=(()=>{
    control(card,'Review project changes',()=>run(()=>window.NoxAppReview120.open(reply,owner,original,data)))
    if(window.NoxApp106?.isRevision(q))control(card,'Compare AI revision',()=>window.NoxAppReview120.openRevision(reply,owner))
    control(card,'Check app project',()=>run(()=>window.NoxAppChecks121.open(reply,owner,data)))
-   control(card,'Preview app',()=>run(()=>window.NoxApp106.open(data,false,window.NoxApp106.photos(reply))))
+   control(card,'Preview app',()=>run(()=>window.NoxApp106.open(data,false,window.NoxApp106.photos(reply),reply)))
    if(!temporary&&!business)control(card,'AI edit project',()=>run(()=>window.NoxApp106.edit(reply,owner,data)))
    el(card,'small','Drafts are saved only with regular personal chats on this browser. Review generated code; do not store secrets. File links are not rewritten automatically.')
    refresh()
@@ -3874,7 +3874,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='148',account=$('account')
+ const build='149',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
@@ -4687,10 +4687,10 @@ body.workPreview61 main{margin-right:min(51vw,840px)}
 </style>
 <script src="site-assets75.js?v=92"></script>
 <script src="design76.js?v=68"></script>
-<script src="app-preview106.js?v=148"></script>
+<script src="app-preview106.js?v=149"></script>
 <script src="app-review120.js?v=138"></script>
 <script src="app-checks121.js?v=145"></script>
-<script src="work-actions61.js?v=142"></script>
+<script src="work-actions61.js?v=149"></script>
 
 <style>
 #quick45 .modelActions62{display:flex;flex-direction:column;gap:3px;padding:6px 0 8px;margin:0 0 6px;width:100%;border-bottom:1px solid var(--line)}
