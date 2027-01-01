@@ -115,3 +115,5 @@ jobs:
         run: |
           python tests/app-photo-zip141.py
           python tests/app-zip-import112.py
+      - name: Verify local photo carry across explicit source-only revision
+        run: python tests/app-photo-revision142.py

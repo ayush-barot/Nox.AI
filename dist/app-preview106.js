@@ -249,18 +249,30 @@
  el('p','Review the exact working files below. Drafting sends nothing. If you press Send, this source and usual chat context go to the selected model provider and may be saved in chat history. The returned project is separate; your original and saved draft are not replaced.',edit108)
  const goal108=el('textarea','',edit108);goal108.rows=3;goal108.maxLength=500;goal108.placeholder='Describe the change across these files';goal108.setAttribute('aria-label','App AI edit request');goal108.style.width='100%'
  const source108=el('pre','',edit108);source108.style.cssText='max-height:35vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px'
+ const carryLabel142=el('label','',edit108),carry142=el('input','',carryLabel142);carry142.type='checkbox';carry142.setAttribute('aria-label','Keep project photos in revised app');const carryText142=el('span',' Keep local project photos in the returned app (nothing sent to AI)',carryLabel142);carryLabel142.hidden=true
  const editStatus108=el('p','',edit108);editStatus108.setAttribute('role','status')
  const draft108=el('button','Draft AI app revision',edit108);draft108.type='button'
  const cancel108=el('button','Cancel AI app edit',edit108);cancel108.type='button';cancel108.onclick=()=>edit108.close()
  document.body.append(edit108)
  css.textContent+='@media(max-width:700px){#appEdit108[open]{position:fixed!important;inset:var(--phoneY,0px) 0 auto!important;width:100%!important;height:var(--phoneH,100dvh)!important;max-height:none!important;margin:0!important;border-radius:0!important}}'
  let selection108=null
+ const pendingPhotos142=new WeakMap()
+ function finishRevisionPhotos142(query,chat,reply){
+  const pending=pendingPhotos142.get(chat);pendingPhotos142.delete(chat)
+  if(!pending||temporary||business||chat!==active||!chats.includes(chat)||!chat.includes(pending.sourceReply)||pending.prompt!==query||pending.scope!==ns||pending.account!==(window.noxIdentity52?.account||null))return false
+  if(JSON.stringify(photos(pending.sourceReply))!==JSON.stringify(pending.media))return false
+  // Only a validated separate revision receives the explicitly opted-in local copy.
+  try{if(!revisionResult(query,reply.content)||!NoxBackup.appMedia140({files:pending.media,updated:0}))return false}catch{return false}
+  const key=ns+'nox',before=JSON.stringify(chats);if(localStorage.getItem(key)!==before){notice('Source revision kept; local photos were not copied because storage changed.');return false}
+  reply.appMedia140={files:pending.media.map(x=>x.slice()),updated:Date.now()}
+  try{localStorage.setItem(key,JSON.stringify(chats));return true}catch{delete reply.appMedia140;notice('Source revision saved; photo copy exceeded local storage. Reattach photos if needed.');return false}
+ }
  function edit(reply,chat,entries,initialGoal=''){
   if(temporary||business||busy||reading||active!==chat||!active.includes(reply)||!chats.includes(active))throw Error('Open an idle saved personal app chat first.')
   if(!sourceSafe108(entries))throw Error('Use 2–8 source files, at most 4,500 source characters, without embedded photos or apparent credentials.')
-  if(photos(reply).length&&!confirm('Local project photos stay on this device and are not sent. The AI revision is a separate app; reattach photos to that result if needed. Continue with text source only?'))return
   if(typeof initialGoal!=='string'||initialGoal.length>500||NoxBackup.appSecret107(initialGoal))throw Error('Shorten or sanitize the repair brief before drafting.')
-  selection108={reply,chat,files:copy107(entries)}
+  const media=photos(reply);selection108={reply,chat,files:copy107(entries),media}
+  carryLabel142.hidden=!media.length;carry142.checked=!!media.length;carryText142.textContent=' Keep '+media.length+' local photo(s) in the returned app. Only source text is sent; this local copy applies to the exact reviewed draft in this browser session.'
   goal108.value=initialGoal;source108.textContent=JSON.stringify(selection108.files,null,2);editStatus108.textContent=entries.length+' selected files · nothing sent'
   edit108.showModal()
  }
@@ -273,6 +285,10 @@
    revisionRequest(prompt)
    if(document.getElementById('q').value.trim()&&!confirm('Replace the unsent chat draft?'))return
    if(!confirm('Place these selected files in the chat draft? Source is shared with the model only when you press Send.'))return
+   if(carry142.checked&&selection.media.length){
+    if(JSON.stringify(photos(selection.reply))!==JSON.stringify(selection.media))throw Error('Local photos changed. Reopen the edit review.')
+    pendingPhotos142.set(selection.chat,{prompt,sourceReply:selection.reply,media:selection.media.map(x=>x.slice()),scope:ns,account:window.noxIdentity52?.account||null})
+   }else pendingPhotos142.delete(selection.chat)
    edit108.close();draft(prompt);notice('AI app revision drafted. Review and Send for a separate project version.')
   }catch(e){editStatus108.textContent=e.message}
  }
@@ -670,5 +686,5 @@
  }
  import111.addEventListener('close',()=>{if(!import111.open){resetImport111('');importOwner111=null;flat111.value='';folder111.value='';zip111.value='';name111.value=''}})
  new MutationObserver(()=>{if(import111.open&&importOwner111!==active)import111.close()}).observe(document.getElementById('thread'),{childList:true})
- window.NoxApp106={photos,photoZip140,openPhotos140,cssAssets139,open,working,persist107,restore107,validate:validEntries,edit,isRevision,revisionRequest,revisionResult,repairCandidates109,reviewRepair109,importOpen111}
+ window.NoxApp106={photos,photoZip140,openPhotos140,finishRevisionPhotos142,cssAssets139,open,working,persist107,restore107,validate:validEntries,edit,isRevision,revisionRequest,revisionResult,repairCandidates109,reviewRepair109,importOpen111}
 })()

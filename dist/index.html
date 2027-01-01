@@ -1074,7 +1074,7 @@ document.querySelector('form').onsubmit=async e=>{
  if(repoLinks73.length)answer+='\n\nPublic source excerpts supplied (pinned revision; not executed)\n'+repoLinks73.map(l=>l.name+' '+l.url).join('\n')
  if(refs)delete refs.text
  active.push({role:'user',content:query},{role:'assistant',content:answer,sources:links40.length?links40:repoLinks73.length?repoLinks73:citations.filter(v=>!refs||refs.rows.some(r=>r.name===v.name||r.text.includes(v.url))).map(({name,url})=>({name,url})),source:calculation?(arithmetic?'Arithmetic calculator':'Project calculator'):greeting?'Nox · Quick greeting':!model||doc&&!text?'File search':generatedSource||source24(),refs})
- if(dot25)meta(active).dot25=true;if(bot)active[0].bot=bot;if(!temporary){if(!meta(active).project&&active.length===2)meta(active).project=dot25?'':group;chats=[active,...chats.filter(c=>c!==active)];notice(dot25?'':'Nox can make mistakes.');persist()}else notice('Temporary chat · Not saved')
+ if(dot25)meta(active).dot25=true;if(bot)active[0].bot=bot;if(!temporary){if(!meta(active).project&&active.length===2)meta(active).project=dot25?'':group;chats=[active,...chats.filter(c=>c!==active)];notice(dot25?'':'Nox can make mistakes.');persist();window.NoxApp106?.finishRevisionPhotos142?.(query,active,active.at(-1))}else notice('Temporary chat · Not saved')
  render()
  window.dispatchEvent(new Event('nox:reply57'))
  window.NoxWork61?.afterReply(raw45,active.at(-1))
@@ -3874,7 +3874,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='141',account=$('account')
+ const build='142',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
@@ -4687,10 +4687,10 @@ body.workPreview61 main{margin-right:min(51vw,840px)}
 </style>
 <script src="site-assets75.js?v=92"></script>
 <script src="design76.js?v=68"></script>
-<script src="app-preview106.js?v=141"></script>
+<script src="app-preview106.js?v=142"></script>
 <script src="app-review120.js?v=138"></script>
 <script src="app-checks121.js?v=140"></script>
-<script src="work-actions61.js?v=104"></script>
+<script src="work-actions61.js?v=142"></script>
 
 <style>
 #quick45 .modelActions62{display:flex;flex-direction:column;gap:3px;padding:6px 0 8px;margin:0 0 6px;width:100%;border-bottom:1px solid var(--line)}
