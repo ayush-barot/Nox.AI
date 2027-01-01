@@ -417,10 +417,19 @@
  // Private, explicit project photo manager. Metadata is not part of reply.content.
  const photoCache140=new WeakMap()
  function photos(reply){const record=reply?.appMedia140;if(!record||typeof record!=="object")return [];if(!photoCache140.has(record))photoCache140.set(record,NoxBackup.appMedia140(record)?record.files.map(x=>x.slice()):[]);return photoCache140.get(record).map(x=>x.slice())}
+ async function decodePhoto141(path,bytes){
+  if(!NoxBackup.appPhotoPath140(path)||!(bytes instanceof Uint8Array)||!bytes.length||bytes.length>250000)throw Error('Choose PNG or JPEG assets no larger than 250 KB.')
+  let raw='';for(let i=0;i<bytes.length;i+=4096)raw+=String.fromCharCode(...bytes.subarray(i,i+4096))
+  const value='data:image/'+(/\.png$/i.test(path)?'png':'jpeg')+';base64,'+btoa(raw),p=NoxBackup.appPhoto140(path,value)
+  if(!p)throw Error('Invalid photo format, dimensions or size.')
+  const bitmap=await createImageBitmap(new Blob([p.bytes],{type:p.mime}));const valid=(bitmap.width===p.w&&bitmap.height===p.h)||(bitmap.width===p.h&&bitmap.height===p.w);bitmap.close()
+  if(!valid)throw Error('Photo dimensions did not match decoded image.')
+  return value
+ }
  function photoZip140(reply){return photos(reply).map(([path,value])=>{const p=NoxBackup.appPhoto140(path,value);return [path,new Blob([p.bytes],{type:p.mime})]})}
  const photoDialog=el('dialog');photoDialog.id='appPhotos140';photoDialog.setAttribute('aria-label','Local project photos');photoDialog.style.cssText='width:min(680px,94vw);max-height:90dvh;overflow:auto;box-sizing:border-box'
  el('h2','Local project photos',photoDialog)
- el('p','Choose PNG or JPEG photos up to 250 KB each, four files and 500 KB total. Reference the displayed relative path in your HTML or CSS. Photos stay local to this project, included in explicit ZIP exports and chat backups; not sent to the AI model or private preview server.',photoDialog)
+ el('p','Choose PNG or JPEG photos up to 250 KB each, four files and 500 KB total. Reference the displayed relative path in your HTML or CSS. Photos stay local to this project, included in explicit ZIP exports and chat backups; not sent to the AI model or private preview server. Original bytes retain embedded image metadata.',photoDialog)
  const photoInput=el('input','',photoDialog);photoInput.type='file';photoInput.multiple=true;photoInput.accept='.png,.jpg,.jpeg,image/png,image/jpeg';photoInput.setAttribute('aria-label','Choose project photos')
  const photoStatus=el('p','',photoDialog);photoStatus.setAttribute('role','status')
  const photoList=el('div','',photoDialog)
@@ -458,11 +467,8 @@
     const base=file.name.slice(0,-ext.length-1).toLowerCase().replace(/[^a-z0-9_-]+/g,'-').replace(/^[-_]+|[-_]+$/g,'').slice(0,70)||'photo'
     const path='assets/'+base+'.'+ext;if(seen.has(path))throw Error('A photo already has this relative path. Remove or rename it first.')
     const bytes=new Uint8Array(await file.arrayBuffer());if(!photoActive()||s!==photoSession||ticket!==photoEpoch)return
-    let raw='';for(let i=0;i<bytes.length;i+=4096)raw+=String.fromCharCode(...bytes.subarray(i,i+4096))
-    const value='data:image/'+(ext==='png'?'png':'jpeg')+';base64,'+btoa(raw),p=NoxBackup.appPhoto140(path,value)
-    if(!p)throw Error('Invalid photo format, dimensions or size.')
-    const bitmap=await createImageBitmap(new Blob([p.bytes],{type:p.mime}));const valid=(bitmap.width===p.w&&bitmap.height===p.h)||(bitmap.width===p.h&&bitmap.height===p.w);bitmap.close()
-    if(!photoActive()||s!==photoSession||ticket!==photoEpoch)return;if(!valid)throw Error('Photo dimensions did not match decoded image.')
+    const value=await decodePhoto141(path,bytes)
+    if(!photoActive()||s!==photoSession||ticket!==photoEpoch)return
     seen.add(path);next.push([path,value])
    }
    if(!NoxBackup.appMedia140({files:next,updated:0}))throw Error('Project photos exceed the 500 KB total limit.')
@@ -487,7 +493,7 @@
  const import111=el('dialog');import111.id='appImport111';import111.setAttribute('aria-label','Import local app project')
  import111.style.cssText='width:min(780px,96vw);max-width:none;max-height:90dvh;padding:18px;overflow:auto;box-sizing:border-box'
  el('h2','Import local app project',import111)
- el('p','Choose a small static project with index.html and at least one other source file. Select flat source files, a clean folder, or a small compatible project ZIP. No binary assets, hidden files, dependencies, encrypted archives, server execution or credentials. Nothing goes to AI or is deployed when you import. The new local chat can be included in later backups/sync or model context if you explicitly use those workflows; review files and remove secrets first.',import111)
+ el('p','Choose a small static project with index.html and at least one other source file. Select flat source files, a clean folder, or a small compatible project ZIP. PNG/JPEG project photos at safe relative paths are accepted within the local photo size limits. Original bytes retain any embedded image metadata. No other binary assets, hidden files, dependencies, encrypted archives, server execution or credentials. Nothing goes to AI or is deployed when you import. The new local chat can be included in later backups/sync or model context if you explicitly use those workflows; review files and remove secrets first.',import111)
  const name111=el('input','',import111);name111.type='text';name111.maxLength=80;name111.placeholder='Project name (optional)';name111.setAttribute('aria-label','Imported project name');name111.style.width='100%'
  const flat111=el('input','',import111);flat111.type='file';flat111.multiple=true;flat111.setAttribute('aria-label','Choose source files');flat111.accept='.html,.css,.js,.json,.md,.txt,.svg,.ts,.jsx,.tsx'
  const zip111=el('input','',import111);zip111.type='file';zip111.accept='.zip,application/zip';zip111.setAttribute('aria-label','Choose project ZIP')
@@ -501,9 +507,9 @@
  const importCancel111=el('button','Cancel project import',import111);importCancel111.type='button';importCancel111.onclick=()=>import111.close()
  document.body.append(import111)
  css.textContent+='@media(max-width:700px){#appImport111[open]{position:fixed!important;inset:var(--phoneY,0px) 0 auto!important;width:100%!important;height:var(--phoneH,100dvh)!important;max-height:none!important;margin:0!important;border-radius:0!important}}'
- let importOwner111=null,importData111=null,importGeneration111=0
+ let importOwner111=null,importData111=null,importMedia141=[],importGeneration111=0
  function resetImport111(status){
-  importGeneration111++;importData111=null;importSave111.disabled=true;importFiles111.replaceChildren();importStatus111.textContent=status
+  importGeneration111++;importData111=null;importMedia141=[];importSave111.disabled=true;importFiles111.replaceChildren();importStatus111.textContent=status
  }
  function importOpen111(){
   if(temporary||business||busy||reading){notice('Open an idle regular personal chat to import a project.');return}
@@ -517,51 +523,56 @@
   resetImport111('Checking selected source paths…')
   const generation=importGeneration111,still=()=>import111.open&&importOwner111===active&&generation===importGeneration111
   try{
-   if(selected.length<2||selected.length>30)throw Error('Select 2–30 source files, including index.html.')
+   if(selected.length<2||selected.length>34)throw Error('Select 2–30 source files, including index.html, plus up to four photos.')
    let root=''
    if(isFolder){
     const first=selected[0].webkitRelativePath||''
     root=first.split('/')[0]
     if(!root||!first.includes('/')||selected.some(f=>!f.webkitRelativePath?.startsWith(root+'/')))throw Error('Choose one source folder.')
    }
-   const seen=new Set(),paths=[];let bytes=0
+   const seen=new Set(),paths=[];let bytes=0,photoBytes=0,photoCount=0,sourceCount=0
    // Check every path and byte size before reading any file content.
    for(const f of selected){
     const path=isFolder?f.webkitRelativePath.slice(root.length+1):f.name
-    if(!NoxBackup.appPath107(path)||seen.has(path.toLowerCase())||/(?:^|\/)(?:node_modules|vendor|dist|build|coverage|__pycache__)(?:\/|$)/i.test(path))throw Error('Unsupported, duplicate or unsafe path: '+path+'. Choose a clean source folder; excluded files are not read.')
-    if(f.size>400000||(bytes+=f.size)>800000)throw Error('Selected source files exceed the local import size limit.')
+    if(!(NoxBackup.appPath107(path)||isFolder&&NoxBackup.appPhotoPath140(path))||seen.has(path.toLowerCase())||/(?:^|\/)(?:node_modules|vendor|dist|build|coverage|__pycache__)(?:\/|$)/i.test(path))throw Error('Unsupported, duplicate or unsafe path: '+path+'. Choose a clean source folder; excluded files are not read.')
+    const photo=NoxBackup.appPhotoPath140(path)
+    if(photo&&(++photoCount>4||(photoBytes+=f.size)>500000)||!photo&&++sourceCount>30)throw Error('Photo or source file count/size limit exceeded (four photos / 500 KB, thirty source files).')
+    if(f.size>(photo?250000:400000)||(bytes+=f.size)>1300000)throw Error('Selected source files exceed the local import size limit.')
     seen.add(path.toLowerCase());paths.push(path)
    }
-   if(!paths.includes('index.html'))throw Error('The selected root needs index.html.')
-   importStatus111.textContent='Reading selected UTF-8 source locally…'
-   const entries=[];let size=0
+   if(!paths.includes('index.html')||sourceCount<2)throw Error('The selected root needs index.html and another source file.')
+   importStatus111.textContent='Reading selected UTF-8 source and local photos…'
+   const entries=[],media=[];let size=0
    for(let i=0;i<selected.length;i++){
-    const value=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await selected[i].arrayBuffer())
+    const raw=new Uint8Array(await selected[i].arrayBuffer());if(!still())return
+    if(NoxBackup.appPhotoPath140(paths[i])){media.push([paths[i],await decodePhoto141(paths[i],raw)]);if(!still())return;continue}
+    const value=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(raw)
     if(!still())return
     if(value.includes('\0')||value.length>100000||(size+=value.length)>200000||NoxBackup.appSecret107(value))throw Error('Unsupported, oversized or apparent credential content in '+paths[i]+'. No files were imported.')
     entries.push([paths[i],value])
    }
-   if(!NoxBackup.appDraft107({files:entries,updated:0}))throw Error('Invalid local project source.')
+   if(entries.length<2||!NoxBackup.appDraft107({files:entries,updated:0})||!NoxBackup.appMedia140({files:media,updated:0}))throw Error('Invalid local project source or photo limits.')
    if(!still())return
-   showImport111(entries,root)
+   showImport111(entries,root,media)
   }catch(e){if(still()){resetImport111(e.message||'Unable to read selected UTF-8 files.');flat111.value='';folder111.value='';zip111.value=''}}
  }
- function showImport111(entries,root=''){
+ function showImport111(entries,root='',media=[]){
   entries.sort(([a],[b])=>a==='index.html'?-1:b==='index.html'?1:a.localeCompare(b))
-  importData111=entries
+  importData111=entries;importMedia141=media
   if(!name111.value&&root)name111.value=root.slice(0,80)
   for(const [path,value] of entries){
    const detail=el('details','',importFiles111)
    el('summary',path+' · '+value.length+' characters',detail)
    const pre=el('pre',value,detail);pre.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;max-height:25vh;overflow:auto;font-size:12px'
   }
-  importStatus111.textContent=entries.length+' source files ready to review · '+entries.reduce((n,x)=>n+x[1].length,0)+' characters · no files saved or sent'
+  for(const [path,value] of media){const detail=el('details','',importFiles111),p=NoxBackup.appPhoto140(path,value);el('summary',path+' · '+Math.ceil(p.bytes.length/1024)+' KB photo',detail);const img=el('img','',detail);img.alt='Selected local project photo';img.src=value;img.style.cssText='max-width:180px;max-height:120px;object-fit:contain'}
+  importStatus111.textContent=entries.length+' source files ready to review · '+(media.length?media.length+' local photo(s) · ':'')+entries.reduce((n,x)=>n+x[1].length,0)+' characters · no files saved or sent'
   importSave111.disabled=false
  }
  const crcTable112=Array.from({length:256},(_,v)=>{for(let i=0;i<8;i++)v=(v>>>1)^((v&1)?0xedb88320:0);return v})
  function crc112(bytes){let n=-1;for(const byte of bytes)n=(n>>>8)^crcTable112[(n^byte)&255];return (~n)>>>0}
  const utf112=bytes=>new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes)
- const validPath112=path=>NoxBackup.appPath107(path)&&!/(?:^|\/)(?:node_modules|vendor|dist|build|coverage|__pycache__)(?:\/|$)/i.test(path)
+ const validPath112=path=>(NoxBackup.appPath107(path)||NoxBackup.appPhotoPath140(path))&&!/(?:^|\/)(?:node_modules|vendor|dist|build|coverage|__pycache__)(?:\/|$)/i.test(path)
  async function inflate112(bytes,limit,still){
   if(typeof DecompressionStream!=='function')throw Error('Compressed ZIP is unsupported here. Export a stored ZIP or choose a source folder.')
   let stream
@@ -573,14 +584,14 @@
   return out
  }
  async function parseZip112(file,still){
-  if(file.size>1000000||file.size<22)throw Error('Choose a ZIP between 22 bytes and 1 MB.')
+  if(file.size>1500000||file.size<22)throw Error('Choose a ZIP between 22 bytes and 1.5 MB.')
   const bytes=new Uint8Array(await file.arrayBuffer());if(!still())throw Error('Selection changed.')
   const v=new DataView(bytes.buffer),u16=n=>v.getUint16(n,true),u32=n=>v.getUint32(n,true)
   let end=-1
   for(let i=bytes.length-22;i>=Math.max(0,bytes.length-65557);i--)if(u32(i)===0x06054b50&&i+22+u16(i+20)===bytes.length){end=i;break}
   if(end<0)throw Error('Invalid ZIP directory.')
   const total=u16(end+10),centralSize=u32(end+12),central=u32(end+16)
-  if(u16(end+4)||u16(end+6)||u16(end+8)!==total||total<2||total>60||central+centralSize!==end)throw Error('ZIP must be a small single-disk archive (2–60 records).')
+  if(u16(end+4)||u16(end+6)||u16(end+8)!==total||total<2||total>64||central+centralSize!==end)throw Error('ZIP must be a small single-disk archive (2–64 records).')
   const records=[];let pos=central,sum=0
   // Validate every central and local header, every path and declared size
   // before decompressing any file. No files are written to a filesystem.
@@ -588,7 +599,7 @@
    if(pos+46>end||u32(pos)!==0x02014b50)throw Error('Invalid ZIP central record.')
    const flags=u16(pos+8),method=u16(pos+10),crc=u32(pos+16),compressed=u32(pos+20),size=u32(pos+24),nameLen=u16(pos+28),extra=u16(pos+30),comment=u16(pos+32),disk=u16(pos+34),attr=u32(pos+38),offset=u32(pos+42)
    const next=pos+46+nameLen+extra+comment
-   if(next>end||!nameLen||nameLen>500||disk||flags&~0x800||![0,8].includes(method)||size>400000||(sum+=size)>800000||compressed>1000000)throw Error('Unsupported ZIP flags, compression, record size or file count.')
+   if(next>end||!nameLen||nameLen>500||disk||flags&~0x800||![0,8].includes(method)||size>400000||(sum+=size)>1300000||compressed>1500000)throw Error('Unsupported ZIP flags, compression, record size or file count.')
    const name=utf112(bytes.subarray(pos+46,pos+46+nameLen)),dir=name.endsWith('/')
    const parts=(dir?name.slice(0,-1):name).split('/')
    const mode=(attr>>>16)&0xf000
@@ -602,37 +613,40 @@
   const ordered=records.slice().sort((a,b)=>a.offset-b.offset)
   if(ordered.some((x,i)=>i&&x.offset<ordered[i-1].dataEnd))throw Error('Overlapping ZIP entries.')
   const sources=records.filter(x=>!x.dir)
-  if(sources.length<2||sources.length>30)throw Error('Select 2–30 source files in the ZIP.')
+  if(sources.length<2||sources.length>34)throw Error('Select 2–30 source files and up to four photos in the ZIP.')
   let root=''
   if(!sources.some(x=>x.name==='index.html')){
    const first=sources[0].name.split('/')[0]
    if(first&&sources.every(x=>x.name.startsWith(first+'/'))&&sources.some(x=>x.name===first+'/index.html'))root=first
   }
-  const seen=new Set(),paths=[]
+  const seen=new Set(),paths=[];let photoCount=0,photoBytes=0,sourceCount=0
   for(const x of sources){
    const path=root?x.name.slice(root.length+1):x.name
    if(!validPath112(path)||seen.has(path.toLowerCase()))throw Error('Unsupported or duplicate ZIP source path: '+path)
+   const photo=NoxBackup.appPhotoPath140(path)
+   if(photo&&(x.size>250000||++photoCount>4||(photoBytes+=x.size)>500000)||!photo&&++sourceCount>30)throw Error('ZIP photo or source file count/size limit exceeded (four photos / 500 KB, 250 KB each, thirty source files).')
    seen.add(path.toLowerCase());paths.push(path)
   }
-  if(!paths.includes('index.html'))throw Error('The archive root needs index.html.')
+  if(!paths.includes('index.html')||sourceCount<2)throw Error('The archive root needs index.html and another source file.')
   for(const x of records.filter(x=>x.dir&&x.method===8)){const empty=await inflate112(bytes.subarray(x.data,x.dataEnd),0,still);if(empty.length)throw Error('Invalid ZIP directory data.')}
-  const entries=[];let chars=0
+  const entries=[],media=[];let chars=0
   for(let i=0;i<sources.length;i++){
    if(!still())throw Error('Selection changed.')
    const x=sources[i],packed=bytes.subarray(x.data,x.dataEnd),unpacked=x.method===0?packed:await inflate112(packed,x.size,still)
    if(unpacked.length!==x.size||crc112(unpacked)!==x.crc)throw Error('ZIP integrity check failed for '+paths[i]+'. No files imported.')
+   if(NoxBackup.appPhotoPath140(paths[i])){media.push([paths[i],await decodePhoto141(paths[i],unpacked)]);if(!still())throw Error('Selection changed.');continue}
    const value=utf112(unpacked)
    if(value.includes('\0')||value.length>100000||(chars+=value.length)>200000||NoxBackup.appSecret107(value))throw Error('Unsupported, oversized or apparent credential content in '+paths[i]+'. No files imported.')
    entries.push([paths[i],value])
   }
-  if(!NoxBackup.appDraft107({files:entries,updated:0}))throw Error('Invalid app project in ZIP.')
-  return {entries,root:root||file.name.replace(/\.zip$/i,'')}
+  if(entries.length<2||!NoxBackup.appDraft107({files:entries,updated:0})||!NoxBackup.appMedia140({files:media,updated:0}))throw Error('Invalid app project or photo limits in ZIP.')
+  return {entries,media,root:root||file.name.replace(/\.zip$/i,'')}
  }
  async function readZip112(){
   const file=zip111.files?.[0];if(!file)return
   resetImport111('Validating ZIP paths, sizes and source integrity locally…')
   const generation=importGeneration111,still=()=>import111.open&&importOwner111===active&&generation===importGeneration111
-  try{const result=await parseZip112(file,still);if(still())showImport111(result.entries,result.root)}
+  try{const result=await parseZip112(file,still);if(still())showImport111(result.entries,result.root,result.media)}
   catch(e){if(still()){resetImport111(e.message||'Invalid or unsupported ZIP.');zip111.value=''}}
  }
  flat111.onchange=()=>{folder111.value='';zip111.value='';readImport111(flat111,false)}
@@ -645,7 +659,7 @@
   const old=localStorage.getItem(ns+'nox'),before=JSON.stringify(chats)
   if(old!==before&&!(old===null&&!chats.length)){importStatus111.textContent='Saved chats changed elsewhere. Reload before importing.';return}
   const name=name111.value.trim()||'Local app project'
-  const conversation=[{role:'user',content:'/app import local project: '+name,title:'Imported · '+name,chatId:crypto.randomUUID(),project:''},{role:'assistant',content:JSON.stringify(Object.fromEntries(importData111)),source:'Imported local source · no AI'}]
+  const conversation=[{role:'user',content:'/app import local project: '+name,title:'Imported · '+name,chatId:crypto.randomUUID(),project:''},{role:'assistant',content:JSON.stringify(Object.fromEntries(importData111)),source:'Imported local source · no AI',...(importMedia141.length?{appMedia140:{files:importMedia141.map(x=>x.slice()),updated:Date.now()}}:{})}]
   const next=[conversation,...chats]
   try{localStorage.setItem(ns+'nox',JSON.stringify(next))}catch{importStatus111.textContent='Browser storage is full. No project was imported.';return}
   chats=next

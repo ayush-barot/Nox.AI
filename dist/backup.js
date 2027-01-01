@@ -24,7 +24,7 @@ const NoxBackup=(()=>{
   return seen.has('index.html')&&size<=200000
  }
  // Project photos are metadata, separate from text source and model context.
- const appPhotoPath140=p=>str(p)&&p.length<=120&&/^assets\/[a-z0-9][a-z0-9_.-]*\.(?:png|jpe?g)$/i.test(p)&&!p.includes('..')
+ const appPhotoPath140=p=>str(p)&&p.length<=180&&/^([a-z0-9_-]+\/)*[a-z0-9_-][a-z0-9_.-]*\.(?:png|jpe?g)$/i.test(p)&&!p.includes('..')&&!/(?:^|\/)(?:node_modules|vendor|dist|build|coverage|__pycache__)(?:\/|$)/i.test(p)
  function appPhoto140(path,value){
   if(!appPhotoPath140(path)||!str(value)||value.length>340000)return null
   const mime=/\.png$/i.test(path)?'image/png':'image/jpeg',prefix='data:'+mime+';base64,'

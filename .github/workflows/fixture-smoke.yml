@@ -111,3 +111,7 @@ jobs:
         run: python tests/app-css-assets139.py
       - name: Verify local PNG/JPEG project photo attachment and exact ZIP
         run: python tests/app-photos140.py
+      - name: Verify raster ZIP and folder roundtrip with exact bytes
+        run: |
+          python tests/app-photo-zip141.py
+          python tests/app-zip-import112.py
