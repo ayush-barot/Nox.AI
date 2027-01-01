@@ -3289,6 +3289,7 @@ window.Nox41=(()=>{
     const saved=NoxBackup.appDraft107(reply.appDraft107)&&equal(data,reply.appDraft107.files)
     msg.textContent=saved?'Saved local draft · original answer unchanged.':equal(data,original)?(reply.source==='Imported local source · no AI'?'Original imported files · not published.':'Original generated files · not published.'):'Unsaved project edits · save or download before closing this tab.'
     if(original.wrapperRecovered151)msg.textContent+=' Recovered one malformed closing JSON bracket in the model response; source text is unchanged.'
+    if(original.flatRecovered158)msg.textContent+=' Regrouped an explicit flat filename/source list from the model; source text is unchanged.'
     const possible=window.NoxApp106?.repairCandidates109(data)||[]
     repair.hidden=!possible.length
     const photoCount=window.NoxApp106?.photos(reply).length||0;if(photoCount)msg.textContent+=' · '+photoCount+' local project photo(s).'
@@ -3888,7 +3889,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='157',account=$('account')
+ const build='158',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
@@ -4701,10 +4702,10 @@ body.workPreview61 main{margin-right:min(51vw,840px)}
 </style>
 <script src="site-assets75.js?v=92"></script>
 <script src="design76.js?v=68"></script>
-<script src="app-preview106.js?v=156"></script>
-<script src="app-review120.js?v=151"></script>
+<script src="app-preview106.js?v=158"></script>
+<script src="app-review120.js?v=158"></script>
 <script src="app-checks121.js?v=145"></script>
-<script src="work-actions61.js?v=156"></script>
+<script src="work-actions61.js?v=158"></script>
 
 <style>
 #quick45 .modelActions62{display:flex;flex-direction:column;gap:3px;padding:6px 0 8px;margin:0 0 6px;width:100%;border-bottom:1px solid var(--line)}

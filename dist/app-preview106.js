@@ -350,7 +350,7 @@
  function revisionResult(q,text){
   const request=revisionRequest(q)
   if(!request)return null
-  let result,recovered151=false
+  let result,recovered151=false,flatRecovered158=false
   const raw=String(text).trim().replace(/^\x60\x60\x60(?:json)?\s*/i,'').replace(/\s*\x60\x60\x60$/,'')
   try{result=JSON.parse(raw)}catch{
    // Real provider can close the outer array with } rather than ]. Only
@@ -358,10 +358,19 @@
    if(raw.length>250000||!/^\[\s*\[/.test(raw)||!/\]\s*}$/.test(raw))throw Error('Incomplete app revision. No project files changed.')
    try{result=JSON.parse(raw.slice(0,-1)+']');recovered151=true}catch{throw Error('Incomplete app revision. No project files changed.')}
   }
+  // A real quality check returned a valid flat alternating filename/source
+  // array. Regroup only a fully explicit even structure of the exact length;
+  // all normal path, duplicate, credential and size checks still apply.
+  if(!recovered151&&Array.isArray(result)&&result.length===request.files.length*2&&result.every(x=>typeof x==='string')){
+   const pairs=[]
+   for(let i=0;i<result.length;i+=2)pairs.push([result[i],result[i+1]])
+   result=pairs;flatRecovered158=true
+  }
   if(!NoxBackup.appDraft107({files:result,updated:0})||!portablePaths156(result)||result.length!==request.files.length||result.some(x=>!request.files.some(y=>x[0]===y[0])||/data:image\//i.test(x[1])))throw Error('Revision must return every selected path exactly once, with no new paths or apparent credentials. No project files changed.')
   const map=new Map(result)
   const ordered=request.files.map(([p])=>[p,map.get(p)])
   if(recovered151)Object.defineProperty(ordered,'wrapperRecovered151',{value:true})
+  if(flatRecovered158)Object.defineProperty(ordered,'flatRecovered158',{value:true})
   return ordered
  }
  const edit108=el('dialog');edit108.id='appEdit108';edit108.setAttribute('aria-label','AI edit selected app source')

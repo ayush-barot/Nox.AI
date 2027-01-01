@@ -148,6 +148,7 @@
    heading.textContent=revision?'Compare AI revision':'Review project changes';d.setAttribute('aria-label',heading.textContent)
    explanation.textContent=revision?'Compare the exact source embedded in the sent revision request with the original returned project, before any local working edits. Read-only local comparison; nothing is saved, sent or deployed.':'Compare the original generated or imported source with the current working files. Read-only, local comparison; nothing is saved, sent or deployed.'
    if(revision&&working.wrapperRecovered151)explanation.textContent+=' One malformed closing JSON bracket in the model response was normalized; returned source strings are unchanged.'
+   if(revision&&working.flatRecovered158)explanation.textContent+=' The model returned a flat alternating filename/source list; exact pairs were regrouped without changing source strings.'
    rawTitle.textContent=revision?'View exact sent and returned file':'View exact original and working file'
    const names=revision?['Sent source','Returned source']:['Original file','Working file']
    names.forEach((label,i)=>{labels[i].textContent=label;areas[i].setAttribute('aria-label',label)})

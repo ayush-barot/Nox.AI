@@ -153,3 +153,5 @@ jobs:
         run: python tests/app-contract156.py
       - name: Verify practical app source model quality diagnostics
         run: python tests/quality-artifacts157.py
+      - name: Verify bounded exact flat filename/source revision regrouping
+        run: python tests/app-revision-flat158.py
