@@ -1,0 +1,6 @@
+# V154 live cloud jobs acceptance
+1 January 2027, signed-in production mobile-frame browser (not a physical phone). Settings → Advanced displayed Nox 154 · Up to date · Cloud connected. Background jobs initially returned **No saved result in this session**, so no existing result was replaced.
+
+One explicitly confirmed synthetic-only task requested exactly NOX_JOB_154_OK. The actual UI transitioned to Running in the cloud; closed the panel, reopened via More → Settings → Advanced → Background jobs, and retrieved **NOX_JOB_154_OK**, provider **Groq · openai/gpt-oss-120b**. No chat history or user files used. Cleared only this disposable synthetic result with confirmation and refreshed; server state returned **No saved result in this session** again. Closed settings. No paid account authorization or native device claims.
+
+This proves one actual short cloud job survived closing/reopening its panel, yielded a complete provider response with attribution, and was cleared using the guarded live flow. The separate tests exercise weak/missing entity tags and concurrent conflicts in a deterministic adapter, not a claim that the live run encountered missing metadata. This is not a multi-user or long-running scheduler certification.

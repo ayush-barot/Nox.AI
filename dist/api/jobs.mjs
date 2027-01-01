@@ -172,20 +172,22 @@ async function review(){
  return 'Chromium · '+version+'\n'+checks.join('\n')+'\nNo message was sent. This check does not use an iPhone or physical keyboard.'
  }
 async function execute(id,entry,etag,body){
+ let text,meta={}
  try{
-  let text,meta={}
   if(entry.kind==='review')text=await review()
   else if(entry.kind==='video'){
    const response=await clip47(body),output=await response.json()
    if(!response.ok)throw Error(output.error)
    text=output.text
   }else{const result=await answer(body.prompt);text=result.text;meta={provider:result.provider,model:result.model}}
-  await save(id,{...entry,state:'done',text:text.slice(0,18000),...meta,...(text.length>18000?{truncated:true}:{})},etag)
  }catch(e){
   console.error('Nox background job',entry.kind,entry.kind==='review'?String(e.message).slice(0,340):'provider unavailable')
   const message=entry.kind==='review'?'Browser check could not finish.':entry.kind==='video'?'Video analysis failed. Check provider availability and video format.':'No complete AI result returned. Try a shorter task or retry later.'
-  await save(id,{...entry,state:'failed',text:message},etag).catch(()=>{})
+  await save(id,{...entry,state:'failed',text:message},etag).catch(()=>{});return
  }
+ // A discarded or superseded job has a different storage revision; never retry
+ // its completed answer or overwrite the newer state.
+ await save(id,{...entry,state:'done',text:text.slice(0,18000),...meta,...(text.length>18000?{truncated:true}:{})},etag).catch(()=>{})
 }
 export default {async fetch(req){
  if(req.method!=='POST'||req.headers.get('origin')!==new URL(req.url).origin||req.headers.get('x-nox-job')!=='48')return reply({error:'Invalid request.'},403)
@@ -194,7 +196,7 @@ export default {async fetch(req){
  if(Number(req.headers.get('content-length'))>3100000)return reply({error:'File too large.'},413)
  let body
  try{const raw=await req.text();if(Buffer.byteLength(raw)>3100000)return reply({error:'File too large.'},413);body=JSON.parse(raw)}catch{return reply({error:'Invalid job.'},400)}
- if(!body||!['status','start','clear'].includes(body.op))return reply({error:'Invalid action.'},400)
+ if(!body||!['status','start','clear','discard'].includes(body.op))return reply({error:'Invalid action.'},400)
  if(body.accountBinding!==undefined&&body.accountBinding!==identity52(req))return reply({error:'Account changed. Reopen background jobs.'},409)
  const id=owner47(req)
  try{
@@ -202,8 +204,15 @@ export default {async fetch(req){
   if(conflict)return reply({error:'Job changed. Refresh its status.'},409)
   const current=value?.state==='running'&&Date.now()-value.started>70000?{...value,state:'failed',text:safeError}:value
   if(body.op==='status')return reply(current||{state:'empty'})
-  if(current?.state==='running')return reply({error:'A job is already running.'},409)
   if((body.previous||'')!==(current?.run||''))return reply({error:'Job changed. Refresh its status.'},409)
+  if(body.op==='discard'){
+   if(current?.state!=='running')return reply({error:'Job is no longer running. Refresh its status.'},409)
+   const discarded={state:'discarded',kind:current.kind,started:current.started,run:current.run,blockedUntil:current.started+70000,text:'Result discarded. The already-started provider request may continue; no late answer will replace this state.'}
+   await save(id,discarded,etag)
+   return reply(discarded)
+  }
+  if(current?.state==='running')return reply({error:'A job is already running.'},409)
+  if(current?.state==='discarded'&&Date.now()<current.blockedUntil)return reply({error:'Previous job may still be running. Wait for its original time limit.'},409)
   if(body.op==='clear'){
    if(etag)await save(id,{state:'empty'},etag)
    return reply({state:'empty'})

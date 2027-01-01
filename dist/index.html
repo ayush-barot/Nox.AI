@@ -3030,7 +3030,16 @@ window.Nox41=(()=>{
  const jobMeta154=el(hosted48,'p');jobMeta154.setAttribute('aria-live','polite');jobMeta154.style.fontSize='12px'
  const refresh48=control(hosted48,'Refresh result',()=>check48())
  const save48=control(hosted48,'Save result',()=>save40('Nox-job.txt',result48.textContent))
+ const discard155=control(hosted48,'Discard running result',async()=>{
+  if(posting48||recent48.state!=='running')return
+  if(!confirm('Discard this running result? The provider request may still continue, but its late answer cannot replace the discarded state. Wait until the original job time limit before starting another.'))return
+  const scope=jobScope154(),seq=++seq48;posting48=true;discard155.disabled=true;clearTimeout(poll48)
+  try{const result=await jobRequest48({op:'discard',previous:recent48.run},scope);if(jobCurrent154(scope,seq)){worker47.status.textContent='';show48(result)}}
+  catch(e){if(jobCurrent154(scope,seq)){worker47.status.textContent=e.message;discard155.disabled=false}}
+  finally{posting48=false;if(job47.open){if(!jobCurrent154(scope,seq)||recent48.state==='running')check48().catch(()=>{})}}
+ })
  const clear48=control(hosted48,'Clear result',async()=>{
+  if(posting48)return
   if(!confirm('Clear this saved cloud result?'))return
   const scope=jobScope154(),seq=++seq48;posting48=true;clearTimeout(poll48)
   try{const result=await jobRequest48({op:'clear',previous:recent48.run},scope);if(jobCurrent154(scope,seq))show48(result)}
@@ -3042,12 +3051,12 @@ window.Nox41=(()=>{
  const jobCurrent154=(scope,seq)=>job47.open&&seq===seq48&&jobScopeMatches154(scope)
  function show48(v){
   recent48=v;clearTimeout(poll48)
-  const running=v.state==='running'
+  const running=v.state==='running',blocked=v.state==='discarded'&&Date.now()<v.blockedUntil
   jobMeta154.textContent=v.state==='done'?(v.provider?(v.provider+' · '+(v.model||'Model not reported')):'')+(v.truncated?' · Result shortened to the display limit.':''):''
-  result48.textContent=running?'Running in the cloud… You can close Nox now.':v.text||'No saved result in this session.'
-  save48.hidden=v.state!=='done';clear48.hidden=!v.run||running
-  for(const b of [start48,review48,demo48]){b.disabled=running;b.dataset.running48=String(running)}
-  if(running&&job47.open&&!document.hidden)poll48=setTimeout(()=>check48().catch(e=>worker47.status.textContent=e.message),4000)
+  result48.textContent=running?'Running in the cloud… You can close Nox now.':blocked?(v.text+' New job available after '+Math.max(1,Math.ceil((v.blockedUntil-Date.now())/1000))+' seconds.') : v.text||'No saved result in this session.'
+  save48.hidden=v.state!=='done';clear48.hidden=!v.run||running||blocked;discard155.hidden=!running;discard155.disabled=!running
+  for(const b of [start48,review48,demo48]){b.disabled=running||blocked;b.dataset.running48=String(running||blocked)}
+  if((running||blocked)&&job47.open&&!document.hidden)poll48=setTimeout(()=>check48().catch(e=>worker47.status.textContent=e.message),4000)
  }
  async function jobRequest48(data,scope=jobScope154()){
   if(!jobScopeMatches154(scope)||!cloudEligible()||!cloudAccess||!cloudConsent||imageRefs35.length)throw Error('Open a signed-in cloud chat without attachments first.')
@@ -3883,7 +3892,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='154',account=$('account')
+ const build='155',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)

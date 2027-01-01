@@ -145,3 +145,7 @@ jobs:
           node tests/background-job-reliability154.mjs
       - name: Verify cloud background job controls and stale account response guard
         run: python tests/background-job-ui154.py
+      - name: Verify guarded discard of running cloud job results
+        run: |
+          node tests/background-job-discard155.mjs
+          python tests/background-job-discard-ui155.py
