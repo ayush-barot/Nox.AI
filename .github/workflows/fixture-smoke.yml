@@ -93,3 +93,7 @@ jobs:
         run: |
           node tests/board-follow131.mjs
           python tests/board-follow131.py
+      - name: Verify private note revision history and restore
+        run: |
+          node tests/board-history132.mjs
+          python tests/board-history132.py

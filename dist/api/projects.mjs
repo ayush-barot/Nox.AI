@@ -8,6 +8,19 @@ const hash=v=>createHash('sha256').update(v).digest('hex')
 const boundAccount=account=>hash('nox-board-account-v1:'+account)
 const verified=account=>/^[a-f0-9]{64}$/.test(account)
 const valid=(v,n)=>typeof v==='string'&&v.trim()&&v.length<=n
+const HISTORY_MAX=5,HISTORY_BYTES=100000,BOARD_BYTES=500000
+function snapshotNote(item,revision){
+ const prior={id:token(),text:item.text,by:item.editedBy||item.author,at:item.editedAt||item.time,revision}
+ item.history=[...(item.history||[]),prior].slice(-HISTORY_MAX)
+}
+function pruneHistory(state){
+ // Current notes always take priority over history; prune oldest versions first.
+ const all=state.items.flatMap(item=>(item.history||[]).map(v=>({item,v}))).sort((a,b)=>a.v.at-b.v.at||a.v.revision-b.v.revision)
+ let bytes=all.reduce((n,{v})=>n+Buffer.byteLength(JSON.stringify(v)),0)
+ while(all.length&&(bytes>HISTORY_BYTES||Buffer.byteLength(JSON.stringify(state))>BOARD_BYTES)){
+  const {item,v}=all.shift();item.history=item.history.filter(x=>x.id!==v.id);bytes-=Buffer.byteLength(JSON.stringify(v))
+ }
+}
 const conflict=()=>reply({error:'Project changed. Review the latest revision before saving.'},409)
 const denied=()=>reply({error:'Project unavailable or access revoked.'},403)
 export default {async fetch(req){
@@ -24,7 +37,7 @@ export default {async fetch(req){
  }catch{return reply({error:'Expected JSON.'},400)}
  if(!b||typeof b!=='object'||Array.isArray(b))return reply({error:'Expected JSON object.'},400)
  // Pin new clients to the identity they opened the board with; existing bearer-code access remains compatible.
- if((b.accountBinding!==undefined&&b.accountBinding!==account)||(b.op==='edit'&&account!=='legacy'&&b.accountBinding!==account))return reply({error:'Account changed. Reopen the board.',code:'account_changed'},409)
+ if((b.accountBinding!==undefined&&b.accountBinding!==account)||(['edit','restore','history'].includes(b.op)&&account!=='legacy'&&b.accountBinding!==account))return reply({error:'Account changed. Reopen the board.',code:'account_changed'},409)
  const fresh=b?.op==='create'
  const code=fresh?token()+'.'+token():b?.code
  if(typeof code!=='string'||!/^([0-9a-f]{64})\.([0-9a-f]{64})$/.test(code))return denied()
@@ -37,7 +50,7 @@ export default {async fetch(req){
    const accountBound=b.accountBound===true
    state={name:b.name.trim(),...(accountBound?{accessMode:'account-v1'}:{}),members:[{id:who,label:'Owner',role:'owner',...(accountBound?{account:boundAccount(account)}:{})}],items:[],revision:0,exp:Date.now()+90*86400000}
   }else{
-   const readOnly=b.op==='read'||b.op==='status'
+   const readOnly=['read','status','history'].includes(b.op)
    const before=readOnly?null:await head(path)
    const found=await get(path,{access:'private',useCache:false})
    if(!found||found.statusCode!==200)return denied()
@@ -51,7 +64,7 @@ export default {async fetch(req){
   const actor=state.members.find(m=>m.id===who)
   if(!actor)return denied()
   const accountBound=state.accessMode==='account-v1'
-  const view=()=>({name:state.name,role:actor.role,revision:state.revision,items:state.items,exp:state.exp,accessMode:accountBound?'account-v1':'code',
+  const view=()=>({name:state.name,role:actor.role,revision:state.revision,items:state.items.map(({history,...item})=>({...item,hasHistory:!!history?.length})),exp:state.exp,accessMode:accountBound?'account-v1':'code',
     ...(actor.role==='owner'?{members:state.members.map(m=>({id:m.id,label:m.label,role:m.role,...(accountBound?{claimed:!!m.account}:{})}))}:{}),...(fresh?{code}:{}),...(invite?{invite}:{})})
   if(accountBound){
    if(!verified(account)||b.accountBinding!==account)return denied()
@@ -66,6 +79,12 @@ export default {async fetch(req){
    }
    if(b.op==='claim')return reply(view())
   }else if(b.op==='claim')return reply({error:'This board uses a personal access code. Open it normally.'},400)
+  if(b.op==='history'){
+   if(actor.role==='viewer')return denied()
+   const item=state.items.find(v=>v.id===b.item&&v.kind==='note')
+   if(!item)return reply({error:'Choose an existing note.'},400)
+   return reply({item:item.id,revision:state.revision,current:{text:item.text,by:item.editedBy||item.author,at:item.editedAt||item.time},versions:[...(item.history||[])].reverse().slice(0,HISTORY_MAX)})
+  }
   if(b.op==='status')return reply({revision:state.revision,role:actor.role,accessMode:accountBound?'account-v1':'code'})
   if(b.op==='read')return reply(view())
   if(!fresh){
@@ -91,7 +110,16 @@ export default {async fetch(req){
      const item=state.items.find(v=>v.id===b.item&&v.kind==='note')
      if(!item)return reply({error:'Choose an existing note; chat excerpts and tasks are not editable here.'},400)
      if(!valid(b.text,12000))return reply({error:'Use 1–12,000 characters.'},400)
-     item.text=b.text.trim();item.editedBy=actor.label;item.editedAt=Date.now()
+     if(item.text!==b.text.trim())snapshotNote(item,state.revision)
+     item.text=b.text.trim();item.editedBy=actor.label;item.editedAt=Date.now();delete item.restoredFrom
+     break
+    }
+    case 'restore':{
+     const item=state.items.find(v=>v.id===b.item&&v.kind==='note')
+     const prior=item?.history?.find(v=>v.id===b.version)
+     if(!prior||b.confirm!==true)return reply({error:'Review and confirm an available note version.'},400)
+     if(item.text!==prior.text)snapshotNote(item,state.revision)
+     item.text=prior.text;item.editedBy=actor.label;item.editedAt=Date.now();item.restoredFrom=prior.revision
      break
     }
     case 'toggle':{
@@ -104,7 +132,8 @@ export default {async fetch(req){
    }
   }
   state.revision++
-  if(Buffer.byteLength(JSON.stringify(state))>500000)return reply({error:'Project full. Start another board.'},413)
+  pruneHistory(state)
+  if(Buffer.byteLength(JSON.stringify(state))>BOARD_BYTES)return reply({error:'Project full. Start another board.'},413)
   await put(path,seal47(secret,path,state),{access:'private',contentType:'text/plain',addRandomSuffix:false,allowOverwrite:!fresh,...(etag?{ifMatch:etag}:{})})
   return reply(view(),fresh?201:200)
  }catch(e){

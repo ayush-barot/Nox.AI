@@ -7,7 +7,7 @@
  add('h2','Shared projects',dialog)
  const note=add('p','',dialog);note.setAttribute('role','status')
  const box=add('div','',dialog)
- let project=null,code='',running=false,epoch=0,request=null,postDraft='',editDraft=null,accountBinding=null
+ let project=null,code='',running=false,epoch=0,request=null,postDraft='',editDraft=null,historyView=null,accountBinding=null
  let follow=false,followTimer=null,followController=null,followGeneration=0,followMessage='',remoteRevision=null
  const FOLLOW_MS=30000
  const button=(title,fn,parent=box)=>{
@@ -30,7 +30,7 @@
  }
  const changed=()=>!!(postDraft.trim()||(editDraft&&editDraft.text!==editDraft.base))
  const leave=()=>!changed()||confirm('Discard the unsaved project draft?')
- function reset(){epoch++;stopFollow('Follow updates is off.',true);request?.abort();request=null;code='';running=false;project=null;postDraft='';editDraft=null;accountBinding=null;box.replaceChildren();note.textContent=''}
+ function reset(){epoch++;stopFollow('Follow updates is off.',true);request?.abort();request=null;code='';running=false;project=null;postDraft='';editDraft=null;historyView=null;accountBinding=null;box.replaceChildren();note.textContent=''}
  close.onclick=()=>{if(leave())dialog.close()}
  dialog.addEventListener('cancel',e=>{if(!leave())e.preventDefault()})
  dialog.onclose=()=>{if(!dialog.open)reset()}
@@ -58,18 +58,21 @@
    if(confirm('Claim this invitation for your verified Nox account? Once claimed, another account cannot use the code.'))return run('claim',{code:body.code,confirm:true})
    note.textContent='Invitation not claimed.';return false
   }
+  if(r.status===409&&op==='restore'&&historyView){historyView.stale=true;render();note.textContent='Project changed. Reload note history before restoring.';return false}
   if(r.status===409&&op==='edit'&&editDraft){
    editDraft.conflict=true;editDraft.reviewed=false;render()
    note.textContent='Project changed. Your edit is still here. Review the latest revision before saving.'
    return false
   }
   if(!r.ok)throw Error(p.error||'Could not update this project.')
+  if(op==='history'){if(!Array.isArray(p.versions)||!p.current||p.item!==data.item||!Number.isSafeInteger(p.revision))throw Error('Invalid note history.');historyView={...p,selected:null};render();return true}
   if(p.removed){home();return true}
   code=p.code||body.code
   project=p
   if(remoteRevision!==null&&project.revision>=remoteRevision)remoteRevision=null
   if(follow)followMessage='Following latest revision '+project.revision+' · checks every 30 seconds.'
   if(op==='add')postDraft=''
+  if(op==='restore')historyView=null
   if(op==='edit')editDraft=null
   else if(editDraft){
    const item=editedItem()
@@ -79,6 +82,7 @@
   }
   render();schedulePoll()
   if(op==='edit')note.textContent='Note saved · revision '+project.revision
+  if(op==='restore')note.textContent='Version restored as new revision '+project.revision
   return true
  }
  function cancelPoll(){
@@ -94,6 +98,7 @@
   if(status)status.textContent=followMessage||'Follow updates is off.'
   if(review)review.hidden=remoteRevision===null||!project||remoteRevision<=project.revision
   if(editDraft?.conflict){const save=box.querySelector('#saveBoardEdit129');if(save)save.disabled=true}
+  if(historyView&&remoteRevision!==null&&remoteRevision>historyView.revision){const restore=box.querySelector('#restoreHistory132');if(restore)restore.disabled=true;const status=box.querySelector('#historyStatus132');if(status)status.textContent='New board revision available. Reload history before restoring.'}
  }
  function schedulePoll(delay=FOLLOW_MS){
   clearTimeout(followTimer);followTimer=null
@@ -124,12 +129,12 @@
     followMessage='Revision '+remoteRevision+' available. Review latest; unsaved drafts stay here.'
     if(editDraft){editDraft.conflict=true;editDraft.reviewed=false}
     updateFollow()
-    if(!changed()&&!editDraft&&!typing()&&!ownerControlsOpen()&&!project.invite){
+    if(!changed()&&!editDraft&&!historyView&&!typing()&&!ownerControlsOpen()&&!project.invite){
      const latest=await read('read')
      if(!latest||!active())return
      if(!Number.isSafeInteger(latest.revision)||latest.revision<remoteRevision||!Array.isArray(latest.items))throw Error('Project changed while checking.')
      // User may have started typing while the read was in flight. Keep their view intact.
-     if(!changed()&&!editDraft&&!typing()&&!ownerControlsOpen()&&!project.invite){
+     if(!changed()&&!editDraft&&!historyView&&!typing()&&!ownerControlsOpen()&&!project.invite){
       project=latest;remoteRevision=null;followMessage='Following latest revision '+project.revision+' · checks every 30 seconds.';render()
      }
     }
@@ -161,7 +166,7 @@
   const panel=add('section','',box);panel.id='boardEdit129'
   panel.style.cssText='border:1px solid #8886;border-radius:14px;padding:12px;margin:12px 0;overflow-wrap:anywhere'
   add('h3','Edit shared note',panel)
-  add('p','Editing from board revision '+editDraft.revision+'. Saves are explicit and checked against the latest board version.',panel)
+  add('p','Editing from board revision '+editDraft.revision+'. Saves are explicit and checked against the latest board version. Owners and editors can review limited previously saved note text.',panel)
   const field=input('Your note draft',true,panel);field.value=editDraft.text
   field.oninput=()=>{if(editDraft)editDraft.text=field.value}
   if(editDraft.conflict){
@@ -185,6 +190,30 @@
   const save=button('Save note edit',async()=>{field.disabled=true;try{await run('edit',{item:editDraft.id,text:editDraft.text,revision:editDraft.revision})}finally{field.disabled=false}},panel)
   save.id='saveBoardEdit129';save.disabled=editDraft.conflict
   button('Cancel edit',()=>{if(editDraft.text===editDraft.base||confirm('Discard this unsaved edit?')){editDraft=null;render()}},panel)
+ }
+ function historyPanel(){
+  if(!historyView)return
+  const panel=add('section','',box);panel.id='boardHistory132';panel.style.cssText='border:1px solid #8886;border-radius:14px;padding:12px;margin:12px 0;overflow-wrap:anywhere'
+  add('h3','Note version history',panel)
+  add('p','Up to five prior saved versions, subject to board storage limits. Owners and editors can review these versions.',panel)
+  const status=add('p','',panel);status.id='historyStatus132'
+  const stale=historyView.stale||project.revision>historyView.revision||remoteRevision!==null&&remoteRevision>historyView.revision
+  status.textContent=stale?'New board revision available. Reload history before restoring.':'Reviewed at board revision '+historyView.revision
+  add('h4','Current saved note',panel)
+  const current=add('p',historyView.current.text,panel);current.id='historyCurrent132';current.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere'
+  button('Reload history',()=>run('history',{item:historyView.item}),panel)
+  button('Close history',()=>{historyView=null;render()},panel)
+  if(!historyView.versions.length){add('p','No earlier versions saved yet.',panel);return}
+  for(const v of historyView.versions)button('Revision '+v.revision+' · '+v.by,()=>{historyView.selected=v.id;render()},panel)
+  const selected=historyView.versions.find(v=>v.id===historyView.selected)
+  if(!selected)return
+  add('h4','Selected prior version · revision '+selected.revision,panel)
+  const prior=add('p',selected.text,panel);prior.id='historyPrior132';prior.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere'
+  const restore=button('Restore as new revision',async()=>{
+   if(editDraft&&editDraft.text!==editDraft.base)throw Error('Save or cancel your unsaved note edit before restoring.')
+   if(historyView.stale||project.revision>historyView.revision||remoteRevision!==null&&remoteRevision>historyView.revision)throw Error('Reload history before restoring.')
+   if(confirm('Restore the selected prior text as a new revision? Current text will be kept in version history when space permits.'))await run('restore',{item:historyView.item,version:selected.id,revision:historyView.revision,confirm:true})
+  },panel);restore.id='restoreHistory132';restore.disabled=stale||!!(editDraft&&editDraft.text!==editDraft.base)
  }
  function render(){
   box.replaceChildren()
@@ -224,14 +253,17 @@
     if(!text.value||confirm('Replace your note draft with the current conversation text?')){postDraft=value;text.value=value}
    })
    if(editDraft)editPanel()
+   if(historyView)historyPanel()
   }
   for(const v of [...project.items].reverse()){
    const item=add('section','',box)
    item.style.cssText='display:block;position:static;padding:12px 0;border-bottom:1px solid #8884'
    add('small',v.author+' · '+new Date(v.time).toLocaleString(),item)
    if(v.editedBy&&v.editedAt)add('small',' · Edited by '+v.editedBy+' '+new Date(v.editedAt).toLocaleString(),item)
+   if(Number.isSafeInteger(v.restoredFrom))add('small',' · Restored from revision '+v.restoredFrom,item)
    const line=add('p',v.text,item);line.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere'
    if(v.kind==='note'&&project.role!=='viewer'){
+    button('Version history',()=>run('history',{item:v.id}),item)
     button('Edit note',()=>{
      if(editDraft&&editDraft.text!==editDraft.base&&!confirm('Discard your current unsaved edit?'))return
      editDraft={id:v.id,text:v.text,base:v.text,revision:project.revision,conflict:remoteRevision!==null&&remoteRevision>project.revision,reviewed:false};render();box.querySelector('#boardEdit129 textarea')?.focus()
