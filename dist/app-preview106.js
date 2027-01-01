@@ -505,6 +505,91 @@
  }
  photoDialog.addEventListener('close',()=>{if(!photoDialog.open){photoEpoch++;photoSession=null;photoInput.value='';photoList.replaceChildren()}})
  new MutationObserver(()=>{if(photoDialog.open&&photoSession?.chat!==active)photoDialog.close()}).observe(document.getElementById('thread'),{childList:true})
+ // Exact, reversible placement of a saved local photo into a quoted HTML img src.
+ // Source is never reserialized. Skip comments/raw-text blocks, duplicate src and srcset.
+ function imageTargets143(entries){
+  const results=[]
+  for(const [path,source] of entries){
+   if(!/\.html$/i.test(path))continue
+   let i=0
+   while(i<source.length&&results.length<80){
+    const start=source.indexOf('<',i);if(start<0)break
+    if(source.startsWith('<!--',start)){const k=source.indexOf('-->',start+4);i=k<0?source.length:k+3;continue}
+    const tag=source.slice(start).match(/^<([a-z][a-z0-9:-]*)\b/i);if(!tag){i=start+1;continue}
+    const name=tag[1].toLowerCase();let pos=start+tag[0].length,quote='',end=pos
+    for(;end<source.length;end++){const c=source[end];if(quote){if(c===quote)quote='';continue}if(c==='"'||c==="'")quote=c;else if(c==='>')break}
+    if(end>=source.length)break
+    i=end+1
+    if(['script','style','textarea','title','xmp','iframe','noembed','noframes'].includes(name)){
+     const closing=new RegExp('</'+name+'(?:\\s|>)','ig');closing.lastIndex=i;const rawEnd=closing.exec(source);i=rawEnd?rawEnd.index+rawEnd[0].length:source.length;continue
+    }
+    if(name!=='img')continue
+    let src=null,duplicate=false,srcset=false
+    while(pos<end){
+     while(pos<end&&/\s|\//.test(source[pos]))pos++
+     const a=pos;while(pos<end&&!/[\s=/>]/.test(source[pos]))pos++
+     if(pos===a){pos++;continue}
+     const attr=source.slice(a,pos).toLowerCase();while(pos<end&&/\s/.test(source[pos]))pos++
+     let val=null
+     if(source[pos]==='='){
+      pos++;while(pos<end&&/\s/.test(source[pos]))pos++
+      const q=source[pos];if(q==='"'||q==="'"){const from=++pos;while(pos<end&&source[pos]!==q)pos++;val={from,to:pos,value:source.slice(from,pos)};pos++}
+      else{while(pos<end&&!/\s|>/.test(source[pos]))pos++}
+     }
+     if(attr==='srcset')srcset=true
+     if(attr==='src'){if(src!==null)duplicate=true;src=val||false}
+    }
+    if(src&&!duplicate&&!srcset)results.push({path,start,end:end+1,from:src.from,to:src.to,value:src.value,tag:source.slice(start,end+1)})
+   }
+  }
+  return results
+ }
+ function relativePhoto143(page,asset){
+  const a=page.split('/').slice(0,-1),b=asset.split('/')
+  while(a.length&&b.length&&a[0]===b[0]){a.shift();b.shift()}
+  return '../'.repeat(a.length)+b.join('/')
+ }
+ const place143=el('dialog');place143.id='appPlacePhoto143';place143.setAttribute('aria-label','Place local photo in source');place143.style.cssText='width:min(730px,94vw);max-height:90dvh;overflow:auto;box-sizing:border-box'
+ el('h2','Place local photo in source',place143)
+ el('p','Choose an existing quoted HTML image src and a saved local photo. Review the exact tag change. Source strings/comments, responsive srcset and complex image tags are not rewritten. Apply updates only the unsaved working copy; save the project draft to retain it.',place143)
+ const target143=el('select','',place143);target143.setAttribute('aria-label','Source image to replace')
+ const asset143=el('select','',place143);asset143.setAttribute('aria-label','Local photo to place')
+ const thumbnail143=el('img','',place143);thumbnail143.alt='Selected local project photo';thumbnail143.style.cssText='display:block;max-width:180px;max-height:100px;object-fit:contain;margin:8px 0'
+ const before143=el('pre','',place143);before143.setAttribute('aria-label','Current image tag')
+ const after143=el('pre','',place143);after143.setAttribute('aria-label','Proposed image tag')
+ for(const e of [before143,after143])e.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;max-height:22vh;overflow:auto'
+ const status143=el('p','',place143);status143.setAttribute('role','status')
+ const apply143=el('button','Apply photo to working source',place143),cancel143=el('button','Cancel photo placement',place143)
+ apply143.type=cancel143.type='button';cancel143.onclick=()=>place143.close();document.body.append(place143)
+ let placement143=null
+ function updatePlacement143(){
+  const p=placement143;if(!p)return
+  const target=p.targets[Number(target143.value)],asset=p.media[Number(asset143.value)]
+  if(!target||!asset){apply143.disabled=true;return}
+  const value=relativePhoto143(target.path,asset[0]);p.choice={target,asset,value}
+  thumbnail143.src=asset[1];before143.textContent=target.tag;after143.textContent=target.tag.slice(0,target.from-target.start)+value+target.tag.slice(target.to-target.start)
+  status143.textContent=target.path+' · '+asset[0]+' · nothing changed';apply143.disabled=value===target.value
+ }
+ target143.onchange=asset143.onchange=updatePlacement143
+ function openPlacement143(reply,chat,entries){
+  if(temporary||business||busy||reading||chat!==active||!chats.includes(chat)||!chat.includes(reply))throw Error('Open an idle saved personal app.')
+  const media=photos(reply),targets=imageTargets143(entries)
+  if(!media.length)throw Error('Add and save a local project photo first.')
+  if(!targets.length)throw Error('No simple quoted image src was found. Add an img tag or paste the relative photo path into source.')
+  placement143={reply,chat,entries,media,targets,before:JSON.stringify(entries)}
+  target143.replaceChildren(...targets.map((t,i)=>new Option(t.path+' · image '+(i+1)+' · '+t.value.slice(0,80),i)))
+  asset143.replaceChildren(...media.map((a,i)=>new Option(a[0],i)));updatePlacement143();place143.showModal()
+ }
+ apply143.onclick=()=>{
+  const p=placement143,c=p?.choice;if(!c||!place143.open||p.chat!==active||!active.includes(p.reply)||temporary||business||busy||reading)return
+  if(JSON.stringify(p.entries)!==p.before||JSON.stringify(photos(p.reply))!==JSON.stringify(p.media)){status143.textContent='Source or local photos changed. Close and review again.';return}
+  const row=p.entries.find(x=>x[0]===c.target.path)
+  if(!row||row[1].slice(c.target.from,c.target.to)!==c.target.value){status143.textContent='Image target changed. Nothing applied.';return}
+  row[1]=row[1].slice(0,c.target.from)+c.value+row[1].slice(c.target.to)
+  place143.close();render();notice('Photo path placed in working source. Save the project draft to retain it.')
+ }
+ place143.addEventListener('close',()=>{if(!place143.open){placement143=null;target143.replaceChildren();asset143.replaceChildren();thumbnail143.removeAttribute('src');before143.textContent=after143.textContent=''}})
+ new MutationObserver(()=>{if(place143.open&&placement143?.chat!==active)place143.close()}).observe(document.getElementById('thread'),{childList:true})
  // Browser-only import of a user-selected, bounded static source project.
  const import111=el('dialog');import111.id='appImport111';import111.setAttribute('aria-label','Import local app project')
  import111.style.cssText='width:min(780px,96vw);max-width:none;max-height:90dvh;padding:18px;overflow:auto;box-sizing:border-box'
@@ -686,5 +771,5 @@
  }
  import111.addEventListener('close',()=>{if(!import111.open){resetImport111('');importOwner111=null;flat111.value='';folder111.value='';zip111.value='';name111.value=''}})
  new MutationObserver(()=>{if(import111.open&&importOwner111!==active)import111.close()}).observe(document.getElementById('thread'),{childList:true})
- window.NoxApp106={photos,photoZip140,openPhotos140,finishRevisionPhotos142,cssAssets139,open,working,persist107,restore107,validate:validEntries,edit,isRevision,revisionRequest,revisionResult,repairCandidates109,reviewRepair109,importOpen111}
+ window.NoxApp106={photos,photoZip140,openPhotos140,openPlacement143,imageTargets143,finishRevisionPhotos142,cssAssets139,open,working,persist107,restore107,validate:validEntries,edit,isRevision,revisionRequest,revisionResult,repairCandidates109,reviewRepair109,importOpen111}
 })()

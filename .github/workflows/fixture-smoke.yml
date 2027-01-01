@@ -117,3 +117,5 @@ jobs:
           python tests/app-zip-import112.py
       - name: Verify local photo carry across explicit source-only revision
         run: python tests/app-photo-revision142.py
+      - name: Verify reviewed local photo placement in app source
+        run: python tests/app-photo-place143.py

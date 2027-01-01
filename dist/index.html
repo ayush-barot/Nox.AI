@@ -3304,7 +3304,7 @@ window.Nox41=(()=>{
     if(!confirm('Discard all working and saved project edits and restore the original generated files?'))return
     try{window.NoxApp106.restore107(reply,owner,original);refresh()}catch(e){msg.textContent=e.message}
    })
-   if(!temporary&&!business)control(card,'Manage local project photos',()=>run(()=>window.NoxApp106.openPhotos140(reply,owner,state)))
+   if(!temporary&&!business){control(card,'Manage local project photos',()=>run(()=>window.NoxApp106.openPhotos140(reply,owner,state)));control(card,'Place local photo in source',()=>run(()=>window.NoxApp106.openPlacement143(reply,owner,data)))}
    control(card,'Download project ZIP',()=>run(async()=>save40('Nox-app.zip',await archive40([...data.map(x=>x.slice()),...window.NoxApp106.photoZip140(reply)]),'application/zip')))
    control(card,'Deploy private preview',()=>run(async()=>{
     if(window.NoxApp106.photos(reply).length)throw Error('Local project photos are not uploaded to private preview. Use local preview or download the ZIP with photos.')
@@ -3874,7 +3874,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='142',account=$('account')
+ const build='143',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
@@ -4687,7 +4687,7 @@ body.workPreview61 main{margin-right:min(51vw,840px)}
 </style>
 <script src="site-assets75.js?v=92"></script>
 <script src="design76.js?v=68"></script>
-<script src="app-preview106.js?v=142"></script>
+<script src="app-preview106.js?v=143"></script>
 <script src="app-review120.js?v=138"></script>
 <script src="app-checks121.js?v=140"></script>
 <script src="work-actions61.js?v=142"></script>
