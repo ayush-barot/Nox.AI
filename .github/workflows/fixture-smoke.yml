@@ -161,3 +161,5 @@ jobs:
         run: python tests/research-evidence160.py
       - name: Verify research topic, workspace and request cancellation guards
         run: python tests/research-race161.py
+      - name: Verify bounded cited answer contexts and explicit citation link comparison
+        run: python tests/research-context162.py

@@ -27,8 +27,8 @@ with sync_playwright() as p:
   page.evaluate("cloudAccess=true;cloudConsent=true;cloudMode=true;select24('storm',false);document.querySelectorAll('dialog[open]').forEach(d=>d.close())")
   q=page.locator('#q');q.fill(qtext);q.press('Enter')
   report=page.locator('#thread .researchAudit159');expect(report).to_be_visible()
-  expect(report.locator('summary')).to_have_text('Review numbered citations · 3 of 4 supplied numbers matched')
-  report.locator('summary').click();expect(report).to_contain_text('Unknown citation numbers: 5')
+  expect(report.locator(':scope > summary')).to_have_text('Review numbered citations · 3 of 4 supplied numbers matched')
+  report.locator(':scope > summary').click();expect(report).to_contain_text('Unknown citation numbers: 5')
   expect(report).to_contain_text('Invalid citation groups: [4-1]')
   expect(report).to_contain_text('Not cited · [4] Crossref · Fourth')
   assert report.get_by_role('link',name='[4] Crossref · Fourth').get_attribute('href')=='https://doi.org/10.1234/four'
