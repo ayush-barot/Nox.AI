@@ -141,6 +141,9 @@ def operation(c,user,path,b):
             need(r=='owner','Owner only',403);code=secrets.token_urlsafe(24);c.execute('INSERT INTO invites VALUES(?,?,?)',(hash_token(code),tid,int(time.time())+86400));return {'invite':code,'expires':'24 hours; single use'}
         if path=='team/remove':
             need(r=='owner','Owner only',403);member=string(b,'member',40).lower();need(member!=user,'Cannot remove team owner');need(c.execute('DELETE FROM members WHERE team=? AND user=?',(tid,member)).rowcount,'Member not found',404);return {'message':'Member removed'}
+        if path=='team/status':
+            row=c.execute('SELECT revision,updated_by FROM teams WHERE id=?',(tid,)).fetchone()
+            return {'team':tid,'user':user,'revision':row['revision'],'updated_by':row['updated_by'],'role':r}
         if path=='team/read':
             row=c.execute('SELECT note,revision,updated_by FROM teams WHERE id=?',(tid,)).fetchone()
             return {'team':tid,'user':user,'note':row['note'],'revision':row['revision'],'updated_by':row['updated_by'],'role':r}

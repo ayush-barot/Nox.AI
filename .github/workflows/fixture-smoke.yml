@@ -77,4 +77,6 @@ jobs:
           python tests/connector-readiness135.py
           python tests/image-compare127.py
       - name: Verify authenticated local team collaboration
-        run: python tests/team-note127.py
+        run: |
+          python tests/team-note127.py
+          python tests/team-note128.py
