@@ -173,3 +173,5 @@ jobs:
           python tests/image-aspect164.py
           python tests/site-photo-aspect164.py
           python tests/image-hinglish165.py
+      - name: Verify image provider failure reasons and quota diagnostics
+        run: node tests/image-errors166.mjs

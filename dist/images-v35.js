@@ -609,7 +609,7 @@ async function runImage35(query,request){
     const res=await fetch('/api/chat',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json','x-nox-session-action':'image'},body:JSON.stringify({prompt:prompt.slice(0,2048),references,aspect}),signal:ctrl.signal}).catch(e=>{globalThis.NoxUsage65?.record('Image generation','network error','Cloudflare');throw e});
     globalThis.NoxUsage65?.record('Image generation','HTTP '+res.status,'Cloudflare');
     if(res.status===401){cloudAccess=false;cloudConsent=false;updateCloudMode();throw Error('Session expired. Retry to sign in again.')}
-    if(!res.ok){const v=await res.json().catch(()=>({}));throw Error(v.error||'Image request failed.')}
+    if(!res.ok){const v=await res.json().catch(()=>({}));const e=Error(v.error||'Image request failed.');if(Number.isFinite(v.retryAfter))e.retryAfter=Math.max(1,Math.min(120,Math.ceil(v.retryAfter)));e.reason=v.reason;throw e}
     const blob=await res.blob();if(!['image/jpeg','image/png','image/webp'].includes(blob.type)||!blob.size||blob.size>3000000)throw Error('Invalid image response.');
     const decoded=await createImageBitmap(blob)
     try{
@@ -624,7 +624,7 @@ async function runImage35(query,request){
    }
   }
   if(cancelled||ctrl.signal.aborted)throw Error('Stopped');
- }catch(e){if(!results.length||cancelled){if(!$('q').value){$('q').value=query;$('q').oninput();if(explicit45)window.selectImage45?.()}render();if(!cancelled){main.classList.remove('empty');add('p',query).className='user';add('p',e.message||'Image request failed.').className='img35-error';action($('thread'),'Retry',()=>retry45(query,explicit45))}notice(cancelled?'Stopped · Draft retained.':'Image request not completed. Draft retained.')}else notice('Partial batch completed: '+e.message)}
+ }catch(e){if(!results.length||cancelled){if(!$('q').value){$('q').value=query;$('q').oninput();if(explicit45)window.selectImage45?.()}render();if(!cancelled){main.classList.remove('empty');add('p',query).className='user';add('p',e.message||'Image request failed.').className='img35-error';if(e.retryAfter)add('p','Wait about '+e.retryAfter+' seconds before retrying. Your prompt and references are still available.').className='img35-error';action($('thread'),'Retry',()=>retry45(query,explicit45))}notice(cancelled?'Stopped · Draft retained.':'Image request not completed. Draft retained.')}else notice('Partial batch completed: '+e.message)}
  finally{
   try{if(answer40&&!cancelled&&!ctrl.signal.aborted){
    active.push({role:'user',content:query,imageRefs:refIds},{role:'assistant',content:answer40,source:'Cloud vision'})

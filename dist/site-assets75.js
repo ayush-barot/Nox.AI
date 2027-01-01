@@ -115,7 +115,7 @@
   const prompt='Photorealistic editorial commercial photography for a premium website. '+description.slice(0,320)+'. '+framing+'Natural light, authentic textures, intentional composition, realistic proportions, high-quality professional photo. No text, logos, watermark, borders, mockup or UI.'
   const r=await fetch('/api/chat',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json','x-nox-session-action':'image'},body:JSON.stringify({prompt,aspect,references:[]}),signal})
   window.NoxUsage65?.record('Website photo','HTTP '+r.status,'Cloudflare')
-  if(!r.ok){const v=await r.json().catch(()=>({}));throw Error(v.error||'Photo generation failed.')}
+  if(!r.ok){const v=await r.json().catch(()=>({}));throw Error((v.error||'Photo generation failed.')+(Number.isFinite(v.retryAfter)?' Wait about '+Math.max(1,Math.min(120,Math.ceil(v.retryAfter)))+' seconds before retrying.':''))}
   return jpeg(await r.blob())
  }
  function missingLinks(d){

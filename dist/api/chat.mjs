@@ -48,6 +48,36 @@ function workersToken(value){
 }
 function imageEnabled(){return /^[a-f0-9]{32}$/i.test(process.env.CLOUDFLARE_ACCOUNT_ID||'')&&!!workersToken(process.env.CLOUDFLARE_API_TOKEN)}
 let imageWindow=0,imageRequests=0,imageActive=0;
+// Provider error messages may contain prompt/account details. Inspect a
+// bounded reply in memory, then expose only safe numeric codes and categories.
+async function imageError166(response){
+ let data=null
+ try{
+  const reader=response.body?.getReader(),chunks=[];let total=0
+  if(reader)try{while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>8192)break;chunks.push(Buffer.from(value))}}finally{await reader.cancel().catch(()=>{})}
+  if(total<=8192)data=JSON.parse(Buffer.concat(chunks).toString('utf8'))
+ }catch{}
+ const candidates=[...(Array.isArray(data?.errors)?data.errors.slice(0,5):[]),data?.error,data]
+ const code=candidates.map(x=>typeof x?.code==='string'&&/^\d{4,5}$/.test(x.code)?Number(x.code):x?.code).find(n=>Number.isInteger(n)&&n>=1000&&n<=99999)||null
+ const messages=candidates.map(x=>typeof x?.message==='string'?x.message.slice(0,512):'').join(' ')
+ const status=response.status,diagnostic={providerStatus:status,...(code?{providerCode:code}:{})}
+ let error='Image provider rejected the request (HTTP '+status+').',reason='provider-error',retryAfter=0
+ if(code===3036||/daily free allocation|daily neuron (?:limit|quota)|used up your daily/i.test(messages)){
+  reason='daily-quota';error='Cloudflare daily free image quota is exhausted. Try after the daily reset (00:00 UTC).'
+ }else if(code===3040||status===429){
+  reason='temporary-capacity';error='Image provider is busy or rate limited. Wait before retrying.'
+  const header=response.headers.get('retry-after');retryAfter=/^\d{1,4}$/.test(header||'')?Math.max(1,Math.min(120,Number(header))):15
+ }else if(code===5035){reason='paid-required';error='This image model requires paid access. Nox has not enabled paid billing.'}
+ else if(status===401||status===403){reason='authorization';error='Image provider authorization or model access denied. Check the configured credentials and permissions.'}
+ else if(code===3006||status===413){reason='input-too-large';error='Image request or reference is too large. Try a smaller image or fewer references.'}
+ else if(code===3007||code===3008||status===408){reason='timeout';error='Image provider timed out or interrupted the request. Your draft is retained.'}
+ else if(code===5007||code===3042||code===5028){reason='model-unavailable';error='The configured image model is unavailable. Check the model configuration.'}
+ else if(/(?:content|safety|moderation|policy) (?:filter|check|violation|block|reject)|blocked by (?:safety|moderation)/i.test(messages)){reason='moderation';error='The image provider declined this request. Review the prompt or reference; Nox will not retry it automatically.'}
+ else if(/(?:width|height|dimension|resolution|aspect ratio).{0,100}(?:multiple|divisible|invalid|unsupported|range|must|between)|(?:invalid|unsupported).{0,40}(?:width|height|dimension|resolution|aspect ratio)/i.test(messages)){reason='dimensions';error='The image provider rejected the requested dimensions. Try a standard square, 4:3 or 3:4 size.'}
+ else if(status===400){reason='invalid-request';error='The image provider rejected this prompt or input (HTTP 400). Change the prompt or reference and retry.'}
+ if(code)error+=' Cloudflare code '+code+'.'
+ return reply({error,reason,...diagnostic,...(retryAfter?{retryAfter}:{})},reason==='daily-quota'||reason==='temporary-capacity'?429:status===400?400:502)
+}
 async function generateImage(req,body){
  if(!imageEnabled())return reply({error:'Cloud image service not connected. Configure the Cloudflare Workers AI Free credentials in Vercel.'},503);
  const prompt=typeof body?.prompt==='string'?body.prompt.trim():'',refs=body?.references??[];
@@ -62,7 +92,8 @@ async function generateImage(req,body){
   form.set('input_image_'+i,new Blob([bytes],{type:'image/jpeg'}),'reference-'+i+'.jpg');
  }
  if(Date.now()-imageWindow>=60000){imageWindow=Date.now();imageRequests=0}
- if(imageActive>=1||imageRequests>=4)return reply({error:'Image service busy or free request limit reached.'},429);
+ if(imageActive>=1)return reply({error:'Another image is still generating. Wait a few seconds before retrying.',reason:'local-busy',retryAfter:5},429);
+ if(imageRequests>=4)return reply({error:'Nox image request limit reached. Wait before retrying.',reason:'local-rate',retryAfter:Math.max(1,Math.ceil((60000-(Date.now()-imageWindow))/1000))},429);
  const token=workersToken(process.env.CLOUDFLARE_API_TOKEN);
  if(!token)return reply({error:'Invalid Workers AI token format. Save just the token in Vercel.'},503);
  imageActive++;imageRequests++;
@@ -78,7 +109,7 @@ async function generateImage(req,body){
   stage='request';
   const response=await fetch('https://api.cloudflare.com/client/v4/accounts/'+process.env.CLOUDFLARE_ACCOUNT_ID+'/ai/run/@cf/black-forest-labs/flux-2-klein-4b',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':payload.headers.get('content-type')},body,signal:controller.signal});
   stage='read';
-  if(!response.ok){await response.body?.cancel().catch(()=>{});return reply({error:response.status===401?'Workers AI authentication failed.':response.status===429?'Free image quota reached. Try again later.':response.status===403?'Image model access denied. Check the free account permissions; do not enable paid billing.':'Image provider returned HTTP '+response.status+'.'},response.status===429?429:502)}
+  if(!response.ok)return await imageError166(response)
   // Workers AI may reply with image bytes or a JSON envelope.
   const raw=Buffer.from(await response.arrayBuffer());
   if(!raw.length||raw.length>4100000)return reply({error:'Unexpected image response size.'},502);
@@ -86,7 +117,8 @@ async function generateImage(req,body){
   if(raw.toString('ascii',0,32).trimStart().startsWith('{')){
    const data=JSON.parse(raw.toString('utf8'));
    const encoded=data?.result?.image??data?.image;
-   if(data.success===false||typeof encoded!=='string'||encoded.length>4000000||!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded))return reply({error:'Image provider did not return a usable image.'},502);
+   if(data.success===false)return await imageError166(new Response(raw,{status:400,headers:{'content-type':'application/json'}}));
+   if(typeof encoded!=='string'||encoded.length>4000000||!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded))return reply({error:'Image provider did not return a usable image.'},502);
    bytes=Buffer.from(encoded,'base64');
   }
   const mime=bytes[0]===255&&bytes[1]===216&&bytes[2]===255?'image/jpeg':bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))?'image/png':bytes.toString('ascii',0,4)==='RIFF'&&bytes.toString('ascii',8,12)==='WEBP'?'image/webp':'';
@@ -126,7 +158,7 @@ export default {async fetch(req){
  const parsed47=new URL(req.url)
  if(parsed47.pathname.startsWith('/api/auth/')||parsed47.searchParams.has('auth52'))return account52(req,(user,h,expires)=>issue52(req,user,h,expires))
  if(req.method==='GET'&&parsed47.searchParams.has('state'))return callbackHandler47(req,parsed47)
- if(req.method==='GET')return reply({cloud:enabled(),authenticated:authenticated(req),syncSession:authenticated(req)?owner47(req):null,account:identity52(req)||null,accessRequired:false,appleSignIn:process.env.NOX_APPLE_LOGIN==='enabled',imageAvailable:imageEnabled(),imageEditing:imageEnabled(),version:'165',setup:enabled()?'ready':(process.env.NOX_ACCESS_CODE||'').length<16?'access-code-missing-or-too-short':'provider-configuration-missing'});
+ if(req.method==='GET')return reply({cloud:enabled(),authenticated:authenticated(req),syncSession:authenticated(req)?owner47(req):null,account:identity52(req)||null,accessRequired:false,appleSignIn:process.env.NOX_APPLE_LOGIN==='enabled',imageAvailable:imageEnabled(),imageEditing:imageEnabled(),version:'166',setup:enabled()?'ready':(process.env.NOX_ACCESS_CODE||'').length<16?'access-code-missing-or-too-short':'provider-configuration-missing'});
  if(req.method!=='POST')return reply({error:'Method not allowed'},405);
  if(req.headers.get('origin')!==new URL(req.url).origin)return reply({error:'Origin denied'},403);
  if(req.headers.get('x-nox-session-action')==='logout'){
