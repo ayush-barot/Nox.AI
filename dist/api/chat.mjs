@@ -53,7 +53,7 @@ async function generateImage(req,body){
  const prompt=typeof body?.prompt==='string'?body.prompt.trim():'',refs=body?.references??[];
  if(!prompt||prompt.length>2048||!Array.isArray(refs)||refs.length>4)return reply({error:'Use a description up to 2048 characters and at most four reference photos.'},400);
  const form=new FormData();form.set('prompt',prompt);
- const sizes={'square':[1024,1024],'portrait':[768,1024],'landscape':[1024,768]},[w,h]=sizes[body.aspect]||sizes.square;
+ const sizes={'square':[1024,1024],'portrait':[768,1024],'landscape':[1024,768],'wide':[1280,720],'tall':[720,1280]},[w,h]=sizes[body.aspect]||sizes.square;
  form.set('width',String(w));form.set('height',String(h));
  for(let i=0;i<refs.length;i++){
   const data=refs[i];if(typeof data!=='string'||data.length>800000||!/^[A-Za-z0-9+/]+={0,2}$/.test(data))return reply({error:'Invalid reference image.'},400);
@@ -126,7 +126,7 @@ export default {async fetch(req){
  const parsed47=new URL(req.url)
  if(parsed47.pathname.startsWith('/api/auth/')||parsed47.searchParams.has('auth52'))return account52(req,(user,h,expires)=>issue52(req,user,h,expires))
  if(req.method==='GET'&&parsed47.searchParams.has('state'))return callbackHandler47(req,parsed47)
- if(req.method==='GET')return reply({cloud:enabled(),authenticated:authenticated(req),syncSession:authenticated(req)?owner47(req):null,account:identity52(req)||null,accessRequired:false,appleSignIn:process.env.NOX_APPLE_LOGIN==='enabled',imageAvailable:imageEnabled(),imageEditing:imageEnabled(),version:'163',setup:enabled()?'ready':(process.env.NOX_ACCESS_CODE||'').length<16?'access-code-missing-or-too-short':'provider-configuration-missing'});
+ if(req.method==='GET')return reply({cloud:enabled(),authenticated:authenticated(req),syncSession:authenticated(req)?owner47(req):null,account:identity52(req)||null,accessRequired:false,appleSignIn:process.env.NOX_APPLE_LOGIN==='enabled',imageAvailable:imageEnabled(),imageEditing:imageEnabled(),version:'164',setup:enabled()?'ready':(process.env.NOX_ACCESS_CODE||'').length<16?'access-code-missing-or-too-short':'provider-configuration-missing'});
  if(req.method!=='POST')return reply({error:'Method not allowed'},405);
  if(req.headers.get('origin')!==new URL(req.url).origin)return reply({error:'Origin denied'},403);
  if(req.headers.get('x-nox-session-action')==='logout'){

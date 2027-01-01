@@ -76,11 +76,14 @@ function imageIntent35(query){
  const refers=/\b(?:this|it|same|previous|last|uska|iska|iski|isko|ise|isme|ismein|usme|yeh|background|colou?r|rang)\b/i.test(q);
  const edit=/\b(?:edit|change|replace|recolou?r|restyle|remove|add|turn|make|kar\s*do|kr\s*do|karo|kro|badal|hata\w*|rakho|bana\s*do|banao)\b/i.test(q);
  const command=q.replace(/^\/image\s*/i,'');
+ // An explicit edit of the previous picture must not silently become a new image.
+ const explicitReference=direct&&/^(?:edit|recolou?r|restyle|replace|remove|change|variations?|extend|expand|upscale)\b/i.test(command)&&!/\b(?:new|another|nayi|naya)\b/i.test(command);
+ const reuse=explicitReference||recent&&!/\b(?:new|another|nayi|naya)\b/i.test(command)&&(edit&&refers||/^(?:variations?|extend|expand)\b/i.test(command));
  const transform=transformIntent39(command);
  if(has&&transform)return {op:'transform',prompt:command,count:1};
  let op;
- if((direct&&!attached)||(!attached&&create&&!(recent&&/\b(?:this|it|same|previous|last|uska|iska|iski|isko|ise|isme|ismein|usme|yeh)\b/i.test(q)&&edit&&!/\b(?:new|another|nayi|naya)\b/i.test(q))))op=attached?'edit':'create';
- else if(has){
+ if((direct&&!attached&&!reuse)||(!attached&&create&&!reuse))op=attached?'edit':'create';
+ else if(has||explicitReference){
   if(/(?:remove|erase|delete|hata|hatado|nikaal)\s*(?:the\s*)?(?:background|bg)|(?:background|bg)\s*(?:remove|hata|nikal)|transparent\s*(?:background|png)/i.test(q))op='remove-background';
   else if(/\b(?:animate|gif|animation)\b/i.test(q))op='animate';
   else if(/\b(?:upscale|upscaling|increase resolution|enlarge|2x|4x)\b|resolution badha/i.test(q))op='upscale';
@@ -88,16 +91,27 @@ function imageIntent35(query){
   else if(/\b(?:extend|expand|outpaint|uncrop)\b/i.test(q)&&(attached||visual||refers||/canvas/i.test(q)))op=/\b(?:canvas|border|padding|plain|non.generative)\b/i.test(q)?'expand-canvas':'expand';
   else if(/\b(?:variations?|variants?|versions?)\b/i.test(q))op='variations';
   else if(attached&&/\b(?:merge|combine|blend|jod)\b/i.test(q))op='merge';
-  else if(attached||edit&&(visual||refers||/^(?:edit|recolor|restyle|replace|remove|add|change)\b/i.test(q)&&!/\b(?:numbers?|list|text file|account|password|settings|details|paragraph|project|task|reminder|two|plus|\d+)\b/i.test(q)))op='edit';
+  else if(attached||reuse||edit&&(visual||refers||/^(?:edit|recolor|restyle|replace|remove|add|change)\b/i.test(q)&&!/\b(?:numbers?|list|text file|account|password|settings|details|paragraph|project|task|reminder|two|plus|\d+)\b/i.test(q)))op='edit';
  }
  if(!op)return null;
  const n=q.match(/\b([1-3])\s*(?:(?:portrait|landscape|square|wide|vertical)\s+)?(?:images?|photos?|pictures?|variations?|versions?|variants?|wallpapers?|posters?|logos?)\b/i);
  const count=['create','edit','variations','expand','merge'].includes(op)?Number(n?.[1]||(op==='variations'?2:1)):1;
  const mobileWall=wallpaper&&phone&&!/\b(?:16:9|desktop|laptop|horizontal|wide screen)\b/i.test(q)
- const aspect=mobileWall?'portrait':/\b(?:landscape|16:9|4:3|wide)\b/i.test(q)?'landscape':/\b(?:portrait|9:16|3:4|vertical|phone wallpaper)\b/i.test(q)?'portrait':'square';
- const fit=mobileWall&&['create','edit','variations'].includes(op)&&!/\b(?:9:16|3:4|4:3)\b/.test(q)
+ const aspect=/\b16\s*:\s*9\b/i.test(q)?'wide':/\b9\s*:\s*16\b/i.test(q)?'tall':mobileWall?'portrait':/\b(?:landscape|4:3|wide)\b/i.test(q)?'landscape':/\b(?:portrait|3:4|vertical|phone wallpaper)\b/i.test(q)?'portrait':/\b(?:square|1:1)\b/i.test(q)?'square':op==='create'?'square':'match';
+ const fit=mobileWall&&['create','edit','variations'].includes(op)&&!/\b(?:9\s*:\s*16|3\s*:\s*4|4\s*:\s*3)\b/.test(q)
  const size=fit?(/\bi\s*phone\s*17\b(?!\s*(?:pro|max|air|e)\b)/i.test(q)?[1206,2622]:[1080,2340]):null
  return {op,prompt:q.replace(/^\/image\s*/i,''),count,aspect,size};
+}
+// Request the nearest supported composition for an edit unless the user
+// explicitly asks for a new output ratio. A reference is never stretched.
+async function imageAspect164(request,refs){
+ if(request.aspect!=='match')return request.aspect
+ if(!refs.length)return 'square'
+ const im=await createImageBitmap(refs[0].blob)
+ try{
+  const ratio=im.width/im.height
+  return ratio>=1.55?'wide':ratio>1.15?'landscape':ratio<=.65?'tall':ratio<.87?'portrait':'square'
+ }finally{im.close()}
 }
 function canvas35(w,h){const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c}
 function blob35(c,type='image/png',quality=.9){return new Promise((resolve,reject)=>c.toBlob(b=>b?resolve(b):reject(Error('Image encoding failed.')),type,quality))}
@@ -584,10 +598,11 @@ async function runImage35(query,request){
    if(request.op==='merge'&&refs.length<2)throw Error('Attach at least two references for AI merging.');
    if(request.op==='expand'&&refs.length){const c=await bitmap35(refs[0].blob,1024);const padded=expandCanvas35(c,'transparent '+query);refs=[{blob:await blob35(padded)},...refs.slice(1)]}
    const references=await Promise.all(refs.slice(0,4).map(r=>reference35(r.blob)));
-   const prompt=(request.size?'Create a full-bleed vertical phone wallpaper. Keep the subject within the central narrow column, with uncluttered space at the top for a clock. Render only the artwork, no phone mockup, frame, UI, icons, clock or watermark. If the user gives no subject, use flowing luminous blue and teal glass ribbons on deep midnight black. ':'')+(request.op==='expand'?'Extend the original scene into the added borders; preserve the center subject. ':request.op==='variations'?'Create a distinct variation of the reference, maintaining its subject. ':request.op==='merge'?'Blend the reference images into a single coherent composition. ':'')+request.prompt;
+   const aspect=await imageAspect164(request,refs);
+   const prompt=(request.size?'Create a full-bleed vertical phone wallpaper. Keep the subject within the central narrow column, with uncluttered space at the top for a clock. Render only the artwork, no phone mockup, frame, UI, icons, clock or watermark. If the user gives no subject, use flowing luminous blue and teal glass ribbons on deep midnight black. ':'')+(request.op==='edit'&&request.aspect==='match'?'Preserve the reference subject, camera framing and composition except for the requested changes. ':'')+(request.op==='expand'?'Extend the original scene into the added borders; preserve the center subject. ':request.op==='variations'?'Create a distinct variation of the reference, maintaining its subject. ':request.op==='merge'?'Blend the reference images into a single coherent composition. ':'')+request.prompt;
    for(let k=0;k<request.count;k++){
     loader.step(k+1,request.count);
-    const res=await fetch('/api/chat',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json','x-nox-session-action':'image'},body:JSON.stringify({prompt:prompt.slice(0,2048),references,aspect:request.aspect}),signal:ctrl.signal}).catch(e=>{globalThis.NoxUsage65?.record('Image generation','network error','Cloudflare');throw e});
+    const res=await fetch('/api/chat',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json','x-nox-session-action':'image'},body:JSON.stringify({prompt:prompt.slice(0,2048),references,aspect}),signal:ctrl.signal}).catch(e=>{globalThis.NoxUsage65?.record('Image generation','network error','Cloudflare');throw e});
     globalThis.NoxUsage65?.record('Image generation','HTTP '+res.status,'Cloudflare');
     if(res.status===401){cloudAccess=false;cloudConsent=false;updateCloudMode();throw Error('Session expired. Retry to sign in again.')}
     if(!res.ok){const v=await res.json().catch(()=>({}));throw Error(v.error||'Image request failed.')}

@@ -167,3 +167,8 @@ jobs:
         run: |
           node tests/research-budget163.cjs
           python tests/research-budget163.py
+      - name: Verify photo edit references and requested composition
+        run: |
+          node tests/image-aspect164.mjs
+          python tests/image-aspect164.py
+          python tests/site-photo-aspect164.py

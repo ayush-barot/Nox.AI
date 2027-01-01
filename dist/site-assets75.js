@@ -6,7 +6,7 @@
  const doc=code=>{const t=document.createElement('template');t.innerHTML=code;return t}
  const usable=s=>/^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(s||'')
  function candidates(document){
-  return [...document.querySelectorAll('img')].map((node,index)=>({node,index,description:(node.getAttribute('data-nox-photo')||node.getAttribute('alt')||'Website illustration').trim().slice(0,320),aspect:['landscape','portrait','square'].includes(node.dataset.noxAspect)?node.dataset.noxAspect:'landscape'})).filter(({node})=>node.hasAttribute('data-nox-photo')||!usable(node.getAttribute('src')))
+  return [...document.querySelectorAll('img')].map((node,index)=>({node,index,description:(node.getAttribute('data-nox-photo')||node.getAttribute('alt')||'Website illustration').trim().slice(0,320),aspect:['landscape','portrait','square','wide','tall'].includes(node.dataset.noxAspect)?node.dataset.noxAspect:'landscape'})).filter(({node})=>node.hasAttribute('data-nox-photo')||!usable(node.getAttribute('src')))
  }
  function slots(code){return candidates(doc(code).content).slice(0,max).map(({index,description,aspect})=>({index,description,aspect}))}
  const slotCount=code=>candidates(doc(code).content).length
@@ -25,7 +25,7 @@
  }
  async function photoState(item){return (await readPhoto99(item)).state}
  const placeholder=aspect=>{
-  const [w,h]=aspect==='portrait'?[768,1024]:aspect==='square'?[800,800]:[1024,768]
+  const [w,h]=aspect==='wide'?[1280,720]:aspect==='tall'?[720,1280]:aspect==='portrait'?[768,1024]:aspect==='square'?[800,800]:[1024,768]
   return 'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+w+' '+h+'"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#c8b7a0"/><stop offset="1" stop-color="#5c5146"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/><text x="50%" y="50%" text-anchor="middle" fill="#fff" font-family="sans-serif" font-size="24">Photo placeholder</text></svg>')
  }
  async function inline(code,assets={}){
@@ -43,7 +43,7 @@
    if(!node.hasAttribute('alt'))node.alt=description
    if(!node.hasAttribute('width')&&!node.style.width)node.style.width='100%'
    if(!node.style.objectFit)node.style.objectFit='cover'
-   if(!node.hasAttribute('height')&&!node.style.height&&!node.style.aspectRatio)node.style.aspectRatio=aspect==='portrait'?'3 / 4':aspect==='square'?'1 / 1':'4 / 3'
+   if(!node.hasAttribute('height')&&!node.style.height&&!node.style.aspectRatio)node.style.aspectRatio=aspect==='wide'?'16 / 9':aspect==='tall'?'9 / 16':aspect==='portrait'?'3 / 4':aspect==='square'?'1 / 1':'4 / 3'
   }
   // A bounded adapter for explicit mobile menu markup, or one unambiguous
   // generated hamburger/mobile-nav pair. Do not alter other custom controls.
@@ -111,7 +111,8 @@
  }
  async function generate(description,aspect,signal){
   if(!cloudAccess||!cloudConsent||!cloudEligible()||temporary||business)throw Error('Sign in to a regular Cloud AI chat to create photos.')
-  const prompt='Photorealistic editorial commercial photography for a premium website. '+description.slice(0,320)+'. Natural light, authentic textures, intentional composition, realistic proportions, high-quality professional photo. No text, logos, watermark, borders, mockup or UI.'
+  const framing=aspect==='wide'?'Wide 16:9 editorial framing with important details safely inside the central area. ':aspect==='tall'?'Vertical 9:16 editorial framing, subject centered with breathing room. ':''
+  const prompt='Photorealistic editorial commercial photography for a premium website. '+description.slice(0,320)+'. '+framing+'Natural light, authentic textures, intentional composition, realistic proportions, high-quality professional photo. No text, logos, watermark, borders, mockup or UI.'
   const r=await fetch('/api/chat',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json','x-nox-session-action':'image'},body:JSON.stringify({prompt,aspect,references:[]}),signal})
   window.NoxUsage65?.record('Website photo','HTTP '+r.status,'Cloudflare')
   if(!r.ok){const v=await r.json().catch(()=>({}));throw Error(v.error||'Photo generation failed.')}
