@@ -163,3 +163,7 @@ jobs:
         run: python tests/research-race161.py
       - name: Verify bounded cited answer contexts and explicit citation link comparison
         run: python tests/research-context162.py
+      - name: Verify exact cited research draft budget and complete digest
+        run: |
+          node tests/research-budget163.cjs
+          python tests/research-budget163.py
