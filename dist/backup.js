@@ -23,11 +23,50 @@ const NoxBackup=(()=>{
   }
   return seen.has('index.html')&&size<=200000
  }
+ // Project photos are metadata, separate from text source and model context.
+ const appPhotoPath140=p=>str(p)&&p.length<=120&&/^assets\/[a-z0-9][a-z0-9_.-]*\.(?:png|jpe?g)$/i.test(p)&&!p.includes('..')
+ function appPhoto140(path,value){
+  if(!appPhotoPath140(path)||!str(value)||value.length>340000)return null
+  const mime=/\.png$/i.test(path)?'image/png':'image/jpeg',prefix='data:'+mime+';base64,'
+  if(!value.startsWith(prefix))return null
+  const encoded=value.slice(prefix.length)
+  if(!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)||encoded.length%4)return null
+  let raw
+  try{raw=atob(encoded);if(!raw.length||raw.length>250000||btoa(raw)!==encoded)return null}catch{return null}
+  const bytes=Uint8Array.from(raw,c=>c.charCodeAt(0)),v=new DataView(bytes.buffer)
+  let w=0,h=0
+  if(mime==='image/png'){
+   if(bytes.length<45||![137,80,78,71,13,10,26,10].every((b,i)=>bytes[i]===b)||v.getUint32(8)!==13||v.getUint32(12)!==0x49484452||v.getUint32(bytes.length-8)!==0x49454e44)return null
+   w=v.getUint32(16);h=v.getUint32(20)
+  }else{
+   if(bytes.length<8||bytes[0]!==255||bytes[1]!==216||bytes.at(-2)!==255||bytes.at(-1)!==217)return null
+   for(let i=2;i+3<bytes.length;){
+    if(bytes[i++]!==255)return null
+    while(i<bytes.length&&bytes[i]===255)i++
+    const marker=bytes[i++];if(marker===0xda||marker===0xd9)break
+    if(i+2>bytes.length)return null
+    const size=v.getUint16(i);if(size<2||i+size>bytes.length)return null
+    if([0xc0,0xc1,0xc2,0xc3,0xc5,0xc6,0xc7,0xc9,0xca,0xcb,0xcd,0xce,0xcf].includes(marker)){
+     if(size<8)return null;h=v.getUint16(i+3);w=v.getUint16(i+5);break
+    }
+    i+=size
+   }
+  }
+  if(!w||!h||w>4096||h>4096||w*h>8000000)return null
+  return {mime,bytes,w,h}
+ }
+ function appMedia140(x){
+  if(!obj(x)||!Array.isArray(x.files)||x.files.length>4||!Number.isSafeInteger(x.updated)||x.updated<0)return false
+  const seen=new Set();let total=0
+  return x.files.every(pair=>{if(!Array.isArray(pair)||pair.length!==2||!str(pair[0])||seen.has(pair[0].toLowerCase()))return false
+   const photo=appPhoto140(pair[0],pair[1]);if(!photo)return false;seen.add(pair[0].toLowerCase());total+=photo.bytes.length;return total<=500000})
+ }
  const msg=(x,i)=>obj(x)&&x.role===(i%2?'assistant':'user')&&str(x.content)&&
  ['project','title','source'].every(k=>x[k]==null||str(x[k]))&&
  (x.sitePhotos75==null||sitePhotos(x.sitePhotos75))&&
  (x.siteDraft90==null||(x.role==='assistant'&&siteDraft(x.siteDraft90)))&&
  (x.appDraft107==null||(x.role==='assistant'&&appDraft107(x.appDraft107)))&&
+ (x.appMedia140==null||(x.role==='assistant'&&appMedia140(x.appMedia140)))&&
  (x.branchFrom70==null||str(x.branchFrom70)&&x.branchFrom70.length>0&&x.branchFrom70.length<=120)&&
  (x.branchAt70==null||Number.isSafeInteger(x.branchAt70)&&x.branchAt70>=1)&&(x.bot==null||bot(x.bot))&&(x.sources==null||list(x.sources,link))&&
  (x.refs==null||(obj(x.refs)&&str(x.refs.name)&&(x.refs.rows?list(x.refs.rows,page):str(x.refs.text))))
@@ -111,6 +150,6 @@ const NoxBackup=(()=>{
  throw Error('Storage write failed. Import rolled back. Check available browser space.')
  }
  }
- return {keys,labels,capture,validate,plan,commit,appDraft107,appPath107,appSecret107}
+ return {keys,labels,capture,validate,plan,commit,appDraft107,appPath107,appSecret107,appPhotoPath140,appPhoto140,appMedia140}
 })()
 if(typeof module!=='undefined')module.exports=NoxBackup

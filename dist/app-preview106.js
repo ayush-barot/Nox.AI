@@ -22,7 +22,7 @@
  document.body.append(d)
  const css=el('style');css.textContent='#appPreview106[open]{display:flex}@media(max-width:700px){#appPreview106[open]{position:fixed!important;inset:var(--phoneY,0px) 0 auto!important;width:100%!important;height:var(--phoneH,100dvh)!important;margin:0!important;max-width:none!important;max-height:none!important;border:0!important;border-radius:0!important}}'
  document.head.append(css)
- let files=null,frame=null,page='',history=[],token='',owner=null,lastMove=0,routeTimer109=0,observer119=null,summary119=''
+ let files=null,photos140=new Map(),frame=null,page='',history=[],token='',owner=null,lastMove=0,routeTimer109=0,observer119=null,summary119=''
  function validEntries(entries){
   if(!Array.isArray(entries)||!entries.length||entries.length>30)throw Error('Use a bounded application project.')
   let size=0;const map=new Map()
@@ -46,7 +46,7 @@
  // Rewrite only simple CSS url() tokens for project-local SVG images. Quoted
  // CSS strings, comments, escaped/compound URLs and external references are left
  // unchanged. The existing opaque sandbox/CSP remains the network boundary.
- function cssAssets139(path,source,map=files,budget={bytes:600000,count:24}){
+ function cssAssets139(path,source,map=files,budget={bytes:600000,count:24},raster=new Map()){
   let i=0,at=0,linked=0,out=[];const n=source.length
   const readString=(pos,q)=>{let j=pos+1;for(;j<n;j++){if(source[j]==='\\'){j++;continue}if(source[j]===q)return j+1}return n}
   while(i<n){
@@ -71,11 +71,11 @@
       if(budget.count<=0||budget.bytes<=0)continue
       try{
        const u=new URL(raw,'https://nox-local.invalid/'+path),name=u.pathname.slice(1)
-       if(u.origin!=='https://nox-local.invalid'||u.search||u.hash||!/\.svg$/i.test(name)||!map?.has(name))continue
-       const payload=encodeURIComponent(map.get(name)).replace(/[!'()*]/g,x=>'%'+x.charCodeAt(0).toString(16).toUpperCase())
-       if(payload.length>budget.bytes)continue
+       if(u.origin!=='https://nox-local.invalid'||u.search||u.hash)continue
+       const payload=raster.has(name)?raster.get(name):/\.svg$/i.test(name)&&map?.has(name)?'data:image/svg+xml,'+encodeURIComponent(map.get(name)).replace(/[!'()*]/g,x=>'%'+x.charCodeAt(0).toString(16).toUpperCase()):''
+       if(!payload||payload.length>budget.bytes)continue
        budget.bytes-=payload.length;budget.count--
-       out.push(source.slice(at,start),'url("data:image/svg+xml,'+payload+'")');at=end;linked++
+       out.push(source.slice(at,start),'url("'+payload+'")');at=end;linked++
       }catch{}
       continue
      }
@@ -84,6 +84,10 @@
    i++
   }
   out.push(source.slice(at));return {text:out.join(''),linked}
+ }
+ function photoUrl140(path,raw){
+  if(!raw||/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(raw.trim())||raw.includes('\\')||raw.includes('%'))return null
+  try{const u=new URL(raw,'https://nox-local.invalid/'+path);return u.origin==='https://nox-local.invalid'&&!u.hash&&!u.search?photos140.get(u.pathname.slice(1))||null:null}catch{return null}
  }
  function renderHtml(path,hash,nonce){
   const t=document.createElement('template');t.innerHTML=files.get(path)
@@ -94,21 +98,22 @@
    if(!target||target.hash||script&&node.hasAttribute('nomodule')||!(script?/\.js$/i.test(target.path)&&(!type||/^(?:text|application)\/javascript$/i.test(type)):rel.toLowerCase()==='stylesheet'&&/\.css$/i.test(target.path))){node.remove();skipped++;continue}
    const replacement=document.createElement(script?'script':'style')
    let raw=files.get(target.path)
-   if(!script){const assets=cssAssets139(target.path,raw,files,assetBudget);raw=assets.text;linked+=assets.linked;linkedStyles.add(replacement)}
+   if(!script){const assets=cssAssets139(target.path,raw,files,assetBudget,photos140);raw=assets.text;linked+=assets.linked;linkedStyles.add(replacement)}
    replacement.textContent=raw.replace(/<\/(script|style)/gi,'<\\/$1')
    if(!script&&node.getAttribute('media'))replacement.setAttribute('media',node.getAttribute('media'))
    if(script&&(node.hasAttribute('defer')||node.hasAttribute('async'))){deferred.push(replacement);node.remove()}else node.replaceWith(replacement);linked++
   }
   root.append(...deferred)
-  for(const style of root.querySelectorAll('style'))if(!linkedStyles.has(style)){const assets=cssAssets139(path,style.textContent,files,assetBudget);style.textContent=assets.text;linked+=assets.linked}
-  for(const node of root.querySelectorAll('[style]')){const assets=cssAssets139(path,node.getAttribute('style'),files,assetBudget);if(assets.linked){node.setAttribute('style',assets.text);linked+=assets.linked}}
+  for(const style of root.querySelectorAll('style'))if(!linkedStyles.has(style)){const assets=cssAssets139(path,style.textContent,files,assetBudget,photos140);style.textContent=assets.text;linked+=assets.linked}
+  for(const node of root.querySelectorAll('[style]')){const assets=cssAssets139(path,node.getAttribute('style'),files,assetBudget,photos140);if(assets.linked){node.setAttribute('style',assets.text);linked+=assets.linked}}
   for(const node of root.querySelectorAll('base,meta[http-equiv],iframe,frame,object,embed,portal,link,script[type=module],audio,video,source,track')){
    node.remove();skipped++
   }
   for(const img of root.querySelectorAll('img')){
    const src=img.getAttribute('src')||'';img.removeAttribute('srcset')
-   const local=resolve(path,src)
-   if(local&&/\.svg$/i.test(local.path)&&!local.hash){img.setAttribute('src','data:image/svg+xml,'+encodeURIComponent(files.get(local.path)));linked++}
+   const local=resolve(path,src),raster=photoUrl140(path,src)
+   if(raster){img.setAttribute('src',raster);linked++}
+   else if(local&&/\.svg$/i.test(local.path)&&!local.hash){img.setAttribute('src','data:image/svg+xml,'+encodeURIComponent(files.get(local.path)));linked++}
    else if(!/^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(src)){if(src)skipped++;img.removeAttribute('src')}
   }
   for(const a of root.querySelectorAll('a,area')){
@@ -180,10 +185,10 @@
   const delay=Math.max(0,250-(performance.now()-lastMove))
   if(delay){if(!routeTimer109)routeTimer109=setTimeout(move,delay)}else move()
  })
- d.addEventListener('close',()=>{if(d.open)return;observer119?.disconnect();observer119=null;summary119='';clearTimeout(routeTimer109);routeTimer109=0;host.replaceChildren();files=null;frame=null;page='';history=[];token='';owner=null})
+ d.addEventListener('close',()=>{if(d.open)return;observer119?.disconnect();observer119=null;summary119='';clearTimeout(routeTimer109);routeTimer109=0;host.replaceChildren();files=null;photos140=new Map();frame=null;page='';history=[];token='';owner=null})
  if(document.getElementById('thread'))new MutationObserver(()=>{if(d.open&&owner!==active)d.close()}).observe(document.getElementById('thread'),{childList:true})
- function open(entries,skipRepair=false){
-  try{validEntries(entries);if(!skipRepair&&repairCandidates109(entries).length){reviewRepair109(entries,true);return}files=validEntries(entries)}catch(e){notice(e.message);return}
+ function open(entries,skipRepair=false,media=[]){
+  try{validEntries(entries);if(!NoxBackup.appMedia140({files:media,updated:0}))throw Error('Invalid project photos.');if(!skipRepair&&repairCandidates109(entries).length){reviewRepair109(entries,true,media);return}files=validEntries(entries);photos140=new Map(media)}catch(e){notice(e.message);return}
   history=[];page='';lastMove=0;owner=active;viewport119.value='fit'
   picker.replaceChildren();for(const name of files.keys())if(/\.html$/i.test(name))picker.add(new Option(name,name))
   if(!d.open)d.showModal();show('index.html','',false);observer119?.disconnect();observer119=new ResizeObserver(resize119);observer119.observe(host)
@@ -253,6 +258,7 @@
  function edit(reply,chat,entries,initialGoal=''){
   if(temporary||business||busy||reading||active!==chat||!active.includes(reply)||!chats.includes(active))throw Error('Open an idle saved personal app chat first.')
   if(!sourceSafe108(entries))throw Error('Use 2–8 source files, at most 4,500 source characters, without embedded photos or apparent credentials.')
+  if(photos(reply).length&&!confirm('Local project photos stay on this device and are not sent. The AI revision is a separate app; reattach photos to that result if needed. Continue with text source only?'))return
   if(typeof initialGoal!=='string'||initialGoal.length>500||NoxBackup.appSecret107(initialGoal))throw Error('Shorten or sanitize the repair brief before drafting.')
   selection108={reply,chat,files:copy107(entries)}
   goal108.value=initialGoal;source108.textContent=JSON.stringify(selection108.files,null,2);editStatus108.textContent=entries.length+' selected files · nothing sent'
@@ -373,11 +379,11 @@
  document.body.append(repair109)
  css.textContent+='@media(max-width:700px){#appRepair109[open]{position:fixed!important;inset:var(--phoneY,0px) 0 auto!important;width:100%!important;height:var(--phoneH,100dvh)!important;max-height:none!important;margin:0!important;border-radius:0!important}}'
  let selected109=null
- function reviewRepair109(entries,previewAfter=false){
+ function reviewRepair109(entries,previewAfter=false,media=[]){
   validEntries(entries)
   const candidates=repairCandidates109(entries)
   if(!candidates.length){notice('No high-confidence double-encoding repair was found. Edit source manually.');return}
-  selected109={entries,chat:active,candidates,previewAfter,before:JSON.stringify(entries),checks:[]}
+  selected109={entries,chat:active,candidates,previewAfter,media,before:JSON.stringify(entries),checks:[]}
   repairs109.replaceChildren()
   for(const item of candidates){
    const label=el('label','',repairs109);label.style.cssText='display:flex;align-items:center;gap:8px;margin:12px 0 4px'
@@ -403,11 +409,80 @@
   for(const item of chosen)selection.entries[item.index][1]=item.after
   repair109.close();render();notice(chosen.length+' source repair(s) applied to working files. Original unchanged. Save the project draft to retain changes.')
   if(chosen.length!==selection.candidates.length){notice('Selected repairs applied. Unselected files remain unchanged; inspect them before previewing.');return}
-  if(selection.previewAfter)open(selection.entries,true)
+  if(selection.previewAfter)open(selection.entries,true,selection.media)
  }
- raw109.onclick=()=>{const selection=currentRepair109();if(selection){repair109.close();open(selection.entries,true)}}
+ raw109.onclick=()=>{const selection=currentRepair109();if(selection){repair109.close();open(selection.entries,true,selection.media)}}
  repair109.addEventListener('close',()=>{if(!repair109.open){selected109=null;repairs109.replaceChildren()}})
  new MutationObserver(()=>{if(repair109.open&&selected109?.chat!==active)repair109.close()}).observe(document.getElementById('thread'),{childList:true})
+ // Private, explicit project photo manager. Metadata is not part of reply.content.
+ const photoCache140=new WeakMap()
+ function photos(reply){const record=reply?.appMedia140;if(!record||typeof record!=="object")return [];if(!photoCache140.has(record))photoCache140.set(record,NoxBackup.appMedia140(record)?record.files.map(x=>x.slice()):[]);return photoCache140.get(record).map(x=>x.slice())}
+ function photoZip140(reply){return photos(reply).map(([path,value])=>{const p=NoxBackup.appPhoto140(path,value);return [path,new Blob([p.bytes],{type:p.mime})]})}
+ const photoDialog=el('dialog');photoDialog.id='appPhotos140';photoDialog.setAttribute('aria-label','Local project photos');photoDialog.style.cssText='width:min(680px,94vw);max-height:90dvh;overflow:auto;box-sizing:border-box'
+ el('h2','Local project photos',photoDialog)
+ el('p','Choose PNG or JPEG photos up to 250 KB each, four files and 500 KB total. Reference the displayed relative path in your HTML or CSS. Photos stay local to this project, included in explicit ZIP exports and chat backups; not sent to the AI model or private preview server.',photoDialog)
+ const photoInput=el('input','',photoDialog);photoInput.type='file';photoInput.multiple=true;photoInput.accept='.png,.jpg,.jpeg,image/png,image/jpeg';photoInput.setAttribute('aria-label','Choose project photos')
+ const photoStatus=el('p','',photoDialog);photoStatus.setAttribute('role','status')
+ const photoList=el('div','',photoDialog)
+ const photoSave=el('button','Save project photos',photoDialog),photoCancel=el('button','Cancel photo changes',photoDialog)
+ photoSave.type=photoCancel.type='button';photoCancel.onclick=()=>photoDialog.close();document.body.append(photoDialog)
+ css.textContent+='@media(max-width:700px){#appPhotos140[open]{position:fixed!important;inset:var(--phoneY,0px) 0 auto!important;width:100%!important;height:var(--phoneH,100dvh)!important;max-height:none!important;margin:0!important;padding:16px!important}}'
+ let photoSession=null,photoEpoch=0
+ const photoActive=()=>photoDialog.open&&photoSession?.chat===active&&!temporary&&!business&&!busy&&!reading&&chats.includes(active)&&active.includes(photoSession.reply)
+ function photoRender(){
+  photoList.replaceChildren();const rows=photoSession?.files||[]
+  for(const [path,data] of rows){
+   const p=NoxBackup.appPhoto140(path,data),row=el('section','',photoList);row.style.cssText='display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 0;overflow-wrap:anywhere'
+   const img=el('img','',row);img.src=data;img.alt='Local photo preview';img.style.cssText='width:88px;height:64px;object-fit:cover;border-radius:8px'
+   el('span',path+' · '+p.w+'×'+p.h+' · '+Math.ceil(p.bytes.length/1024)+' KB',row)
+   const cp=el('button','Copy path',row);cp.type='button';cp.onclick=()=>copy(path)
+   const remove=el('button','Remove photo',row);remove.type='button';remove.onclick=()=>{if(!photoActive())return;photoEpoch++;photoInput.value='';photoSession.files=photoSession.files.filter(x=>x[0]!==path);photoRender();photoStatus.textContent='Photo removal staged; save to apply.'}
+  }
+  photoSave.disabled=!photoActive()||JSON.stringify(rows)===photoSession?.original
+ }
+ function openPhotos140(reply,chat,done){
+  if(temporary||business||busy||reading||chat!==active||!chats.includes(chat)||!chat.includes(reply))throw Error('Open an idle saved personal project chat.')
+  photoEpoch++;photoInput.value='';photoSession={reply,chat,done,files:photos(reply),original:JSON.stringify(photos(reply))};photoStatus.textContent='Review local photos. Changes are staged until saved.';photoDialog.showModal();photoRender()
+ }
+ photoInput.onchange=async()=>{
+  if(!photoActive())return
+  const selected=Array.from(photoInput.files||[]),s=photoSession,ticket=++photoEpoch
+  if(!selected.length)return
+  photoSave.disabled=true;photoStatus.textContent='Validating selected photos locally…'
+  try{
+   if(selected.length+s.files.length>4)throw Error('Choose up to four project photos total.')
+   const next=s.files.map(x=>x.slice()),seen=new Set(next.map(x=>x[0].toLowerCase()))
+   for(const file of selected){
+    const ext=file.name.toLowerCase().match(/\.(png|jpe?g)$/)?.[1]
+    if(!ext||file.size<1||file.size>250000)throw Error('Choose PNG or JPEG photos no larger than 250 KB each.')
+    const base=file.name.slice(0,-ext.length-1).toLowerCase().replace(/[^a-z0-9_-]+/g,'-').replace(/^[-_]+|[-_]+$/g,'').slice(0,70)||'photo'
+    const path='assets/'+base+'.'+ext;if(seen.has(path))throw Error('A photo already has this relative path. Remove or rename it first.')
+    const bytes=new Uint8Array(await file.arrayBuffer());if(!photoActive()||s!==photoSession||ticket!==photoEpoch)return
+    let raw='';for(let i=0;i<bytes.length;i+=4096)raw+=String.fromCharCode(...bytes.subarray(i,i+4096))
+    const value='data:image/'+(ext==='png'?'png':'jpeg')+';base64,'+btoa(raw),p=NoxBackup.appPhoto140(path,value)
+    if(!p)throw Error('Invalid photo format, dimensions or size.')
+    const bitmap=await createImageBitmap(new Blob([p.bytes],{type:p.mime}));const valid=(bitmap.width===p.w&&bitmap.height===p.h)||(bitmap.width===p.h&&bitmap.height===p.w);bitmap.close()
+    if(!photoActive()||s!==photoSession||ticket!==photoEpoch)return;if(!valid)throw Error('Photo dimensions did not match decoded image.')
+    seen.add(path);next.push([path,value])
+   }
+   if(!NoxBackup.appMedia140({files:next,updated:0}))throw Error('Project photos exceed the 500 KB total limit.')
+   if(photoActive()&&s===photoSession&&ticket===photoEpoch){s.files=next;photoStatus.textContent='Photos ready. Save to attach them locally.';photoRender()}
+  }catch(e){if(photoActive()&&s===photoSession&&ticket===photoEpoch){photoStatus.textContent=e.message||'Photo could not be decoded.';photoRender()}}
+  finally{if(photoSession===s&&ticket===photoEpoch)photoInput.value=''}
+ }
+ photoSave.onclick=()=>{
+  if(!photoActive())return
+  const {reply,files:rows,done}=photoSession,key=ns+'nox',before=JSON.stringify(chats),previous=reply.appMedia140
+  try{
+   if(localStorage.getItem(key)!==before)throw Error('Saved chats changed elsewhere. Reopen before saving.')
+   if(rows.length){const next={files:rows.map(x=>x.slice()),updated:Date.now()};if(!NoxBackup.appMedia140(next))throw Error('Invalid project photos.');reply.appMedia140=next}
+   else delete reply.appMedia140
+   try{localStorage.setItem(key,JSON.stringify(chats))}catch{if(previous===undefined)delete reply.appMedia140;else reply.appMedia140=previous;throw Error('Storage full. Previous photos unchanged.')}
+   photoDialog.close();done?.();notice('Local project photos saved. No upload or AI request was made.')
+  }catch(e){photoStatus.textContent=e.message}
+ }
+ photoDialog.addEventListener('close',()=>{if(!photoDialog.open){photoEpoch++;photoSession=null;photoInput.value='';photoList.replaceChildren()}})
+ new MutationObserver(()=>{if(photoDialog.open&&photoSession?.chat!==active)photoDialog.close()}).observe(document.getElementById('thread'),{childList:true})
  // Browser-only import of a user-selected, bounded static source project.
  const import111=el('dialog');import111.id='appImport111';import111.setAttribute('aria-label','Import local app project')
  import111.style.cssText='width:min(780px,96vw);max-width:none;max-height:90dvh;padding:18px;overflow:auto;box-sizing:border-box'
@@ -581,5 +656,5 @@
  }
  import111.addEventListener('close',()=>{if(!import111.open){resetImport111('');importOwner111=null;flat111.value='';folder111.value='';zip111.value='';name111.value=''}})
  new MutationObserver(()=>{if(import111.open&&importOwner111!==active)import111.close()}).observe(document.getElementById('thread'),{childList:true})
- window.NoxApp106={cssAssets139,open,working,persist107,restore107,validate:validEntries,edit,isRevision,revisionRequest,revisionResult,repairCandidates109,reviewRepair109,importOpen111}
+ window.NoxApp106={photos,photoZip140,openPhotos140,cssAssets139,open,working,persist107,restore107,validate:validEntries,edit,isRevision,revisionRequest,revisionResult,repairCandidates109,reviewRepair109,importOpen111}
 })()

@@ -468,7 +468,7 @@ main.empty.work34 #status{position:static;min-height:0;margin:6px auto}main.empt
  main:not(.dot25):not(.business34) article{min-height:0;overscroll-behavior:contain}
 }
 </style>
-<script src="./office.js"></script><script src="./advanced.js?v=70"></script><script src="./context.js?v=66"></script><script src="./math.js"></script><script src="./data.js"></script><script src="./session.js"></script><script src="./backup.js?v=101"></script><script src="./backup-archive116.js"></script><script src="./transfer.js?v=126"></script><script src="./rag.js"></script><script src="./images-v35.js?v=110"></script><script>
+<script src="./office.js"></script><script src="./advanced.js?v=70"></script><script src="./context.js?v=66"></script><script src="./math.js"></script><script src="./data.js"></script><script src="./session.js"></script><script src="./backup.js?v=140"></script><script src="./backup-archive116.js"></script><script src="./transfer.js?v=126"></script><script src="./rag.js"></script><script src="./images-v35.js?v=110"></script><script>
 const $=id=>document.getElementById(id), mobile=()=>innerWidth<=700
 const business=['#business','#business-example'].includes(location.hash),ns=business?'biz.':''
 let company=JSON.parse(localStorage['biz.company']||'{}')
@@ -3277,6 +3277,7 @@ window.Nox41=(()=>{
     msg.textContent=saved?'Saved local draft · original answer unchanged.':equal(data,original)?(reply.source==='Imported local source · no AI'?'Original imported files · not published.':'Original generated files · not published.'):'Unsaved project edits · save or download before closing this tab.'
     const possible=window.NoxApp106?.repairCandidates109(data)||[]
     repair.hidden=!possible.length
+    const photoCount=window.NoxApp106?.photos(reply).length||0;if(photoCount)msg.textContent+=' · '+photoCount+' local project photo(s).'
     if(possible.length)msg.textContent+=' Possible double-encoded source in '+possible.length+' file(s). Review repair before previewing.'
     remove.disabled=data[+list.value]?.[0]==='index.html'
     save.disabled=temporary||business||saved||equal(data,original)&&!reply.appDraft107
@@ -3303,8 +3304,10 @@ window.Nox41=(()=>{
     if(!confirm('Discard all working and saved project edits and restore the original generated files?'))return
     try{window.NoxApp106.restore107(reply,owner,original);refresh()}catch(e){msg.textContent=e.message}
    })
-   control(card,'Download project ZIP',()=>run(async()=>save40('Nox-app.zip',await archive40(data.map(x=>x.slice())),'application/zip')))
+   if(!temporary&&!business)control(card,'Manage local project photos',()=>run(()=>window.NoxApp106.openPhotos140(reply,owner,state)))
+   control(card,'Download project ZIP',()=>run(async()=>save40('Nox-app.zip',await archive40([...data.map(x=>x.slice()),...window.NoxApp106.photoZip140(reply)]),'application/zip')))
    control(card,'Deploy private preview',()=>run(async()=>{
+    if(window.NoxApp106.photos(reply).length)throw Error('Local project photos are not uploaded to private preview. Use local preview or download the ZIP with photos.')
     try{await window.NoxPreview49.deploy(data.map(x=>x.slice()),q.replace(/^\/app\s*/i,'')||'Nox app')}
     catch(e){const status=$('preview49')?.querySelector('[role=status]');if(status&&$('preview49').open)status.textContent=e.message;else notice(e.message)}
    }))
@@ -3313,7 +3316,7 @@ window.Nox41=(()=>{
    control(card,'Review project changes',()=>run(()=>window.NoxAppReview120.open(reply,owner,original,data)))
    if(window.NoxApp106?.isRevision(q))control(card,'Compare AI revision',()=>window.NoxAppReview120.openRevision(reply,owner))
    control(card,'Check app project',()=>run(()=>window.NoxAppChecks121.open(reply,owner,data)))
-   control(card,'Preview app',()=>run(()=>window.NoxApp106.open(data)))
+   control(card,'Preview app',()=>run(()=>window.NoxApp106.open(data,false,window.NoxApp106.photos(reply))))
    if(!temporary&&!business)control(card,'AI edit project',()=>run(()=>window.NoxApp106.edit(reply,owner,data)))
    el(card,'small','Drafts are saved only with regular personal chats on this browser. Review generated code; do not store secrets. File links are not rewritten automatically.')
    refresh()
@@ -3871,7 +3874,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='139',account=$('account')
+ const build='140',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
@@ -4684,9 +4687,9 @@ body.workPreview61 main{margin-right:min(51vw,840px)}
 </style>
 <script src="site-assets75.js?v=92"></script>
 <script src="design76.js?v=68"></script>
-<script src="app-preview106.js?v=139"></script>
+<script src="app-preview106.js?v=140"></script>
 <script src="app-review120.js?v=138"></script>
-<script src="app-checks121.js?v=137"></script>
+<script src="app-checks121.js?v=140"></script>
 <script src="work-actions61.js?v=104"></script>
 
 <style>

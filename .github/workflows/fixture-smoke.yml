@@ -109,3 +109,5 @@ jobs:
         run: python tests/app-accessibility-delta138.py
       - name: Verify local CSS vector image rendering
         run: python tests/app-css-assets139.py
+      - name: Verify local PNG/JPEG project photo attachment and exact ZIP
+        run: python tests/app-photos140.py

@@ -24,8 +24,8 @@
  const list=el('div','',D);list.className='appCheckResults121'
  button('Copy check report',()=>{if(report)copy([summary.textContent,...report.findings.map(x=>x.page+' · '+x.kind+' · '+x.description)].join('\n'))},D)
  let report=null,owner=null,replyOwner=null,source=null,snapshot='',selected=new Set(),accessReport=null,accessSelected=new Set()
- function inspect(entries){
-  const files=NoxApp106.validate(entries),pages=new Map(),findings=[];let issues=0,notes=0,checked=0
+ function inspect(entries,media=[]){
+  const files=NoxApp106.validate(entries),mediaPaths=new Set(media.map(x=>x[0])),pages=new Map(),findings=[];let issues=0,notes=0,checked=0
   for(const [path,source] of files)if(/\.html$/i.test(path)){
    const t=document.createElement('template');t.innerHTML=source
    const ids=new Set([...t.content.querySelectorAll('[id]')].map(e=>e.id))
@@ -45,7 +45,7 @@
     const u=new URL(raw,'https://nox-local.invalid/'+page)
     if(u.origin!=='https://nox-local.invalid'||u.search)return {type:'unsupported'}
     const path=u.pathname.slice(1)
-    return files.has(path)?{type:'local',path,hash:u.hash.slice(1)}:{type:'missing'}
+    return files.has(path)||mediaPaths.has(path)?{type:'local',path,hash:u.hash.slice(1)}:{type:'missing'}
    }catch{return {type:'unsupported'}}
   }
   function anchor(page,dest,raw){
@@ -89,7 +89,7 @@
     if(!img.hasAttribute('alt'))add(page,'Issue','Image missing alt attribute.')
     if(img.hasAttribute('srcset'))add(page,'Preview limit','Responsive srcset is removed by local preview.')
     if(/^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(raw)){checked++;continue}
-    asset(page,raw,'Image',p=>/\.svg$/i.test(p))
+    asset(page,raw,'Image',p=>/\.svg$/i.test(p)||mediaPaths.has(p))
    }
    for(const form of root.querySelectorAll('form[action]'))if((form.getAttribute('action')||'').trim())add(page,'Preview limit','Form submission is blocked in local preview; backend integration not checked.')
   }
@@ -233,7 +233,7 @@
  function open(reply,chat,entries){
   if(busy||reading||active!==chat||!chat.includes(reply))return notice('Open the app conversation first.')
   try{
-   report=inspect(entries);owner=chat;replyOwner=reply;source=entries;snapshot=JSON.stringify(entries);selected=new Set()
+   report=inspect(entries,NoxApp106.photos?.(reply)||[]);owner=chat;replyOwner=reply;source=entries;snapshot=JSON.stringify(entries);selected=new Set()
    summary.textContent=report.pages.length+' HTML page(s) · '+report.checked+' references checked · '+report.issues+' issue(s) · '+report.notes+' note(s)'
    filter.replaceChildren(new Option('All HTML pages',''),...report.pages.map(p=>new Option(p,p)));render();D.showModal()
   }catch(e){notice(e.message||'Could not check the project.')}
