@@ -172,3 +172,4 @@ jobs:
           node tests/image-aspect164.mjs
           python tests/image-aspect164.py
           python tests/site-photo-aspect164.py
+          python tests/image-hinglish165.py

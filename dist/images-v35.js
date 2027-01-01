@@ -73,12 +73,16 @@ function imageIntent35(query){
  const create=direct||wantsVisual||visual&&/\b(?:create|generate|draw|render|make|design|paint|bana(?:o|do|na|ke|de)?|bna(?:o|do|de)?|chahiye|chaiye)\b|बना/i.test(q)
   ||/^(?:(?:please|can you|could you) )?(?:draw|paint|sketch|render)\s+(?!a?\s*(?:conclusion|comparison|attention|table|graph|chart|diagram)\b)/i.test(q)
   ||/^(?:generate|create|make) (?:a |an )?(?:cat|dog|car|city|landscape|mountain|character|house|robot)\b/i.test(q);
- const refers=/\b(?:this|it|same|previous|last|uska|iska|iski|isko|ise|isme|ismein|usme|yeh|background|colou?r|rang)\b/i.test(q);
+ const refers=/\b(?:this|it|same|previous|last|uska|iska|iski|isko|ise|isme|ismein|usme|yeh|background|colou?r|rang|pichli|pichhli|pichle|pichhle|purani|purana)\b/i.test(q);
  const edit=/\b(?:edit|change|replace|recolou?r|restyle|remove|add|turn|make|kar\s*do|kr\s*do|karo|kro|badal|hata\w*|rakho|bana\s*do|banao)\b/i.test(q);
  const command=q.replace(/^\/image\s*/i,'');
  // An explicit edit of the previous picture must not silently become a new image.
- const explicitReference=direct&&/^(?:edit|recolou?r|restyle|replace|remove|change|variations?|extend|expand|upscale)\b/i.test(command)&&!/\b(?:new|another|nayi|naya)\b/i.test(command);
- const reuse=explicitReference||recent&&!/\b(?:new|another|nayi|naya)\b/i.test(command)&&(edit&&refers||/^(?:variations?|extend|expand)\b/i.test(command));
+ const freshPhoto=/\b(?:new|another|nayi|naya|nayi wali|naya wala)\b/i.test(command);
+ // Nearby demonstrative + photo noun is a clear reference, including
+ // common Hinglish constructions. Do not infer a reference from "photo banao".
+ const namedReference=/\b(?:this|that|same|previous|last|is|iss|us|yeh|ye|woh|pichli|pichhli|pichle|pichhle|purani|purana)\s+(?:photo|image|picture|pic|tasveer)\b/i.test(command)
+ const explicitReference=!freshPhoto&&(direct&&/^(?:edit|recolou?r|restyle|replace|remove|change|variations?|extend|expand|upscale)\b/i.test(command)||namedReference&&edit);
+ const reuse=explicitReference||recent&&!freshPhoto&&(edit&&refers||/^(?:variations?|extend|expand)\b/i.test(command));
  const transform=transformIntent39(command);
  if(has&&transform)return {op:'transform',prompt:command,count:1};
  let op;
