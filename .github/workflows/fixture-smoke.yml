@@ -89,3 +89,7 @@ jobs:
         run: |
           node tests/board-access130.mjs
           python tests/board-access130.py
+      - name: Verify opt-in hosted board revision follow
+        run: |
+          node tests/board-follow131.mjs
+          python tests/board-follow131.py

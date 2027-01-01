@@ -37,12 +37,13 @@ export default {async fetch(req){
    const accountBound=b.accountBound===true
    state={name:b.name.trim(),...(accountBound?{accessMode:'account-v1'}:{}),members:[{id:who,label:'Owner',role:'owner',...(accountBound?{account:boundAccount(account)}:{})}],items:[],revision:0,exp:Date.now()+90*86400000}
   }else{
-   const before=b.op==='read'?null:await head(path)
+   const readOnly=b.op==='read'||b.op==='status'
+   const before=readOnly?null:await head(path)
    const found=await get(path,{access:'private',useCache:false})
    if(!found||found.statusCode!==200)return denied()
    state=unseal47(secret,path,await new Response(found.stream).text())
    if(!state)return denied()
-   if(b.op!=='read'){
+   if(!readOnly){
     etag=(await head(path))?.etag
     if(!etag||etag!==before?.etag||String(found.blob?.etag||'').replace(/^"|"$/g,'')!==String(etag).replace(/^"|"$/g,''))return conflict()
    }
@@ -65,6 +66,7 @@ export default {async fetch(req){
    }
    if(b.op==='claim')return reply(view())
   }else if(b.op==='claim')return reply({error:'This board uses a personal access code. Open it normally.'},400)
+  if(b.op==='status')return reply({revision:state.revision,role:actor.role,accessMode:accountBound?'account-v1':'code'})
   if(b.op==='read')return reply(view())
   if(!fresh){
    if(actor.role==='viewer'||(['invite','revoke','delete'].includes(b.op)&&actor.role!=='owner'))return denied()

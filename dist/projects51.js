@@ -8,14 +8,16 @@
  const note=add('p','',dialog);note.setAttribute('role','status')
  const box=add('div','',dialog)
  let project=null,code='',running=false,epoch=0,request=null,postDraft='',editDraft=null,accountBinding=null
+ let follow=false,followTimer=null,followController=null,followGeneration=0,followMessage='',remoteRevision=null
+ const FOLLOW_MS=30000
  const button=(title,fn,parent=box)=>{
   const b=add('button',title,parent)
   b.onclick=async()=>{
    if(running)return
    const id=epoch
-   try{running=true;b.disabled=true;note.textContent='';await fn()}
+   try{running=true;cancelPoll();b.disabled=true;note.textContent='';await fn()}
    catch(e){if(id===epoch)note.textContent=e.message}
-   finally{if(id===epoch){running=false;b.disabled=false}}
+   finally{if(id===epoch){running=false;b.disabled=false;schedulePoll()}}
   }
   return b
  }
@@ -28,7 +30,7 @@
  }
  const changed=()=>!!(postDraft.trim()||(editDraft&&editDraft.text!==editDraft.base))
  const leave=()=>!changed()||confirm('Discard the unsaved project draft?')
- function reset(){epoch++;request?.abort();request=null;code='';running=false;project=null;postDraft='';editDraft=null;accountBinding=null;box.replaceChildren();note.textContent=''}
+ function reset(){epoch++;stopFollow('Follow updates is off.',true);request?.abort();request=null;code='';running=false;project=null;postDraft='';editDraft=null;accountBinding=null;box.replaceChildren();note.textContent=''}
  close.onclick=()=>{if(leave())dialog.close()}
  dialog.addEventListener('cancel',e=>{if(!leave())e.preventDefault()})
  dialog.onclose=()=>{if(!dialog.open)reset()}
@@ -65,6 +67,8 @@
   if(p.removed){home();return true}
   code=p.code||body.code
   project=p
+  if(remoteRevision!==null&&project.revision>=remoteRevision)remoteRevision=null
+  if(follow)followMessage='Following latest revision '+project.revision+' · checks every 30 seconds.'
   if(op==='add')postDraft=''
   if(op==='edit')editDraft=null
   else if(editDraft){
@@ -73,9 +77,74 @@
    else if(project.revision!==editDraft.revision){editDraft.conflict=true;editDraft.reviewed=true}
    else if(op==='read'&&editDraft.conflict)editDraft.reviewed=true
   }
-  render()
+  render();schedulePoll()
   if(op==='edit')note.textContent='Note saved · revision '+project.revision
   return true
+ }
+ function cancelPoll(){
+  followGeneration++;clearTimeout(followTimer);followTimer=null
+  followController?.abort();followController=null
+ }
+ function stopFollow(message='Follow updates is off.',clearRevision=false){
+  cancelPoll();follow=false;if(clearRevision)remoteRevision=null;followMessage=message
+ }
+ function updateFollow(){
+  const field=box.querySelector('#followBoard131'),status=box.querySelector('#followStatus131'),review=box.querySelector('#followReview131')
+  if(field)field.checked=follow
+  if(status)status.textContent=followMessage||'Follow updates is off.'
+  if(review)review.hidden=remoteRevision===null||!project||remoteRevision<=project.revision
+  if(editDraft?.conflict){const save=box.querySelector('#saveBoardEdit129');if(save)save.disabled=true}
+ }
+ function schedulePoll(delay=FOLLOW_MS){
+  clearTimeout(followTimer);followTimer=null
+  if(!follow||!project||!dialog.open||running||followController||document.hidden)return
+  const generation=followGeneration
+  followTimer=setTimeout(()=>poll(generation),delay)
+ }
+ function ownerControlsOpen(){return !!box.querySelector('details[open]')}
+ function typing(){return !!document.activeElement?.matches('input:not([type=checkbox]),textarea,select')&&box.contains(document.activeElement)}
+ async function poll(generation){
+  if(generation!==followGeneration||!follow||!project||!dialog.open||running||followController||document.hidden)return
+  if(!cloudAccess||!cloudHost||temporary||accountBinding!==window.noxIdentity52?.account&&accountBinding!==null){home();note.textContent='Account or workspace changed. Reopen the board.';return}
+  const serial=epoch,starting=project,controller=followController=new AbortController(),timeout=setTimeout(()=>controller.abort(),10000)
+  const active=()=>serial===epoch&&generation===followGeneration&&follow&&dialog.open&&project===starting&&!running&&!document.hidden
+  async function read(op){
+   const r=await fetch('/api/projects',{method:'POST',headers:{'content-type':'application/json','x-nox-project':'51'},body:JSON.stringify({op,code,...(accountBinding?{accountBinding}:{})}),signal:controller.signal})
+   const p=await r.json().catch(()=>({error:'Invalid project response.'}))
+   if(!active())return null
+   if(p.code==='account_changed'||[401,403,404,410].includes(r.status)||accountBinding!==null&&window.noxIdentity52?.account!==accountBinding){home();note.textContent=p.error||'Project access ended. Reopen the board.';return null}
+   if(!r.ok)throw Error(p.error||'Could not check project.')
+   return p
+  }
+  try{
+   const status=await read('status');if(!status||!active())return
+   if(!Number.isSafeInteger(status.revision)||status.revision<project.revision)throw Error('Invalid project revision')
+   if(status.revision>project.revision){
+    remoteRevision=status.revision
+    followMessage='Revision '+remoteRevision+' available. Review latest; unsaved drafts stay here.'
+    if(editDraft){editDraft.conflict=true;editDraft.reviewed=false}
+    updateFollow()
+    if(!changed()&&!editDraft&&!typing()&&!ownerControlsOpen()&&!project.invite){
+     const latest=await read('read')
+     if(!latest||!active())return
+     if(!Number.isSafeInteger(latest.revision)||latest.revision<remoteRevision||!Array.isArray(latest.items))throw Error('Project changed while checking.')
+     // User may have started typing while the read was in flight. Keep their view intact.
+     if(!changed()&&!editDraft&&!typing()&&!ownerControlsOpen()&&!project.invite){
+      project=latest;remoteRevision=null;followMessage='Following latest revision '+project.revision+' · checks every 30 seconds.';render()
+     }
+    }
+   }else{followMessage='Following latest revision '+project.revision+' · checks every 30 seconds.';updateFollow()}
+  }catch(e){if(active()){stopFollow('Follow paused: connection unavailable. Refresh or turn follow on again.');updateFollow()}}
+  finally{clearTimeout(timeout);if(followController===controller)followController=null;if(serial===epoch&&generation===followGeneration)schedulePoll()}
+ }
+ document.addEventListener('visibilitychange',()=>{cancelPoll();if(follow&&!document.hidden)schedulePoll(0)})
+ function followPanel(){
+  const section=add('section','',box);section.style.cssText='border:1px solid #8884;border-radius:12px;padding:10px;margin:8px 0'
+  const label=add('label','',section),field=add('input','',label);field.id='followBoard131';field.type='checkbox';field.checked=follow;field.setAttribute('aria-label','Follow shared project changes')
+  add('span',' Follow changes while open and visible (every 30 seconds)',label)
+  const status=add('p',followMessage||'Follow updates is off.',section);status.id='followStatus131';status.setAttribute('aria-live','polite')
+  const review=button('Review latest board',()=>run('read'),section);review.id='followReview131';review.hidden=remoteRevision===null||remoteRevision<=project.revision
+  field.onchange=()=>{if(field.checked){follow=true;followMessage='Checking for updates…';updateFollow();schedulePoll(0)}else{stopFollow('Follow paused.');updateFollow()}}
  }
  function home(){
   reset();accountBinding=window.noxIdentity52?.account||null
@@ -114,7 +183,7 @@
    }
   }
   const save=button('Save note edit',async()=>{field.disabled=true;try{await run('edit',{item:editDraft.id,text:editDraft.text,revision:editDraft.revision})}finally{field.disabled=false}},panel)
-  save.disabled=editDraft.conflict
+  save.id='saveBoardEdit129';save.disabled=editDraft.conflict
   button('Cancel edit',()=>{if(editDraft.text===editDraft.base||confirm('Discard this unsaved edit?')){editDraft=null;render()}},panel)
  }
  function render(){
@@ -122,6 +191,7 @@
   note.textContent=project.name+' · '+project.role+' · revision '+project.revision+' · expires '+new Date(project.exp).toLocaleDateString()+(project.accessMode==='account-v1'?' · Account-bound access':'')
   button('Refresh',()=>run('read'))
   button('Leave board',()=>{if(leave())home()})
+  followPanel()
   if(project.role==='owner'){
    const details=add('details','',box)
    add('summary','Owner code and members',details)
@@ -164,7 +234,7 @@
    if(v.kind==='note'&&project.role!=='viewer'){
     button('Edit note',()=>{
      if(editDraft&&editDraft.text!==editDraft.base&&!confirm('Discard your current unsaved edit?'))return
-     editDraft={id:v.id,text:v.text,base:v.text,revision:project.revision,conflict:false};render();box.querySelector('#boardEdit129 textarea')?.focus()
+     editDraft={id:v.id,text:v.text,base:v.text,revision:project.revision,conflict:remoteRevision!==null&&remoteRevision>project.revision,reviewed:false};render();box.querySelector('#boardEdit129 textarea')?.focus()
     },item)
    }
    if(v.kind==='task'){
