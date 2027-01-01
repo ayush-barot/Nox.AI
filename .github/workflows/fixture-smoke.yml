@@ -119,3 +119,5 @@ jobs:
         run: python tests/app-photo-revision142.py
       - name: Verify reviewed local photo placement in app source
         run: python tests/app-photo-place143.py
+      - name: Verify reviewed project CSS background photo placement
+        run: python tests/app-photo-place144.py

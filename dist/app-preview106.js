@@ -544,6 +544,50 @@
   }
   return results
  }
+ // Review only single simple URL declarations in standalone stylesheets.
+ // Never scan strings/comments, lists, shorthand with extra tokens or CSS escape syntax.
+ function cssPhotoTargets144(entries){
+  const results=[]
+  for(const [path,source] of entries){
+   if(!/\.css$/i.test(path))continue
+   let i=0,depth=0,parens=0,boundary=false
+   while(i<source.length&&results.length<80){
+    const c=source[i]
+    if(c==='/'&&source[i+1]==='*'){const end=source.indexOf('*/',i+2);i=end<0?source.length:end+2;continue}
+    if(c==='"'||c==="'"){const q=c;i++;while(i<source.length){if(source[i]==='\\'){i+=2;continue}if(source[i++]===q)break}boundary=false;continue}
+    if(c==='\\'){i+=2;boundary=false;continue}
+    if(c==='('){parens++;boundary=false;i++;continue}
+    if(c===')'){parens=Math.max(0,parens-1);boundary=false;i++;continue}
+    if(parens){i++;continue}
+    if(c==='{'){depth++;boundary=true;i++;continue}
+    if(c==='}'){depth=Math.max(0,depth-1);boundary=depth>0;i++;continue}
+    if(c===';'){boundary=depth>0;i++;continue}
+    if(/\s/.test(c)){i++;continue}
+    if(boundary&&depth>0){
+     const prefix=source.slice(i,i+64).match(/^(?:background-image|background)\s*:\s*url\s*\(\s*/i)
+     if(prefix){
+      let from=i+prefix[0].length,to=from,end=from
+      const q=source[from]
+      if(q==='"'||q==="'"){from++;to=source.indexOf(q,from);end=to+1}
+      else{while(to<source.length&&!/[\s)]/.test(source[to]))to++;end=to}
+      if(to>=from){
+       const value=source.slice(from,to)
+       while(end<source.length&&/\s/.test(source[end]))end++
+       if(source[end]===')'){
+        let delim=end+1;while(delim<source.length&&/\s/.test(source[delim]))delim++
+        if(value&&!/[\\()"'\x00-\x1f]/.test(value)&&/^[;}]/.test(source[delim]||'')){
+         results.push({path,start:i,end:end+1,from,to,value,tag:source.slice(i,end+1),kind:'css'})
+         i=end+1;boundary=false;continue
+        }
+       }
+      }
+     }
+    }
+    boundary=false;i++
+   }
+  }
+  return results
+ }
  function relativePhoto143(page,asset){
   const a=page.split('/').slice(0,-1),b=asset.split('/')
   while(a.length&&b.length&&a[0]===b[0]){a.shift();b.shift()}
@@ -551,7 +595,7 @@
  }
  const place143=el('dialog');place143.id='appPlacePhoto143';place143.setAttribute('aria-label','Place local photo in source');place143.style.cssText='width:min(730px,94vw);max-height:90dvh;overflow:auto;box-sizing:border-box'
  el('h2','Place local photo in source',place143)
- el('p','Choose an existing quoted HTML image src and a saved local photo. Review the exact tag change. Source strings/comments, responsive srcset and complex image tags are not rewritten. Apply updates only the unsaved working copy; save the project draft to retain it.',place143)
+ el('p','Choose a simple quoted HTML image src or a single background-image/background url() in a CSS stylesheet and a saved local photo. Review the exact source change. Complex tags, multiple CSS backgrounds and source strings/comments are not rewritten. Apply updates only the unsaved working copy; save the project draft to retain it.',place143)
  const target143=el('select','',place143);target143.setAttribute('aria-label','Source image to replace')
  const asset143=el('select','',place143);asset143.setAttribute('aria-label','Local photo to place')
  const thumbnail143=el('img','',place143);thumbnail143.alt='Selected local project photo';thumbnail143.style.cssText='display:block;max-width:180px;max-height:100px;object-fit:contain;margin:8px 0'
@@ -567,17 +611,18 @@
   const target=p.targets[Number(target143.value)],asset=p.media[Number(asset143.value)]
   if(!target||!asset){apply143.disabled=true;return}
   const value=relativePhoto143(target.path,asset[0]);p.choice={target,asset,value}
+  before143.setAttribute('aria-label',target.kind==='css'?'Current CSS declaration':'Current image tag');after143.setAttribute('aria-label',target.kind==='css'?'Proposed CSS declaration':'Proposed image tag')
   thumbnail143.src=asset[1];before143.textContent=target.tag;after143.textContent=target.tag.slice(0,target.from-target.start)+value+target.tag.slice(target.to-target.start)
   status143.textContent=target.path+' · '+asset[0]+' · nothing changed';apply143.disabled=value===target.value
  }
  target143.onchange=asset143.onchange=updatePlacement143
  function openPlacement143(reply,chat,entries){
   if(temporary||business||busy||reading||chat!==active||!chats.includes(chat)||!chat.includes(reply))throw Error('Open an idle saved personal app.')
-  const media=photos(reply),targets=imageTargets143(entries)
+  const media=photos(reply),targets=[...imageTargets143(entries),...cssPhotoTargets144(entries)].slice(0,80)
   if(!media.length)throw Error('Add and save a local project photo first.')
-  if(!targets.length)throw Error('No simple quoted image src was found. Add an img tag or paste the relative photo path into source.')
+  if(!targets.length)throw Error('No simple quoted image src or single CSS background URL was found. Add a supported image reference or paste the relative photo path into source.')
   placement143={reply,chat,entries,media,targets,before:JSON.stringify(entries)}
-  target143.replaceChildren(...targets.map((t,i)=>new Option(t.path+' · image '+(i+1)+' · '+t.value.slice(0,80),i)))
+  target143.replaceChildren(...targets.map((t,i)=>new Option(t.path+' · '+(t.kind==='css'?'background':'image')+' '+(i+1)+' · '+t.value.slice(0,80),i)))
   asset143.replaceChildren(...media.map((a,i)=>new Option(a[0],i)));updatePlacement143();place143.showModal()
  }
  apply143.onclick=()=>{
@@ -771,5 +816,5 @@
  }
  import111.addEventListener('close',()=>{if(!import111.open){resetImport111('');importOwner111=null;flat111.value='';folder111.value='';zip111.value='';name111.value=''}})
  new MutationObserver(()=>{if(import111.open&&importOwner111!==active)import111.close()}).observe(document.getElementById('thread'),{childList:true})
- window.NoxApp106={photos,photoZip140,openPhotos140,openPlacement143,imageTargets143,finishRevisionPhotos142,cssAssets139,open,working,persist107,restore107,validate:validEntries,edit,isRevision,revisionRequest,revisionResult,repairCandidates109,reviewRepair109,importOpen111}
+ window.NoxApp106={photos,photoZip140,openPhotos140,openPlacement143,imageTargets143,cssPhotoTargets144,finishRevisionPhotos142,cssAssets139,open,working,persist107,restore107,validate:validEntries,edit,isRevision,revisionRequest,revisionResult,repairCandidates109,reviewRepair109,importOpen111}
 })()
