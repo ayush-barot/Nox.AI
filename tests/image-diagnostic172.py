@@ -29,11 +29,11 @@ with sync_playwright() as p:
   page.route('**/*',route);page.goto('https://nox.devs.surf/')
   page.evaluate("cloudAccess=true;cloudConsent=true;cloudMode=true;select24('storm',false);document.querySelectorAll('dialog[open]').forEach(d=>d.close());setImageConsent116(true)")
   page.evaluate("""()=>{Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>window.copiedFixture=text}})}""")
-  q=page.locator('#q')
+  q=page.locator('#q');build=page.evaluate("new URL(document.querySelector('script[src*=\"images-v35.js\"]').src).searchParams.get('v')")
   def send(s):q.fill(s);q.press('Enter')
   def review(parent):
    parent.locator('summary').click();box=parent.get_by_role('textbox',name='Sanitized photo failure details');expect(box).to_be_visible();x=box.input_value()
-   assert 'Provider code: 3030' in x and 'Nox HTTP status: 400' in x and 'Reason: model-input' in x and 'Nox version: 172' in x,x
+   assert 'Provider code: 3030' in x and 'Nox HTTP status: 400' in x and 'Reason: model-input' in x and ('Nox version: '+build) in x,x
    for marker in ['private-raw-marker','private-account-marker','private-token-marker','private-prompt-marker','references":','https://']:assert marker not in x,x
    parent.get_by_role('button',name='Copy failure details').click();expect(parent.get_by_role('button',name='Copied failure details')).to_be_visible();assert page.evaluate('copiedFixture')==x
    return x

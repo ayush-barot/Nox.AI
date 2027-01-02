@@ -188,3 +188,5 @@ jobs:
         run: python tests/image-intent171.py
       - name: Verify sanitized photo failure details and partial history
         run: python tests/image-diagnostic172.py
+      - name: Verify stopped image batches retain completed outputs
+        run: python tests/image-stop173.py
