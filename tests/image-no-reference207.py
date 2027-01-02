@@ -54,7 +54,8 @@ with sync_playwright() as p:
   expect(page.locator('#thread').get_by_role('img',name='Image result')).to_have_count(3)
   assert len(posts)==2
   # Ordinary positive edit still works and sends the deliberately selected reference.
-  attach();send('Change this photo to blue')
+  attach();assert not page.evaluate("imageIntent35('Change this photo to blue, no references to logo brands').noReference207")
+  send('Change this photo to blue')
   assert len(posts)==3 and len(posts[2]['references'])==1
   send('Generate 4 separate photos')
   expect(page.locator('#status')).to_contain_text('Nox read this as 4 outputs');assert len(posts)==3

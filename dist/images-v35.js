@@ -89,7 +89,7 @@ function imageIntent35(query,attachedOverride=null){
  // Never send a previously selected image when the current brief explicitly
  // says not to use or upload source/reference photos. Local-only tools can
  // remain local, but a conflicting brief must retain its draft for review.
- const noReference207=/\b(?:without\s+(?:using|sending|uploading)\s+|(?:do not|don['’]t|never)\s+(?:use|send|upload|include)\s+|ignore\s+|exclude\s+)(?:(?:the|a|any|my|these|those|this|that)\s+){0,2}(?:(?:attached|selected|previous|prior|last|reference|source|original)\s+){0,2}(?:photos?|images?|pictures?|pics?|references?)\b|\b(?:without|no)\s+(?:any\s+)?references?\b|\b(?:do not|don['’]t|never)\s+(?:send|upload)\s+(?:it|them)\b|\bbina\s+(?:(?:pichli|pichhli|purani|attached|selected)\s+)?(?:reference|photo|image)(?:\s+(?:photo|image|use|kiye|ke)){0,4}\b|\b(?:(?:pichli|pichhli|purani|attached|selected|reference|source|is|iss|yeh)\s+)?(?:photos?|images?|references?)(?:\s+ko)?\s*(?:use|upload|bhej(?:o|na)?)?\s*(?:mat|nahi|nhi|nahin)\b/i.test(q);
+ const noReference207=/\b(?:without\s+(?:using|sending|uploading)\s+|(?:do not|don['’]t|never)\s+(?:use|send|upload|include)\s+|ignore\s+|exclude\s+)(?:(?:the|a|any|my|these|those|this|that)\s+){0,2}(?:(?:attached|selected|previous|prior|last|reference|source|original)\s+){0,2}(?:photos?|images?|pictures?|pics?|references?)\b|\b(?:without|no)\s+(?:any\s+)?references?\b(?!\s+to\b)|\b(?:do not|don['’]t|never)\s+(?:send|upload)\s+(?:it|them)\b|\bbina\s+(?:(?:pichli|pichhli|purani|attached|selected)\s+)?(?:reference|photo|image)(?:\s+(?:photo|image|use|kiye|ke)){0,4}\b|\b(?:(?:pichli|pichhli|purani|attached|selected|reference|source|is|iss|yeh)\s+)?(?:photos?|images?|references?)(?:\s+ko)?\s*(?:use|upload|bhej(?:o|na)?)?\s*(?:mat|nahi|nhi|nahin)\b/i.test(q);
  const noUse207=noReference207&&/\b(?:without\s+using|(?:do not|don['’]t|never)\s+use|ignore|exclude|(?:without|no)\s+(?:any\s+)?references?|bina|use\s*(?:mat|nahi|nhi|nahin))\b/i.test(q);
  const latest=active.slice().reverse().find(m=>m.role==='assistant');
  const recent=!!(latest?.imageId||latest?.imageIds?.length||latest?.source==='Cloud vision'&&active.at(-2)?.imageRefs?.length);
@@ -657,11 +657,23 @@ async function reserveContinuation174(c){
   if(--ticket.pending>0)return;
   requestAnimationFrame(()=>{if(imageArrival205!==ticket||ticket.owner!==active||!row.isConnected)return;imageArrival205=null;const pane=document.querySelector('article');if(pane)pane.scrollTop=pane.scrollHeight})
  }
+// Recorded image provenance, including recognized labels from old chats.
+ // Do not claim cloud generation for an older output with no recorded origin.
+ function imageOrigin208(m){
+  if(m?.imageLocalEdit177===true)return 'adjusted';
+  if(m?.imageOrigin208==='cloud'||m?.imageOrigin208==='local')return m.imageOrigin208;
+  const label=typeof m?.imageLabel==='string'?m.imageLabel:'';
+  if(label==='AI-generated image · FLUX.2 Klein'||/^Phone wallpaper · \d+ × \d+ · fitted to screen$/.test(label))return 'cloud';
+  if(label==='Combined photos · collage'||label==='Expanded canvas (non-generative)'||label==='Portrait cutout · MODNet'||label==='Background removed (simple color-key; best on plain backgrounds)'||
+   /^(?:Resized \d+ × \d+ \(interpolation, not AI detail recovery\)|Animated GIF · (?:\d+ photos|subtle camera zoom loop \(not AI video\))|Swin2SR · \d+ × \d+|(?:Center crop [0-9:]+|Horizontal flip|Vertical flip|Rotated \d+° (?:left|right)) · \d+ × \d+)$/.test(label))return 'local';
+  return 'unknown'
+ }
 async function renderImage35(row,m){
  const ids=m.imageIds||[m.imageId],box=add('div','',row);box.className='img32 img35-batch';
- if(m.imageLocalEdit177===true)add('p','Adjusted locally · original kept · no AI request',box).className='imageBatch168';
- else if(m.imageLabel==='Combined photos · collage')add('p','Local collage · no AI request',box).className='imageBatch168';
- else if(m.imageLabel==='AI-generated image · FLUX.2 Klein')add('p','AI-generated · FLUX.2 Klein',box).className='imageBatch168';
+ const origin208=imageOrigin208(m);
+ if(origin208==='adjusted')add('p','Adjusted locally · original kept · no AI request',box).className='imageBatch168';
+ else if(origin208==='local')add('p',m.imageLabel==='Combined photos · collage'?'Local collage · no AI request':'Local processing · no cloud image generation',box).className='imageBatch168';
+ else if(origin208==='cloud')add('p',/^Phone wallpaper ·/.test(m.imageLabel||'')?'AI-generated · fitted wallpaper':'AI-generated · FLUX.2 Klein',box).className='imageBatch168';
  if(m.imageFailure172)renderPhotoDiagnostic172(box,m.imageFailure172);
  const batch=m.imageBatch;if(batch&&Number.isInteger(batch.requested)&&batch.requested>1&&batch.requested<=3){const saved=ids.filter(Boolean).length,ending=batch.status==='partial'?(m.imageFailure172?.reason==='consent-revoked'?'. Permission revoked':'. Next image did not complete')+(batch.notAttempted>0?'; '+batch.notAttempted+' not attempted':'')+'.':batch.status==='stopped'?'. Stopped'+(batch.notAttempted>0?'; '+batch.notAttempted+' not attempted':'')+'.':batch.status==='running'?'. Batch unfinished; an in-flight request may have completed. No automatic resume.':'';const label=add('p',saved+' of '+batch.requested+' images saved'+ending,box);label.className='imageBatch168';}
  if(remainingImagePlan174(m)){const resume=action(box,'Generate '+m.imageResume174.remaining+' unattempted image'+(m.imageResume174.remaining===1?'':'s'),()=>continueImages174(m));resume.type='button';add('p',batch?.status==='partial'?'Only never-attempted slots. The failed request is not replayed; continue when ready.':'Only never-attempted slots; the interrupted request is not replayed.',box)}
@@ -742,7 +754,7 @@ async function understand40(refs,prompt,signal){
  return answer
 }
 // A copy-only support summary. No prompt, photo, URL, identity, raw response or token.
-const imageBuild172='207'; // Actual script build; never infer it from a requested cache URL.
+const imageBuild172='208'; // Actual script build; never infer it from a requested cache URL.
 window.NoxImageBuild204=imageBuild172;
 function sanitizeImageDiagnostic172(d={}){
  const oneOf=(v,values,fallback)=>values.includes(v)?v:fallback;
@@ -837,7 +849,7 @@ async function runImage35(query,request){
   if(active!==photoOwner173)throw Error('Chat changed; image result not placed in another chat.');
   const ids=results.map(r=>r.id);if(!ids.length)return;
   if(!receipt175){receipt175={role:'assistant'};active.push({role:'user',content:query,imageRefs:refIds.slice()},receipt175);if(dot25)meta(active).dot25=true;if(bot)active[0].bot=bot;if(!meta(active).project&&active.length===2)meta(active).project=dot25?'':group}
-  Object.assign(receipt175,{content:results.map(r=>r.label).join('; ')+(request.count>1?' · '+ids.length+' of '+request.count+' images saved. '+(status==='running'?'Batch unfinished.':batchFailure):''),imageId:ids[0],imageIds:ids,imagePrompt:request.prompt,imageLabel:results[0].label});
+  Object.assign(receipt175,{content:results.map(r=>r.label).join('; ')+(request.count>1?' · '+ids.length+' of '+request.count+' images saved. '+(status==='running'?'Batch unfinished.':batchFailure):''),imageId:ids[0],imageIds:ids,imagePrompt:request.prompt,imageLabel:results[0].label,imageOrigin208:local?'local':'cloud'});
   if(results.some(r=>validImageSize205(r.size)))receipt175.imageSizes205=results.map(r=>validImageSize205(r.size)?r.size:null);
   if(request.count>1)receipt175.imageBatch={requested:request.count,saved:ids.length,notAttempted,status};
   if(failureDiagnostic)receipt175.imageFailure172=failureDiagnostic;if(nextPlan174)receipt175.imageResume174=nextPlan174;

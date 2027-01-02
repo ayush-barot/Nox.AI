@@ -258,3 +258,5 @@ jobs:
         run: python tests/image-ratio-count206.py
       - name: Verify explicit no-reference and no-upload image requests
         run: python tests/image-no-reference207.py
+      - name: Verify recorded cloud and local photo provenance in gallery
+        run: python tests/image-origin-gallery208.py

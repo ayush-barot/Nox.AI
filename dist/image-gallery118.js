@@ -10,7 +10,7 @@
  const controls=make('div','',D);controls.className='galleryControls118'
  const search=make('input','',controls);search.type='search';search.placeholder='Search chat or project';search.setAttribute('aria-label','Search saved images')
  const filter=make('select','',controls);filter.setAttribute('aria-label','Image source')
- for(const [v,label] of [['','All sources'],['Generated','Generated'],['Adjusted','Adjusted locally'],['Reference','Reference'],['Website','Website photos']])filter.add(new Option(label,v))
+ for(const [v,label] of [['','All sources'],['Generated','AI-generated / earlier outputs'],['Cloud','AI-generated only'],['Local','Local tools'],['Adjusted','Adjusted locally'],['Reference','Reference'],['Website','Website photos']])filter.add(new Option(label,v))
  const create=button('Create an image',()=>{
   if(busy||reading||temporary||attaching||zipping||comparing)return
   if(by('q').value.trim()||doc||imageRefs35.length){status.textContent='Your current draft or attachments are still open. Send or clear them first.';return}
@@ -110,20 +110,21 @@
   finally{comparing=false}
  }
  function collect(){
-  const map=new Map(),priority={Adjusted:4,Generated:3,Website:2,Reference:1}
-  const add=(id,kind,chat,prompt)=>{
+  const map=new Map(),priority={Adjusted:5,Generated:4,Local:3,Website:2,Reference:1}
+  const add=(id,kind,chat,prompt,origin=kind.toLowerCase())=>{
    if(typeof id!=='string'||!uuid.test(id))return
    const info=meta(chat),title=String(info.title||info.content||'Saved chat').slice(0,150),project=String(info.project||'').slice(0,100)
    // Distinguish several generated/edit results within the same chat.
    const caption=String(prompt||title).replace(/^\/image\s+/i,'').trim().slice(0,240)||title
    const old=map.get(id)
-   if(!old||priority[kind]>priority[old.kind])map.set(id,{id,kind,chat,title,caption,project,archived:!!info.archived})
+   if(!old||priority[kind]>priority[old.kind])map.set(id,{id,kind,chat,title,caption,project,origin,archived:!!info.archived})
   }
   for(const chat of chats)for(let i=chat.length-1;i>=0;i--){
    const m=chat[i],prompt=m.role==='user'?m.content:chat[i-1]?.role==='user'?chat[i-1].content:meta(chat).content
-   const kind=m.imageLocalEdit177===true?'Adjusted':'Generated';
-   for(const id of Array.isArray(m.imageIds)?m.imageIds:[])add(id,kind,chat,prompt)
-   add(m.imageId,kind,chat,prompt)
+   const origin=typeof imageOrigin208==='function'?imageOrigin208(m):m.imageLocalEdit177===true?'adjusted':'unknown';
+   const kind=origin==='adjusted'?'Adjusted':origin==='local'?'Local':'Generated';
+   for(const id of Array.isArray(m.imageIds)?m.imageIds:[])add(id,kind,chat,prompt,origin)
+   add(m.imageId,kind,chat,prompt,origin)
    for(const id of Array.isArray(m.imageRefs)?m.imageRefs:[])add(id,'Reference',chat,prompt)
    for(const id of NoxSite75.ids(m))add(id,'Website',chat,prompt)
   }
@@ -249,7 +250,7 @@
  async function render(){
   const ticket=++revision;purge();grid.replaceChildren();selected.clear();unavailable=0;recovery.hidden=true;updateSelection()
   if(projectPick152&&!projectPick152.valid()){D.close();return}
-  const q=search.value.trim().toLowerCase(),kind=filter.value,found=collect().filter(x=>(!kind||x.kind===kind)&&(!q||(x.title+' '+x.caption+' '+x.project+' '+x.kind).toLowerCase().includes(q)))
+  const q=search.value.trim().toLowerCase(),kind=filter.value,found=collect().filter(x=>(!kind||(kind==='Cloud'?x.origin==='cloud':x.kind===kind))&&(!q||(x.title+' '+x.caption+' '+x.project+' '+x.kind+' '+x.origin).toLowerCase().includes(q)))
   const size=12,last=Math.max(0,Math.ceil(found.length/size)-1);page=Math.max(0,Math.min(last,page))
   previous.disabled=page===0;next.disabled=page===last
   status.textContent=found.length?found.length+' saved image'+(found.length===1?'':'s')+' · Page '+(page+1)+' of '+(last+1):projectPick152?'No saved images match this view.':'No saved images match this view. Create an image or attach a photo in a saved chat.'
@@ -257,7 +258,7 @@
   for(const item of found.slice(page*size,page*size+size)){
    const card=make('section','',grid);card.className='galleryCard118'
    const place=make('div','Loading image…',card);place.className='galleryPhoto118'
-   const label=make('strong',item.kind,card);const caption=make('p',item.caption,card);caption.className='galleryTitle118';caption.title=item.caption;make('small',(item.project||'General')+(item.archived?' · Archived':''),card)
+   const label=make('strong',item.kind,card);if(item.origin==='cloud')make('small','Recorded cloud AI generation',card);else if(item.origin==='local')make('small','Local processing · no cloud image generation',card);else if(item.origin==='unknown')make('small','Earlier output · origin not recorded',card);const caption=make('p',item.caption,card);caption.className='galleryTitle118';caption.title=item.caption;make('small',(item.project||'General')+(item.archived?' · Archived':''),card)
    const bar=make('div','',card);bar.className='galleryActions118';if(!projectPick152)button('Open chat',()=>openChatFor(item),bar)
    work.push({item,place,bar,card})
   }
