@@ -238,7 +238,7 @@
   const c=photoController75=batchPhoto98=new AbortController(),view=frameGeneration
   const same=()=>current===item&&owner===active&&surface.open&&frameGeneration===view
   const eligible=()=>same()&&!c.signal.aborted
-  let done=0,error=''
+  let done=0,error='',failureDiagnostic=null
   batch.disabled=true;stopPhotoButton.hidden=false
   for(const r of records){r.gen.disabled=r.input.disabled=r.description.disabled=true}
   try{
@@ -249,25 +249,25 @@
     r.msg.textContent='Creating photorealistic image…'
     const timer=setTimeout(()=>c.abort(),55000)
     try{
-     const blob=await NoxSite75.generate(r.text,r.slot.aspect,c.signal)
+     const blob=await NoxSite75.generate(r.text,r.slot.aspect,c.signal,{requested:selected.length,index:done+1})
      c.signal.throwIfAborted()
      if(await savePhoto75(item,r.slot,blob,'AI-generated',()=>eligible()&&!item.reply.sitePhotos75?.[r.slot.index])){done++;r.msg.textContent='AI-generated photo saved.'}
     }finally{clearTimeout(timer)}
    }
-  }catch(e){error=c.signal.aborted?'Stopped or timed out.':String(e.message||'Photo unavailable.').slice(0,160)}
+  }catch(e){error=c.signal.aborted?'Stopped or timed out.':String(e.message||'Photo unavailable.').slice(0,160);if(!c.signal.aborted)failureDiagnostic=e.photoDiagnostic}
   finally{
    if(photoController75===c){photoController75=null;stopPhotoButton.hidden=true}
    if(batchPhoto98===c)batchPhoto98=null
    if(same()){
     await showPhotos75()
-    if(current===item&&owner===active&&surface.open&&host.querySelector('.sitePhotoCard75'))setStatus(done+' of '+selected.length+' missing photos generated. '+(error|| (c.signal.aborted?'Stopped.':'Existing photos preserved.'))+' Remaining slots can be retried.')
+    if(current===item&&owner===active&&surface.open&&host.querySelector('.sitePhotoCard75')){setStatus(done+' of '+selected.length+' missing photos generated. '+(error|| (c.signal.aborted?'Stopped.':'Existing photos preserved.'))+' Remaining slots can be retried.');if(failureDiagnostic)renderPhotoDiagnostic172(host,failureDiagnostic)}
    }
   }
  }
  async function makePhoto75(item,slot,description,msg,gen){
   if(photoController75||current!==item)return
   const c=photoController75=new AbortController(),timer=setTimeout(()=>c.abort(),55000)
-  stopPhotoButton.hidden=false;if(gen)gen.disabled=true;msg.textContent='Creating photorealistic image…'
+  stopPhotoButton.hidden=false;if(gen)gen.disabled=true;const diagnosticHost=msg===status?host:msg.parentElement;diagnosticHost?.querySelector('.photoDiagnostic172')?.remove();msg.textContent='Creating photorealistic image…'
   try{
    const blob=await NoxSite75.generate(description,slot.aspect,c.signal)
    c.signal.throwIfAborted()
@@ -275,7 +275,7 @@
     msg.textContent='AI-generated photo saved.'
     if(msg===status)showPreview()
    }
-  }catch(e){if(current===item&&surface.open)msg.textContent=c.signal.aborted?'Photo creation stopped.':'Photo unavailable: '+e.message}
+  }catch(e){if(current===item&&surface.open){msg.textContent=c.signal.aborted?'Photo creation stopped.':'Photo unavailable: '+e.message;if(!c.signal.aborted&&e.photoDiagnostic)renderPhotoDiagnostic172(diagnosticHost,e.photoDiagnostic)}}
   finally{clearTimeout(timer);if(photoController75===c){photoController75=null;stopPhotoButton.hidden=true}if(gen)gen.disabled=false}
  }
  async function showPreview(){

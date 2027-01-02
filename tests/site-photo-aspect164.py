@@ -30,7 +30,7 @@ with sync_playwright() as p:
      if r.request.headers.get('x-nox-session-action')=='image':
       assets.append(r.request.post_data_json)
       if len(assets)==3 and decisions['fail']:
-       decisions['fail']=False;return r.fulfill(status=429,json={'error':'Provider quota fixture'})
+       decisions['fail']=False;return r.fulfill(status=429,json={'error':'Provider quota fixture','reason':'daily-quota','providerCode':3036,'providerStatus':400,'account':'private-website-marker'})
       return r.fulfill(body=png,content_type='image/png')
      body=r.request.post_data_json
      if body.get('messages'):
@@ -58,6 +58,10 @@ with sync_playwright() as p:
   batch.click();assert len(assets)==1
   batch.click()
   expect(surface.locator('.workStatus61')).to_contain_text('1 of 2 missing photos generated. Provider quota fixture')
+  diag=surface.locator('.photoDiagnostic172');expect(diag).to_be_visible();diag.locator('summary').click();report=diag.get_by_role('textbox',name='Sanitized photo failure details').input_value()
+  assert all(x in report for x in ['Surface: website','Aspect: tall','Requested images: 2','Image in this batch: 2','Provider code: 3036','Reason: daily-quota']) and 'Warm cafe counter' not in report and 'private-website-marker' not in report,report
+  page.evaluate("()=>{Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>window.copiedFixture=text}})}")
+  diag.get_by_role('button',name='Copy failure details').click();expect(diag.get_by_role('button',name='Copied failure details')).to_be_visible();assert page.evaluate('copiedFixture')==report
   assert len(assets)==3 and 'Loose-leaf tea' in assets[1]['prompt'] and assets[1]['aspect']=='square' and assets[2]['aspect']=='tall' and 'Vertical 9:16 editorial framing' in assets[2]['prompt']
   assert page.evaluate("active.at(-1).sitePhotos75[0].id")==old
   saved=page.evaluate("active.at(-1).sitePhotos75[1].id")

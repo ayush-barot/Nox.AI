@@ -186,3 +186,5 @@ jobs:
         run: python tests/image-attachment170.py
       - name: Verify new detail versus new photo and multiple ordinal ambiguity
         run: python tests/image-intent171.py
+      - name: Verify sanitized photo failure details and partial history
+        run: python tests/image-diagnostic172.py
