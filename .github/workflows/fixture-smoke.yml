@@ -224,3 +224,5 @@ jobs:
         run: python tests/app-diagnostic-layout192.py
       - name: Verify responsive picture safety and mobile placement dialog
         run: python tests/app-picture-placement193.py
+      - name: Verify recoverable partial photo continuation excludes rejected slots
+        run: python tests/image-partial-continue194.py

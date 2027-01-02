@@ -138,7 +138,7 @@ function imageIntent35(query,attachedOverride=null){
  }
  if(!op)return null;
  // Quantity is a separate output-file request, not a subject count or ordinal.
- const n=q.match(/\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|ek|do|teen|char|chaar|paanch)\s+(?:(?:separate|different|portrait|landscape|square|wide|vertical)\s+){0,3}(?:images?|photos?|pics?|pictures?|tasvee(?:r|rein|ren)|variations?|versions?|variants?|wallpapers?|posters?|logos?)\b/i);
+ const n=q.match(/\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|ek|do|teen|char|chaar|paanch)\s+(?:(?:separate|different|new|realistic|photorealistic|professional|cinematic|nayi|naya|alag|portrait|landscape|square|wide|vertical)\s+){0,3}(?:images?|photos?|pics?|pictures?|tasvee(?:r|rein|ren)|variations?|versions?|variants?|wallpapers?|posters?|logos?)\b/i);
  const words={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,ek:1,do:2,teen:3,char:4,chaar:4,paanch:5};
  const requested=n&&!(n[1].toLowerCase()==='do'&&/\b(?:bana|bna|kar|kr|de)\s*$/i.test(q.slice(0,n.index)))?(words[n[1].toLowerCase()]??Number(n[1])):(op==='variations'?2:1);
  const count=['create','edit','variations','expand','merge'].includes(op)?requested:1;
@@ -561,11 +561,13 @@ function openViewer38(blob,id,alt){
 }
 
 async function renderAttached35(row,ids){const box=add('div','',row);box.className='ref35-history';for(const id of ids){try{const b=await imageGet32(id);if(!b||!box.isConnected)continue;const im=add('img','',box),u=URL.createObjectURL(b);im.alt='Attached reference image';im.onload=im.onerror=()=>URL.revokeObjectURL(u);im.src=u;bindViewer38(im,b,id)}catch{}}}
-// A stopped batch may continue only slots that were never attempted. The
-// interrupted request may have reached the provider; it is never replayed here.
+// A stopped or narrowly recoverable partial batch may continue only slots
+// that were never attempted. An uncertain/failed provider request is never replayed here.
+const partialResumeReasons194=new Set(['timeout','network-or-interrupted','invalid-output']);
+function eligiblePartial194(batch,diag){return !!batch&&batch.status==='partial'&&!!diag&&partialResumeReasons194.has(diag.reason)&&Number.isInteger(diag.index)&&Number.isInteger(diag.attempts)&&diag.attempts>0&&batch.requested===diag.requested&&batch.saved===diag.index-1&&batch.notAttempted===batch.requested-diag.index&&batch.notAttempted>0}
 function remainingImagePlan174(m){
  const plan=m?.imageResume174,batch=m?.imageBatch,index=active.indexOf(m),previous=active[index-1];
- if(!plan||plan.used!==false||batch?.status!=='stopped'||!Number.isInteger(batch.notAttempted)||batch.notAttempted<1||batch.notAttempted>2||batch.notAttempted!==plan.remaining||index<1||previous?.role!=='user')return null;
+ if(!plan||plan.used!==false||!(batch?.status==='stopped'||eligiblePartial194(batch,m?.imageFailure172))||!Number.isInteger(batch.notAttempted)||batch.notAttempted<1||batch.notAttempted>2||batch.notAttempted!==plan.remaining||index<1||previous?.role!=='user')return null;
  if(!['create','edit','variations','merge'].includes(plan.op)||!['square','portrait','landscape','wide','tall','match'].includes(plan.aspect)||!['square','portrait','landscape','wide','tall'].includes(plan.resolvedAspect))return null;
  if(!Array.isArray(plan.referenceIds)||plan.referenceIds.length>4||plan.referenceIds.some(id=>typeof id!=='string'||!id)||JSON.stringify(plan.referenceIds)!==JSON.stringify(previous.imageRefs||[]))return null;
  if(plan.ordinalContext188!==undefined&&(typeof plan.ordinalContext188!=='boolean'||plan.ordinalContext188&&plan.referenceIds.length!==1))return null;
@@ -576,17 +578,17 @@ function remainingImagePlan174(m){
 }
 async function continueImages174(m){
  if(busy||reading||temporary||business||doc)return;
- const plan=remainingImagePlan174(m);if(!plan)return notice('This stopped batch has no unattempted images available.');
+ const plan=remainingImagePlan174(m);if(!plan)return notice('This incomplete batch has no unattempted images available.');
  const prepared=imagePromptBudget179({...plan,prompt:m.imagePrompt});if(prepared.error)return notice(prepared.error+' Start a new shortened request if needed; your old images are unchanged.');
- if($('q').value.trim()||imageRefs35.length)return notice('Keep your current draft safe: finish or clear it before continuing the stopped batch.');
+ if($('q').value.trim()||imageRefs35.length)return notice('Keep your current draft safe: finish or clear it before continuing the incomplete batch.');
  if(!cloudAccess||!cloudConsent||!imageConsent35)return notice('Enable cloud image processing and sign in before continuing this batch.');
  const owner=active,refs=[];reading=true;
  try{for(const id of plan.referenceIds){const blob=await imageGet32(id);if(!(blob instanceof Blob))throw Error('An original reference is missing on this device. No image request was sent.');refs.push({id,blob,name:'Original reference'})}}
  catch(e){notice(e.message||'Original references could not be loaded.');return}finally{reading=false}
  if(owner!==active||busy||remainingImagePlan174(m)!==plan||$('q').value.trim()||imageRefs35.length)return notice('Chat or draft changed. No image request was sent.');
- const count=plan.remaining;
- if(!confirm('Generate only '+count+' never-attempted image'+(count===1?'':'s')+' using the original prompt and '+refs.length+' original reference(s)? The interrupted request is not replayed, and already saved images stay unchanged. Free-provider limits apply.'))return;
- const description='Continue '+count+' previously unattempted image'+(count===1?'':'s')+' from the stopped batch';
+ const count=plan.remaining,partial=m.imageBatch?.status==='partial';
+ if(!confirm('Generate only '+count+' never-attempted image'+(count===1?'':'s')+' using the original prompt and '+refs.length+' original reference(s)? '+(partial?'The failed or uncertain request is not replayed. Continue only when ready; the previous issue may still occur. ':'The interrupted request is not replayed, ')+(partial?'Already saved images stay unchanged.':'and already saved images stay unchanged.')+' Free-provider limits apply.'))return;
+ const description='Continue '+count+' previously unattempted image'+(count===1?'':'s')+' from the '+(partial?'partial':'stopped')+' batch';
  return runImage35(description,{op:plan.op,prompt:m.imagePrompt,count,aspect:plan.aspect,size:plan.size,ordinalContext188:plan.ordinalContext188===true,continuation174:{message:m,plan,refs,resolvedAspect:plan.resolvedAspect}})
 }
 async function reserveContinuation174(c){
@@ -608,7 +610,7 @@ async function renderImage35(row,m){
  if(m.imageLocalEdit177===true)add('p','Adjusted locally · original kept · no AI request',box).className='imageBatch168';
  if(m.imageFailure172)renderPhotoDiagnostic172(box,m.imageFailure172);
  const batch=m.imageBatch;if(batch&&Number.isInteger(batch.requested)&&batch.requested>1&&batch.requested<=3){const saved=ids.filter(Boolean).length,ending=batch.status==='partial'?'. Next image did not complete'+(batch.notAttempted>0?'; '+batch.notAttempted+' not attempted':'')+'.':batch.status==='stopped'?'. Stopped'+(batch.notAttempted>0?'; '+batch.notAttempted+' not attempted':'')+'.':batch.status==='running'?'. Batch unfinished; an in-flight request may have completed. No automatic resume.':'';const label=add('p',saved+' of '+batch.requested+' images saved'+ending,box);label.className='imageBatch168';}
- if(remainingImagePlan174(m)){const resume=action(box,'Generate '+m.imageResume174.remaining+' unattempted image'+(m.imageResume174.remaining===1?'':'s'),()=>continueImages174(m));resume.type='button';add('p','Only never-attempted slots; the interrupted request is not replayed.',box)}
+ if(remainingImagePlan174(m)){const resume=action(box,'Generate '+m.imageResume174.remaining+' unattempted image'+(m.imageResume174.remaining===1?'':'s'),()=>continueImages174(m));resume.type='button';add('p',batch?.status==='partial'?'Only never-attempted slots. The failed request is not replayed; continue when ready.':'Only never-attempted slots; the interrupted request is not replayed.',box)}
  else if(m.imageResume174?.used===true)add('p','Continuation already requested; saved images remain unchanged.',box);
  for(const id of ids){let blob;try{blob=await imageGet32(id)}catch{}if(!row.isConnected)return;if(!(blob instanceof Blob)){add('p','Image unavailable in this browser.',box);continue}
   const card=add('div','',box);card.className='imageCard37';
@@ -826,7 +828,7 @@ async function runImage35(query,request){
    chats=[active,...chats.filter(c=>c!==active)];persist();resetImageRefs35();render();notice('Check extracted text against the original image.')
   }else if(results.length&&(!cancelled||!local&&!vision)){
    const notAttempted174=Math.max(0,request.count-Math.max(results.length,diagnosticContext.attempts>0?diagnosticContext.index:results.length));
-   if(batchStopped&&notAttempted174>0&&['create','edit','variations','merge'].includes(request.op))nextPlan174={op:request.op,aspect:request.aspect,resolvedAspect:diagnosticContext.aspect,size:request.size||null,referenceIds:refIds.slice(),ordinalContext188:request.ordinalContext188===true||Number.isInteger(request.referenceOrdinal)&&request.referenceOrdinal>0,remaining:notAttempted174,used:false};
+   if((batchStopped||eligiblePartial194({status:'partial',requested:request.count,saved:results.length,notAttempted:notAttempted174},failureDiagnostic))&&notAttempted174>0&&['create','edit','variations','merge'].includes(request.op))nextPlan174={op:request.op,aspect:request.aspect,resolvedAspect:diagnosticContext.aspect,size:request.size||null,referenceIds:refIds.slice(),ordinalContext188:request.ordinalContext188===true||Number.isInteger(request.referenceOrdinal)&&request.referenceOrdinal>0,remaining:notAttempted174,used:false};
    await saveReceipt175(batchStopped?'stopped':batchFailure?'partial':'complete',notAttempted174);resetImageRefs35();render();if(results.length===request.count)notice('');else if(batchStopped)notice('Stopped · '+results.length+' of '+request.count+' images saved.')}}
   catch(e){if(!receipt175&&!resume174&&!$('q').value){$('q').value=query;$('q').oninput();if(explicit45)window.selectImage45?.()}if(receipt175)render();notice('Could not save the result locally. No further requests were sent.')}
   finally{loader?.stop();clearTimeout(timer);busy=false;inflight=null;$('stop').hidden=true;$('send').hidden=false;for(const id of ['q','attach','remove','model','tools','plus','learn','code','write','temp'])$(id).disabled=false;$('send').disabled=false}
