@@ -44,18 +44,25 @@ function resetImageRefs35(){
 }
 // Browser-native HEIF decoding only; no remote conversion, original file is untouched.
 function heif170(file){return /\.(?:heic|heif)$/i.test(file.name)||/^image\/(?:heic|heif)$/i.test(file.type)}
-function photoDimensions170(width,height){if(!Number.isFinite(width)||!Number.isFinite(height)||width<1||height<1)throw Error('Could not read image dimensions.');if(width*height>40000000)throw Error('Photo exceeds 40 megapixels. Export a smaller copy (under 40 MP and 10 MB), then attach it.');}
-async function heifElement170(file){
+function photoDimensions170(width,height){if(!Number.isFinite(width)||!Number.isFinite(height)||width<1||height<1)throw Error('Could not read image dimensions.');if(width*height>40000000){const e=Error('Photo exceeds 40 megapixels. Export a smaller copy (under 40 MP and 10 MB), then attach it.');e.code='photo-too-large';throw e;}}
+async function photoElement187(file){
  const url=URL.createObjectURL(file),img=new Image();let timer;
- try{await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(Error('HEIF decode unavailable'));timer=setTimeout(()=>reject(Error('HEIF decode timed out')),12000);img.src=url});return {image:img,width:img.naturalWidth,height:img.naturalHeight,close:()=>{img.src='';URL.revokeObjectURL(url)}}}
+ try{await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(Error('Image element decode unavailable'));timer=setTimeout(()=>reject(Error('Image element decode timed out')),12000);img.src=url});return {image:img,width:img.naturalWidth,height:img.naturalHeight,close:()=>{img.src='';URL.revokeObjectURL(url)}}}
  catch(e){img.src='';URL.revokeObjectURL(url);throw e}finally{clearTimeout(timer);img.onload=img.onerror=null}
+}
+// Some browsers can display a photo even when ImageBitmap is unavailable.
+// Both decoding paths are local, with a bounded image-element wait and cleanup.
+async function decodePhoto187(blob){
+ let decoded;
+ try{const im=await createImageBitmap(blob);decoded={image:im,width:im.width,height:im.height,close:()=>im.close()}}
+ catch{decoded=await photoElement187(blob)}
+ try{photoDimensions170(decoded.width,decoded.height);return decoded}catch(e){decoded.close();throw e}
 }
 async function preparePhoto170(file){
  const heif=heif170(file);let decoded;
- try{const im=await createImageBitmap(file);decoded={image:im,width:im.width,height:im.height,close:()=>im.close()}}
- catch{if(!heif)throw Error('Could not decode photo. Choose a valid PNG, JPEG, WebP or GIF.');try{decoded=await heifElement170(file)}catch{throw Error('This browser cannot decode that HEIC/HEIF photo. Export a JPEG or PNG copy, then attach the copy.')}}
+ try{decoded=await decodePhoto187(file)}
+ catch(e){if(e.code==='photo-too-large')throw e;if(heif)throw Error('This browser cannot decode that HEIC/HEIF photo. Export a JPEG or PNG copy, then attach the copy.');throw Error('Could not decode photo. Choose a valid PNG, JPEG, WebP or GIF.')}
  try{
-  photoDimensions170(decoded.width,decoded.height);
   if(!heif)return {blob:file,name:file.name};
   const scale=Math.min(1,2048/Math.max(decoded.width,decoded.height)),canvas=canvas35(decoded.width*scale,decoded.height*scale),ctx=canvas.getContext('2d');
   ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(decoded.image,0,0,canvas.width,canvas.height);
@@ -146,7 +153,7 @@ function imageIntent35(query,attachedOverride=null){
 async function imageAspect164(request,refs){
  if(request.aspect!=='match')return request.aspect
  if(!refs.length)return 'square'
- const im=await createImageBitmap(refs[0].blob)
+ const im=await decodePhoto187(refs[0].blob)
  try{
   const ratio=im.width/im.height
   return ratio>=1.55?'wide':ratio>1.15?'landscape':ratio<=.65?'tall':ratio<.87?'portrait':'square'
@@ -154,7 +161,7 @@ async function imageAspect164(request,refs){
 }
 function canvas35(w,h){const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c}
 function blob35(c,type='image/png',quality=.9){return new Promise((resolve,reject)=>c.toBlob(b=>b?resolve(b):reject(Error('Image encoding failed.')),type,quality))}
-async function bitmap35(b,max=2048){const im=await createImageBitmap(b);const scale=Math.min(1,max/Math.max(im.width,im.height));const c=canvas35(im.width*scale,im.height*scale);c.getContext('2d').drawImage(im,0,0,c.width,c.height);im.close();return c}
+async function bitmap35(b,max=2048){const im=await decodePhoto187(b);try{const scale=Math.min(1,max/Math.max(im.width,im.height));const c=canvas35(im.width*scale,im.height*scale);c.getContext('2d').drawImage(im.image,0,0,c.width,c.height);return c}finally{im.close()}}
 async function reference35(b){const c=await bitmap35(b,496);const dst=canvas35(c.width,c.height),ctx=dst.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,dst.width,dst.height);ctx.drawImage(c,0,0);const jpeg=await blob35(dst,'image/jpeg',.87);const a=new Uint8Array(await jpeg.arrayBuffer());let s='';for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode(...a.subarray(i,i+8192));return btoa(s)}
 function removeBg35(c,q=''){
  const tolerance=/strict|low tolerance/i.test(q)?30:/strong|high tolerance/i.test(q)?85:55;
@@ -224,7 +231,7 @@ function transformIntent39(text){
 async function transform39(blob,q){
  const t=transformIntent39(q);
  if(!t)throw Error('Specify a crop ratio, rotation or flip direction.');
- const src=await createImageBitmap(blob);
+ const src=await decodePhoto187(blob);
  try{
   let w=src.width,h=src.height;
   if(t.ratio){w=Math.min(w,h*t.ratio);h=w/t.ratio}
@@ -235,7 +242,7 @@ async function transform39(blob,q){
   ctx.rotate((t.angle||0)*Math.PI/180);
   ctx.scale(t.x||1,t.y||1);
   const dw=swap?out.height:out.width,dh=swap?out.width:out.height;
-  ctx.drawImage(src,(src.width-w)/2,(src.height-h)/2,w,h,-dw/2,-dh/2,dw,dh);
+  ctx.drawImage(src.image,(src.width-w)/2,(src.height-h)/2,w,h,-dw/2,-dh/2,dw,dh);
   return {blob:await blob35(out),label:t.label+' · '+out.width+' × '+out.height};
  }finally{src.close()}
 }
@@ -770,13 +777,13 @@ async function runImage35(query,request){
     if(!res.ok){const v=await res.json().catch(()=>({}));throw photoFailure172(res,v,diagnosticContext)}
     diagnosticReason='invalid-output';
     const blob=await res.blob();if(!['image/jpeg','image/png','image/webp'].includes(blob.type)||!blob.size||blob.size>3000000)throw Error('Invalid image response.');
-    const decoded=await createImageBitmap(blob)
+    const decoded=await decodePhoto187(blob)
     try{
      ctrl.signal.throwIfAborted();if(request.size){
       const [w,h]=request.size,out=canvas35(w,h),ctx=out.getContext('2d')
       const scale=Math.max(w/decoded.width,h/decoded.height)
       ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high'
-      ctx.drawImage(decoded,(w-decoded.width*scale)/2,(h-decoded.height*scale)/2,decoded.width*scale,decoded.height*scale)
+      ctx.drawImage(decoded.image,(w-decoded.width*scale)/2,(h-decoded.height*scale)/2,decoded.width*scale,decoded.height*scale)
       const fitted=await blob35(out,'image/jpeg',.96);ctrl.signal.throwIfAborted();results.push({blob:fitted,label:'Phone wallpaper · '+w+' × '+h+' · fitted to screen'})
      }else results.push({blob,label:'AI-generated image · FLUX.2 Klein'})
     }finally{decoded.close()}

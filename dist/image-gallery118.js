@@ -84,7 +84,7 @@
    const blob=await imageGet32(item.id)
    if(!valid())return false;
    if(!(blob instanceof Blob)||!/^image\/(png|jpeg|gif|webp)$/.test(blob.type)||!blob.size||blob.size>10000000)throw Error('One image is missing or exceeds 10 MB. Nothing changed.')
-   const b=await createImageBitmap(blob)
+   const b=await decodePhoto187(blob)
    try{if(!b.width||!b.height||b.width*b.height>40000000)throw Error('Image exceeds 40 megapixels. Nothing changed.');ready.push({item,blob,width:b.width,height:b.height})}finally{b.close()}
   }
   if(!valid())return false;
@@ -191,7 +191,7 @@
     if(!unchanged())return
     if(!(blob instanceof Blob)||!/^image\/(png|jpeg|gif|webp)$/.test(blob.type)||!blob.size||blob.size>10000000)
      throw Error('A selected image is unavailable or exceeds 10 MB. No images were attached.')
-    const bitmap=await createImageBitmap(blob)
+    const bitmap=await decodePhoto187(blob)
     try{if(bitmap.width*bitmap.height>40000000)throw Error('A selected image exceeds 40 megapixels. No images were attached.')}finally{bitmap.close()}
     if(!unchanged())return
     additions.push({id:item.id,blob,name:item.kind+' image'})
