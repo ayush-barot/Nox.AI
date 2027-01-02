@@ -248,3 +248,7 @@ jobs:
         run: python tests/app-responsive-photo202.py
       - name: Verify measured tall photo layout review and source-safe AI repair
         run: python tests/app-photo-hero-layout203.py
+      - name: Verify current release stamp, exact shell fallback and safe updates
+        run: |
+          node tests/version-shell204.mjs
+          python tests/update-safety204.py

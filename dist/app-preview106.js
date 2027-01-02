@@ -505,12 +505,12 @@
   if(!d.open)d.showModal();show('index.html','',false);observer119?.disconnect();observer119=new ResizeObserver(resize119);observer119.observe(host)
  }
  // Keep working copies associated with the exact original reply object.
- const working107=new WeakMap()
+ const working107=new WeakMap(),workingBaseline204=new WeakMap()
  const copy107=entries=>entries.map(([p,v])=>[p,v])
  function working(reply,original){
   if(!working107.has(reply)){
    const saved=NoxBackup.appDraft107(reply?.appDraft107)?reply.appDraft107.files:original
-   working107.set(reply,copy107(saved))
+   working107.set(reply,copy107(saved));workingBaseline204.set(reply,JSON.stringify(saved))
   }
   return working107.get(reply)
  }
@@ -527,10 +527,19 @@
   }
   try{localStorage.setItem(key,JSON.stringify(chats))}
   catch{if(previous===undefined)delete reply.appDraft107;else reply.appDraft107=previous;throw Error('Storage is full. The previous saved draft is unchanged.')}
+  if(entries!==null)workingBaseline204.set(reply,JSON.stringify(entries));
+ }
+ function unsavedWorking204(){
+  // Include inactive saved personal chats whose working copy is still in this
+  // tab. No source text is exposed; compare only against its saved baseline.
+  for(const chat of [active,...chats])for(const reply of chat||[]){
+   if(working107.has(reply)&&workingBaseline204.get(reply)!==JSON.stringify(working107.get(reply)))return true
+  }
+  return false
  }
  function restore107(reply,owner,original){
   if(reply.appDraft107!==undefined)persist107(reply,owner,null)
-  const data=working(reply,original);data.splice(0,data.length,...copy107(original))
+  const data=working(reply,original);data.splice(0,data.length,...copy107(original));workingBaseline204.set(reply,JSON.stringify(original))
  }
  // Explicit, bounded multi-file AI revision. The source travels only in the
  // reviewed composer draft, and the returned files create a new artifact.
@@ -1218,5 +1227,5 @@
  }
  import111.addEventListener('close',()=>{if(!import111.open){resetImport111('');importOwner111=null;flat111.value='';folder111.value='';zip111.value='';name111.value=''}})
  new MutationObserver(()=>{if(import111.open&&importOwner111!==active)import111.close()}).observe(document.getElementById('thread'),{childList:true})
- window.NoxApp106={responsivePaths202,generatedFiles156,measureStatic150,photos,photoZip140,openPhotos140,openPlacement143,imageTargets143,cssPhotoTargets144,finishRevisionPhotos142,cssAssets139,open,working,persist107,restore107,validate:validEntries,edit,isRevision,revisionRequest,revisionResult,repairCandidates109,reviewRepair109,importOpen111}
+ window.NoxApp106={unsavedWorking204,responsivePaths202,generatedFiles156,measureStatic150,photos,photoZip140,openPhotos140,openPlacement143,imageTargets143,cssPhotoTargets144,finishRevisionPhotos142,cssAssets139,open,working,persist107,restore107,validate:validEntries,edit,isRevision,revisionRequest,revisionResult,repairCandidates109,reviewRepair109,importOpen111}
 })()

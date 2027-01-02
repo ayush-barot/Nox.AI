@@ -695,7 +695,8 @@ async function understand40(refs,prompt,signal){
  return answer
 }
 // A copy-only support summary. No prompt, photo, URL, identity, raw response or token.
-const imageBuild172=(()=>{try{return /^\d{2,5}$/.test(new URL(document.currentScript?.src).searchParams.get('v')||'')?new URL(document.currentScript.src).searchParams.get('v'):'unknown'}catch{return 'unknown'}})();
+const imageBuild172='204'; // Actual script build; never infer it from a requested cache URL.
+window.NoxImageBuild204=imageBuild172;
 function sanitizeImageDiagnostic172(d={}){
  const oneOf=(v,values,fallback)=>values.includes(v)?v:fallback;
  const integer=(v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max?v:null;

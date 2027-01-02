@@ -468,7 +468,7 @@ main.empty.work34 #status{position:static;min-height:0;margin:6px auto}main.empt
  main:not(.dot25):not(.business34) article{min-height:0;overscroll-behavior:contain}
 }
 </style>
-<script src="./office.js"></script><script src="./advanced.js?v=163"></script><script src="./context.js?v=66"></script><script src="./math.js"></script><script src="./data.js"></script><script src="./session.js"></script><script src="./backup.js?v=197"></script><script src="./backup-archive116.js"></script><script src="./transfer.js?v=126"></script><script src="./rag.js"></script><script src="./images-v35.js?v=201"></script><script>
+<script src="./office.js"></script><script src="./advanced.js?v=163"></script><script src="./context.js?v=66"></script><script src="./math.js"></script><script src="./data.js"></script><script src="./session.js"></script><script src="./backup.js?v=197"></script><script src="./backup-archive116.js"></script><script src="./transfer.js?v=126"></script><script src="./rag.js"></script><script src="./images-v35.js?v=204"></script><script>
 const $=id=>document.getElementById(id), mobile=()=>innerWidth<=700
 const business=['#business','#business-example'].includes(location.hash),ns=business?'biz.':''
 let company=JSON.parse(localStorage['biz.company']||'{}')
@@ -968,6 +968,13 @@ $('ragAll').onclick=()=>{
  if(list.reduce((a,r)=>a+r.text.length,0)>2000000)return alert('Choose a smaller library. Maximum 2 million characters.')
  attachPages(list);$('lib').close();if(mobile())sidebar(true)
 }
+// A cached older script can still provide local UI helpers. Refuse any
+// image request entry point, including viewer actions and website photos,
+// until the actual image script build matches the current HTML shell.
+if(!imageAssetReady204()){
+ if(typeof runImage35==='function')runImage35=async()=>imageAssetUpdate204();
+ if(typeof requestImage167==='function')requestImage167=async()=>{throw Error('Image tools are not loaded from this release. Update Nox online before generating photos.')}
+}
 initImages35();
 
 // Touch keyboards do not always offer Shift+Return. Keep the existing
@@ -988,6 +995,8 @@ $('q').onkeydown=e=>{
  if(e.repeat||busy||reading||preparing||!$('q').value.trim())return
  $('q').form.requestSubmit()
 }
+function imageAssetReady204(){return window.NoxImageBuild204==='204'}
+function imageAssetUpdate204(){notice('Image tools are not loaded from this release. Your draft is retained; copy or save it before updating Nox online.');return}
 function retry45(query,image=false){
  if($('q').value&&$('q').value.trim()!==query&&!confirm('Replace the current draft with the previous request?'))return
  window.resetMode45?.()
@@ -1007,6 +1016,7 @@ document.querySelector('form').onsubmit=async e=>{
   $('drTopic').value=query;$('deepResearch').showModal();resetMode45();return
  }
  if(tool45==='image'){
+  if(!imageAssetReady204())return imageAssetUpdate204();
   const request=imageIntent35('/image '+query)
   if(!request)return notice('Describe the image you want to create.')
   return await runImage35(query,request)
@@ -1017,7 +1027,7 @@ document.querySelector('form').onsubmit=async e=>{
  if(!tool45&&await window.NoxWork61?.research(query))return
  if(/^\/agent\s/i.test(query)&&await Nox41.agent(query))return
  if(!tool45&&route40(query))return
- const imageRequest=!tool45&&!window.NoxWork61?.classify(query,active.at(-1))&&imageIntent35(query);if(imageRequest)return await runImage35(query,imageRequest);
+ const imageRequest=!tool45&&!window.NoxWork61?.classify(query,active.at(-1))&&imageIntent35(query);if(imageRequest){if(!imageAssetReady204())return imageAssetUpdate204();return await runImage35(query,imageRequest)}
  if(dot25&&runTask25(query))return
  if(dot25&&!mode24[2]&&!doc)select24('auto',false)
  let model=engine24(mode24,query,ready?loadedModel:'');$('model').value=model
@@ -3896,13 +3906,17 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='197',account=$('account')
+ const build='204',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
  status.style.display='block'
  status.setAttribute('role','status')
  function refresh(){
+  if(window.NoxApp106?.unsavedWorking204?.()){
+   const msg='Save or restore unsaved app project edits before updating. Export a ZIP first if needed.';
+   if(account.open)status.textContent=msg;else notice(msg);return
+  }
   if(busy||reading||cloudSigning||$('q').value||doc||imageRefs35.length||temporary||document.querySelector('dialog[open]:not(#account)')){
    const msg='Finish your current task and save your draft before updating.'
    if(account.open)status.textContent=msg
@@ -3918,9 +3932,9 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
  let last=0,checking=false
  function show(info){
   last=Date.now()
-  const newer=!!info.version&&String(info.version).localeCompare(build,'en',{numeric:true})>0
-  update.hidden=install.hidden=!newer
-  status.textContent=label+(newer?' · Update available':info.version?' · Up to date':'')+(cloudMode?(info.authenticated?' · Cloud connected':' · Sign in to cloud'):' · Local AI')
+  const newer=!!info.version&&String(info.version).localeCompare(build,'en',{numeric:true})>0,assetMismatch=!imageAssetReady204()
+  update.hidden=install.hidden=!(newer||assetMismatch)
+  status.textContent=label+(assetMismatch?' · Image tools need an update':newer?' · Update available':info.version?' · Up to date':'')+(cloudMode?(info.authenticated?' · Cloud connected':' · Sign in to cloud'):' · Local AI')
  }
  window.addEventListener('nox:server',e=>show(e.detail))
  async function check(manual=false){
@@ -4709,7 +4723,7 @@ body.workPreview61 main{margin-right:min(51vw,840px)}
 </style>
 <script src="site-assets75.js?v=189"></script>
 <script src="design76.js?v=68"></script>
-<script src="app-preview106.js?v=203"></script>
+<script src="app-preview106.js?v=204"></script>
 <script src="app-review120.js?v=158"></script>
 <script src="app-checks121.js?v=202"></script>
 <script src="work-actions61.js?v=183"></script>
