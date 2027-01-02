@@ -42,6 +42,24 @@ with sync_playwright() as p:
   gallery.get_by_role('button',name='Close',exact=True).click()
   page.reload();expect(page.locator('#thread')).to_contain_text('Adjusted locally · original kept · no AI request')
   assert page.evaluate('active.length')==4
+  result=page.locator('.imageCard37').last
+  result.locator('button[aria-label="More image options"]').click(force=True)
+  page.get_by_role('button',name='Compare with input').click()
+  cmp=page.locator('#imageGalleryCompare117');expect(cmp).to_be_visible()
+  expect(cmp).to_contain_text('Input reference');expect(cmp).to_contain_text('Local adjusted copy')
+  page.wait_for_function("Array.from(document.querySelectorAll('.galleryCompareGrid117 img')).every(x=>x.naturalWidth===40)")
+  assert page.evaluate("Math.abs(document.querySelectorAll('.galleryCompareGrid117 img')[0].getBoundingClientRect().top-document.querySelectorAll('.galleryCompareGrid117 img')[1].getBoundingClientRect().top)")<1
+  cmp.get_by_role('button',name='Before / after slider').click();expect(cmp.locator('.galleryWipe117')).to_be_visible()
+  cmp.get_by_role('button',name='Close comparison').click()
+  # Original unreferenced generation must not offer direct comparison.
+  page.locator('.imageCard37').first.locator('button[aria-label="More image options"]').click(force=True)
+  assert page.get_by_role('button',name='Compare with input').count()==0
+  page.locator('.imageCard37').first.locator('button[aria-label="More image options"]').click(force=True)
+  # Multiple distinct inputs never guess an original.
+  page.evaluate("active[2].imageRefs.push('00000000-0000-4000-8000-000000000178');render()")
+  page.locator('.imageCard37').last.locator('button[aria-label="More image options"]').click(force=True)
+  assert page.get_by_role('button',name='Compare with input').count()==0
+  page.evaluate("active[2].imageRefs.pop();persist();render()")
   d=adjust();page.evaluate("localStorage[ns+'nox']=localStorage[ns+'nox']+' '")
   d.get_by_role('button',name='Keep copy in chat').click();expect(d).to_contain_text('Saved chats changed in another tab');assert page.evaluate('active.length')==4
   d.get_by_role('button',name='Cancel').click();page.evaluate('persist();openChat([],false,{temporary:true})');page.locator('#file').set_input_files({'name':'fixture.png','mimeType':'image/png','buffer':source})

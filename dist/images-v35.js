@@ -618,6 +618,8 @@ async function renderImage35(row,m){
   menu.ontoggle=()=>more.setAttribute('aria-expanded',String(menu.matches(':popover-open')));
   function item(label,fn){action(menu,label,()=>{menu.hidePopover();fn()}).type='button'}
   item('Adjust',()=>edit36(blob,id));
+  const preceding=active[active.indexOf(m)-1],inputIds=preceding?.role==='user'&&Array.isArray(preceding.imageRefs)?[...new Set(preceding.imageRefs)]:[];
+  if(inputIds.length===1&&inputIds[0]!==id)item('Compare with input',()=>window.NoxImageGallery118?.compareChat178(m,id));
   item('Variations',()=>useImage35([id],'Create 2 variations'));
   item('Remove background',()=>useImage35([id],'Remove background'));
   item('Expand',()=>useImage35([id],'Extend the image'));
@@ -871,9 +873,16 @@ function initImages35(){
 function hsl176(r,g,b){r/=255;g/=255;b/=255;const hi=Math.max(r,g,b),lo=Math.min(r,g,b),delta=hi-lo,l=(hi+lo)/2;if(!delta)return [0,0,l];const sat=delta/(1-Math.abs(2*l-1));let h=hi===r?(g-b)/delta%6:hi===g?(b-r)/delta+2:(r-g)/delta+4;return [(h*60+360)%360,sat,l]}
 function rgb176(h,s,l){const c=(1-Math.abs(2*l-1))*s,x=c*(1-Math.abs((h/60)%2-1)),m=l-c/2;const [r,g,b]=h<60?[c,x,0]:h<120?[x,c,0]:h<180?[0,c,x]:h<240?[0,x,c]:h<300?[x,0,c]:[c,0,x];return [(r+m)*255,(g+m)*255,(b+m)*255]}
 function colorHue176(hex){if(!/^#[a-f0-9]{6}$/i.test(hex||''))return null;return hsl176(parseInt(hex.slice(1,3),16),parseInt(hex.slice(3,5),16),parseInt(hex.slice(5,7),16))}
+function hueProblem178(config){
+ const source=colorHue176(config.from),target=colorHue176(config.to);
+ if(!source||source[1]<.1)return 'No hue change: choose a saturated source color. Neutral gray, black and white do not have a usable hue.';
+ if(!target||target[1]<.1)return 'No hue change: choose a saturated target hue. This tool does not turn colors into black, white or gray.';
+ if(Math.abs(((target[0]-source[0]+540)%360)-180)<.001)return 'No hue change: source and target have the same hue. Pick a different hue.';
+ return '';
+}
 function recolor176(ctx,source,out,config){
- if(!config?.enabled)return;
- const from=colorHue176(config.from),to=colorHue176(config.to);if(!from||!to||from[1]<.1||to[1]<.1)return;
+ if(!config?.enabled||hueProblem178(config))return;
+ const from=colorHue176(config.from),to=colorHue176(config.to);
  const tolerance=Math.min(60,Math.max(5,Number(config.tolerance)||18)),minSat=Math.min(.85,Math.max(.12,(Number(config.saturation)||35)/100));
  let x0=0,y0=0,x1=out.width,y1=out.height;
  const region=config.region;if(region){if(!(region.w>0&&region.h>0))return;const matrix=ctx.getTransform(),x=(region.x-.5)*source.width,y=(region.y-.5)*source.height,w=region.w*source.width,h=region.h*source.height,points=[[x,y],[x+w,y],[x,y+h],[x+w,y+h]].map(([x,y])=>matrix.transformPoint({x,y}));x0=Math.max(0,Math.ceil(Math.min(...points.map(p=>p.x))));x1=Math.min(out.width,Math.floor(Math.max(...points.map(p=>p.x))));y0=Math.max(0,Math.ceil(Math.min(...points.map(p=>p.y))));y1=Math.min(out.height,Math.floor(Math.max(...points.map(p=>p.y))))}
@@ -959,10 +968,10 @@ async function edit36(blob,sourceId=null){
    state.covers.push({x:x/100,y:y/100,w:w/100,h:h/100,color:color.value});update()
   })
   const colorTools=add('details','',dialog);add('summary','Replace matching hue (local)',colorTools);
-  add('p','Change matching saturated colors, not an AI object mask. Preview the change; neutral pixels and other hues are kept. Use a rectangle to limit the affected area.',colorTools);
+  add('p','Shift matching saturated hues while keeping each pixel’s lightness and saturation, not an exact target RGB or AI object mask. Neutral pixels and other hues stay unchanged; another matching color within your rectangle may also change. Review the preview.',colorTools);
   const enabledLabel=add('label','Enable hue replacement',colorTools),recolorEnabled=add('input','',enabledLabel);recolorEnabled.type='checkbox';recolorEnabled.setAttribute('aria-label','Enable hue replacement');
   function hueInput(label,key){const l=add('label',label,colorTools),input=add('input','',l);input.type='color';input.value=state.recolor[key];input.setAttribute('aria-label',label);input.oninput=()=>{state.recolor[key]=input.value;update()};return input}
-  const fromColor=hueInput('Source color','from'),toColor=hueInput('Target color','to');
+  const fromColor=hueInput('Source color','from'),toColor=hueInput('Target hue','to');
   function rangeInput(label,key,min,max){const l=add('label',label,colorTools),input=add('input','',l),output=add('output',String(state.recolor[key]),l);Object.assign(input,{type:'range',min,max,value:state.recolor[key]});input.setAttribute('aria-label',label);input.oninput=()=>{state.recolor[key]=+input.value;output.textContent=input.value;update()};return {input,output}}
   const tolerance=rangeInput('Hue range (degrees)','tolerance',5,60),sat=rangeInput('Minimum saturation (%)','saturation',12,85);
   const sample=action(colorTools,'Sample source color',()=>{mode=mode==='sample'?'none':'sample';update();frame.scrollIntoView({block:'start'})});
@@ -1031,7 +1040,7 @@ async function edit36(blob,sourceId=null){
    eraser.setAttribute('aria-pressed',String(mode==='erase'));eraser.textContent=mode==='erase'?'Erase on':'Erase'
    cover.setAttribute('aria-pressed',String(mode==='cover'));cover.textContent=mode==='cover'?'Cover on':'Cover area'
    sample.setAttribute('aria-pressed',String(mode==='sample'));selectRegion.setAttribute('aria-pressed',String(mode==='recolor-region'));
-   recolorStatus.textContent=mode==='sample'?'Tap a saturated color in the photo.':mode==='recolor-region'?'Drag a rectangle over the area to change.':state.recolor.enabled?'Hue replacement on · '+(state.recolor.region?'selected rectangle':'whole image')+' · preview before saving.':'Local hue replacement off.'
+   recolorStatus.textContent=mode==='sample'?'Tap a saturated color in the photo.':mode==='recolor-region'?'Drag a rectangle over the area to change.':state.recolor.enabled?(hueProblem178(state.recolor)||'Hue replacement on · '+(state.recolor.region?'selected rectangle':'whole image')+' · preview before saving.'):'Local hue replacement off.'
    frame.style.touchAction=mode==='none'?'auto':'none';frame.style.cursor=mode==='none'?'auto':'crosshair'
    const text=state.covers.length+' opaque cover region(s). '+(mode==='cover'?'Drag on the photo to add a region.':'Local edit only; no AI masking.')
    if(coverStatus.textContent!==text)coverStatus.textContent=text

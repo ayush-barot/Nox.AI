@@ -46,7 +46,7 @@
  // A local two-image comparison: originals are never changed or sent.
  const compare=make('dialog','',document.body);compare.id='imageGalleryCompare117';compare.setAttribute('aria-label','Compare saved images')
  const compareHead=make('header','',compare);make('h2','Compare images',compareHead);button('Close comparison',()=>compare.close(),compareHead)
- const compareInfo=make('p','Two originals · no edits or provider requests. Use the slider for equal-sized photos.',compare)
+ const compareInfo=make('p','Two saved images · no changes or provider requests. Use the slider for equal-sized photos.',compare)
  const compareTools=make('div','',compare);compareTools.className='galleryCompareTools117'
  const swap=button('Swap A and B',()=>{pair.reverse();paintCompare()},compareTools)
  const overlay=button('Before / after slider',()=>{slide=!slide;paintCompare()},compareTools);overlay.setAttribute('aria-pressed','false')
@@ -69,7 +69,7 @@
   const same=pair[0].width===pair[1].width&&pair[0].height===pair[1].height
   if(!same)slide=false
   overlay.disabled=!same;overlay.setAttribute('aria-pressed',String(slide));overlay.textContent=slide?'Side by side':'Before / after slider'
-  compareInfo.textContent=same?'Two original images · no edits or provider requests. Slider works on equal-sized photos.':'Different dimensions · side-by-side comparison preserves the full image. No provider requests.'
+  compareInfo.textContent=same?'Two saved images · no changes or provider requests. Slider works on equal-sized photos.':'Different dimensions · side-by-side comparison preserves the full image. No provider requests.'
   for(const [i,c] of cards.entries()){
    const p=pair[i],label=i?'B':'A';c.label.textContent=label+' · '+p.width+' × '+p.height
    c.img.src=p.url;c.img.alt='Image '+label;c.caption.textContent=p.item.caption
@@ -77,23 +77,37 @@
   compareGrid.hidden=slide;wipe.hidden=slideLabel.hidden=!slide
   if(slide){bottom.src=pair[0].url;top.src=pair[1].url;wipe.style.aspectRatio=pair[0].width+' / '+pair[0].height;range.oninput()}
  }
+ // Shared local comparison; caller supplies a scope guard during async reads.
+ async function loadPair178(items,valid){
+  const ready=[];
+  for(const item of items){
+   const blob=await imageGet32(item.id)
+   if(!valid())return false;
+   if(!(blob instanceof Blob)||!/^image\/(png|jpeg|gif|webp)$/.test(blob.type)||!blob.size||blob.size>10000000)throw Error('One image is missing or exceeds 10 MB. Nothing changed.')
+   const b=await createImageBitmap(blob)
+   try{if(!b.width||!b.height||b.width*b.height>40000000)throw Error('Image exceeds 40 megapixels. Nothing changed.');ready.push({item,blob,width:b.width,height:b.height})}finally{b.close()}
+  }
+  if(!valid())return false;
+  clearCompare();pair=ready.map(p=>{const url=URL.createObjectURL(p.blob);compareURLs.push(url);return {...p,url}})
+  slide=false;range.value='50';paintCompare();compare.showModal();return true
+ }
  async function compareSelection(){
-  if(!selectionMode||selected.size!==2||comparing||zipping||attaching||!D.open)return
-  const ticket=revision,items=[...selected.values()],ready=[]
+  if(!selectionMode||selected.size!==2||comparing||zipping||attaching||!D.open||compare.open)return
+  const ticket=revision,items=[...selected.values()],valid=()=>ticket===revision&&D.open;
   comparing=true;updateSelection()
-  try{
-   for(const item of items){
-    const blob=await imageGet32(item.id)
-    if(ticket!==revision||!D.open)return
-    if(!(blob instanceof Blob)||!/^image\/(png|jpeg|gif|webp)$/.test(blob.type)||!blob.size||blob.size>10000000)throw Error('One image is missing or exceeds 10 MB. Nothing changed.')
-    const b=await createImageBitmap(blob)
-    try{if(!b.width||!b.height||b.width*b.height>40000000)throw Error('Image exceeds 40 megapixels. Nothing changed.');ready.push({item,blob,width:b.width,height:b.height})}finally{b.close()}
-   }
-   if(ticket!==revision||!D.open)return
-   clearCompare();pair=ready.map(p=>{const url=URL.createObjectURL(p.blob);compareURLs.push(url);return {...p,url}})
-   slide=false;range.value='50';paintCompare();compare.showModal()
-  }catch(e){clearCompare();if(ticket===revision&&D.open)status.textContent=e.message||'Could not compare images.'}
+  try{await loadPair178(items,valid)}
+  catch(e){clearCompare();if(valid())status.textContent=e.message||'Could not compare images.'}
   finally{comparing=false;updateSelection()}
+ }
+ async function compareChat178(message,resultId){
+  if(busy||reading||temporary||comparing||D.open||compare.open)return;
+  const owner=active,index=owner.indexOf(message),previous=owner[index-1],refs=previous?.role==='user'&&Array.isArray(previous.imageRefs)?[...new Set(previous.imageRefs)]:[];
+  if(index<1||message.role!=='assistant'||!chats.includes(owner)||refs.length!==1||!uuid.test(refs[0])||!uuid.test(resultId)||refs[0]===resultId||!(message.imageId===resultId||message.imageIds?.includes(resultId)))return notice('This result does not have one exact saved input to compare.');
+  const valid=()=>!temporary&&!busy&&!reading&&active===owner&&chats.includes(owner)&&owner[index]===message&&owner[index-1]===previous&&!D.open&&!compare.open;
+  comparing=true;
+  try{await loadPair178([{id:refs[0],caption:'Input reference'},{id:resultId,caption:message.imageLocalEdit177===true?'Local adjusted copy':'Returned image'}],valid)}
+  catch(e){clearCompare();if(valid())notice(e.message||'Could not compare images.')}
+  finally{comparing=false}
  }
  function collect(){
   const map=new Map(),priority={Adjusted:4,Generated:3,Website:2,Reference:1}
@@ -298,10 +312,10 @@
  .galleryActions118{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:8px}.galleryActions118 button{border:1px solid var(--line);padding:4px;font-size:12px;white-space:normal}
  #imageGallery118 nav{display:flex;justify-content:space-between;margin-top:12px}#imageGalleryView118 img{max-height:75dvh;max-width:100%;object-fit:contain;display:block;margin:auto}
  .galleryCompareTools117{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.galleryCompareTools117 button{border:1px solid var(--line);padding:8px 12px}
- .galleryCompareGrid117{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.galleryCompareGrid117 section{min-width:0;border:1px solid var(--line);border-radius:12px;padding:8px}.galleryCompareGrid117 h3{font-size:14px;margin:0 0 6px}.galleryCompareGrid117 img{display:block;width:100%;height:min(48dvh,400px);object-fit:contain;background:var(--hover)}.galleryCompareGrid117 p{overflow-wrap:anywhere;font-size:12px}
+ .galleryCompareGrid117{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}.galleryCompareGrid117 section{display:block;align-self:start;margin:0;min-width:0;border:1px solid var(--line);border-radius:12px;padding:8px}.galleryCompareGrid117 h3{font-size:14px;margin:0 0 6px}.galleryCompareGrid117 img{display:block;width:100%;height:auto;max-height:min(48dvh,400px);object-fit:contain;background:var(--hover)}.galleryCompareGrid117 p{overflow-wrap:anywhere;font-size:12px}
  .galleryWipe117{width:min(100%,600px);max-height:60dvh;position:relative;margin:auto;background:var(--hover);overflow:hidden}.galleryWipe117 img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.gallerySlide117{display:flex;align-items:center;gap:10px;padding:10px 0}.gallerySlide117 input{flex:1;min-width:0;min-height:44px}
  .galleryCompareGrid117[hidden],.galleryWipe117[hidden],.gallerySlide117[hidden]{display:none!important}
  @media(max-width:700px){#imageGallery118[open],#imageGalleryView118[open],#imageGalleryCompare117[open]{position:fixed;inset:var(--phoneY,0px) 0 auto;width:100%;max-width:none;height:var(--phoneH,100dvh);max-height:none;margin:0;border:0;border-radius:0;padding:calc(12px + env(safe-area-inset-top)) 12px calc(14px + env(safe-area-inset-bottom))}.galleryGrid118{grid-template-columns:repeat(2,minmax(0,1fr))}.galleryCard118{padding:7px}.galleryActions118 button{font-size:12px;min-height:44px}}
  `
- window.NoxImageGallery118={open,openProject152,closeProject152}
+ window.NoxImageGallery118={open,openProject152,closeProject152,compareChat178}
 })()

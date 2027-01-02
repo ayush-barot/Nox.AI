@@ -30,7 +30,7 @@ with sync_playwright() as p:
   page.route('**/*',route);page.goto('https://nox.devs.surf/');page.evaluate("document.querySelectorAll('dialog[open]').forEach(d=>d.close())")
   page.locator('#file').set_input_files({'name':'fixture.png','mimeType':'image/png','buffer':original});ref=page.locator('#imageRefs35 img');expect(ref).to_be_visible();ref.click()
   d=page.locator('#editor36');expect(d.locator('canvas')).to_be_visible();d.get_by_text('Replace matching hue (local)',exact=True).click()
-  d.get_by_label('Target color',exact=True).fill('#2454d8');d.get_by_role('button',name='Sample source color').click()
+  d.get_by_label('Target hue',exact=True).fill('#2454d8');d.get_by_role('button',name='Sample source color').click()
   cv=d.locator('canvas');cv.scroll_into_view_if_needed();rect=cv.bounding_box();x=rect['x']+rect['width']*.2;y=rect['y']+rect['height']*.12
   if width<700:page.touchscreen.tap(x,y)
   else:page.mouse.click(x,y)
@@ -50,6 +50,14 @@ with sync_playwright() as p:
   # Rotation transforms the same source region, not the unrelated red block.
   d.get_by_role('button',name='Rotate 90°').click();rot=download();assert rot.size==(80,120) and rot.getpixel((69,20))[2]>180 and rot.getpixel((69,90))==img.getpixel((90,10))
   d.get_by_role('button',name='Reset',exact=True).click();out=download();assert out.tobytes()==img.tobytes()
+  # Explicit no-op states: red to white, gray to blue and same hue.
+  target=d.get_by_label('Target hue',exact=True);source=d.get_by_label('Source color',exact=True)
+  d.get_by_label('Enable hue replacement').check();target.fill('#ffffff')
+  expect(d.get_by_text('No hue change: choose a saturated target hue.',exact=False)).to_be_visible();assert download().tobytes()==img.tobytes()
+  target.fill('#2454d8');source.fill('#777777')
+  expect(d.get_by_text('No hue change: choose a saturated source color.',exact=False)).to_be_visible();assert download().tobytes()==img.tobytes()
+  source.fill('#ff0000');target.fill('#aa0000')
+  expect(d.get_by_text('No hue change: source and target have the same hue.',exact=False)).to_be_visible();assert download().tobytes()==img.tobytes()
   d.get_by_role('button',name='Cancel').click();assert page.evaluate("""async()=>{const c=await bitmap35(imageRefs35[0].blob);return Array.from(c.getContext('2d').getImageData(20,10,1,1).data)}""")==[220,40,40,255]
   assert not posts and not [e for e in errors if 'Service worker is disabled' not in e],errors
   print(width,'PASS sample + selected region red to blue, neutral/other pixels unchanged, shading and rotation, reset/original bytes, no provider')
