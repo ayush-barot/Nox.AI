@@ -47,6 +47,22 @@
   const goal='Fix measured horizontal overflow in '+x.path+' at '+x.width+' px viewport ('+x.overflow+' px overflow). Static HTML/CSS observation, not runtime diagnosis. Preserve design, behavior, other widths and local photo paths. Do not invent images, add external resources or clip content just to suppress scrolling.'
   try{edit(p.reply,p.chat,p.entries,goal);d.close()}catch(e){repairLayoutStatus149.textContent=e.message||'Could not review layout repair.'}
  }
+ // Explain static HTML image sanitization in the current page without exposing remote URLs.
+ const photoReadiness190=el('details','',d);photoReadiness190.id='appPhotoReadiness190';photoReadiness190.hidden=true;photoReadiness190.style.cssText='font-size:12px;flex:none';
+ const photoTitle190=el('summary','Image readiness',photoReadiness190);
+ const photoNote190=el('p','HTML source review only. Local image bytes may still fail to decode; CSS backgrounds and other pages are covered by the project asset check.',photoReadiness190);
+ photoNote190.style.cssText='margin:4px 0';
+ const photoList190=el('pre','',photoReadiness190);photoList190.style.cssText='max-height:88px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0';
+ const photoReview190=el('button','Close preview & review image assets',photoReadiness190);photoReview190.type='button';
+ function canReviewPhotos190(){const p=previewOrigin149;return !!p&&active===p.chat&&chats.includes(active)&&active.includes(p.reply)&&!temporary&&!business&&!busy&&!reading&&p.scope===ns&&p.account===(window.noxIdentity52?.account||null)&&JSON.stringify(p.entries)===p.snapshot&&JSON.stringify(photos(p.reply))===p.media&&typeof window.NoxAppChecks121?.open==='function'}
+ photoReview190.onclick=()=>{if(!canReviewPhotos190())return notice('Open the unchanged saved app to review image assets.');const p=previewOrigin149;d.close();NoxAppChecks121.open(p.reply,p.chat,p.entries,true)};
+ function clearPhotoReadiness190(){photoReadiness190.hidden=true;photoReadiness190.open=false;photoList190.textContent=''}
+ function showPhotoReadiness190(report){
+  clearPhotoReadiness190();if(!report?.issues)return;
+  photoReadiness190.hidden=false;photoTitle190.textContent='Image readiness · '+report.issues+' HTML source note(s)';
+  photoList190.textContent=report.rows.map(x=>'Image #'+x.index+' · '+x.reason).join('\n')+(report.issues>report.rows.length?'\nAdditional notes not listed.':'');
+  photoReview190.disabled=!canReviewPhotos190()
+ }
  const measurements148=new Map()
  function renderReport148(){
   const rows=[...measurements148.values()]
@@ -227,12 +243,22 @@
   for(const node of root.querySelectorAll('base,meta[http-equiv],iframe,frame,object,embed,portal,link,script[type=module],audio,video,source,track')){
    node.remove();skipped++
   }
+  const photoReport190={issues:0,rows:[]};let imageIndex190=0;
+  function imageNote190(reason){photoReport190.issues++;if(photoReport190.rows.length<40)photoReport190.rows.push({index:imageIndex190,reason})}
   for(const img of root.querySelectorAll('img')){
-   const src=img.getAttribute('src')||'';img.removeAttribute('srcset')
+   imageIndex190++;
+   const src=img.getAttribute('src')||'',srcset=img.hasAttribute('srcset');img.removeAttribute('srcset')
+   if(srcset)imageNote190('Responsive srcset ignored in this local preview; only supported src fallback is used.')
    const local=resolve(path,src,sourceMap),raster=photoUrl140(path,src,rasterMap)
    if(raster){img.setAttribute('src',raster);linked++}
    else if(local&&/\.svg$/i.test(local.path)&&!local.hash){img.setAttribute('src','data:image/svg+xml,'+encodeURIComponent(sourceMap.get(local.path)));linked++}
-   else if(!/^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(src)){if(src)skipped++;img.removeAttribute('src')}
+   else if(!/^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(src)){
+    if(!src.trim())imageNote190('No fallback src; attach or place a local image.')
+    else if(/^(?:https?:|\/\/)/i.test(src.trim()))imageNote190('External image URL not loaded by the offline sandbox.')
+    else if(local||/^[a-z][a-z0-9+.-]*:/i.test(src.trim())||/[\\%?#]/.test(src))imageNote190('Unsupported image source in the local preview.')
+    else imageNote190('Referenced local image is unavailable in this project.')
+    if(src)skipped++;img.removeAttribute('src')
+   }
   }
   for(const a of root.querySelectorAll('a,area')){
    const raw=(a.getAttribute('href')||'').trim()
@@ -304,7 +330,7 @@
    const start=at+tag.length,end=html.indexOf('</script>',start);
    if(end<=start)continue;ranges185.push({path:sourcePath,start,end});
   }
-  return {html,linked,skipped,ranges185}
+  return {html,linked,skipped,ranges185,photoReport190}
  }
  let sourceLocation185=null;
  function sourcePosition185(line,column,documentPosition){
@@ -353,7 +379,7 @@
   page=path;picker.value=page;back.disabled=!history.length;resetRuntime180()
   token=crypto.randomUUID();const next=el('iframe');next.title='Isolated app page';next.sandbox='allow-scripts';next.referrerPolicy='no-referrer'
   next.style.cssText='position:absolute;display:block;width:100%;height:100%;border:0;background:white'
-  const result=renderHtml(path,hash,token,audit147);let loads=0;sourceLocation185=null;
+  const result=renderHtml(path,hash,token,audit147);showPhotoReadiness190(result.photoReport190);let loads=0;sourceLocation185=null;
   if(!audit147&&result.ranges185.length){const starts=[0];for(let i=0;i<result.html.length;i++)if(result.html[i]==='\n')starts.push(i+1);sourceLocation185={html:result.html,starts,ranges:result.ranges185}}
   if(audit147)layoutReport147.textContent='Static layout review: project scripts disabled; navigation blocked. Measuring…'
   next.onload=()=>{if(next!==frame)return;if(++loads>1){host.replaceChildren();frame=null;token='';sourceLocation185=null;clearTimeout(auditTimer147);if(audit147)layoutReport147.textContent='Static layout measurement unavailable after unexpected navigation.';else{runtimeStopped180=true;updateRuntime180()}status.textContent='Unexpected navigation stopped. Choose a local project page to resume.'}}
@@ -387,7 +413,7 @@
   const delay=Math.max(0,250-(performance.now()-lastMove))
   if(delay){if(!routeTimer109)routeTimer109=setTimeout(move,delay)}else move()
  })
- d.addEventListener('close',()=>{if(d.open)return;setFull184(false,false);full184.disabled=false;observer119?.disconnect();observer119=null;summary119='';audit147=false;resetRuntime180();runtime180.hidden=true;sourceLocation185=null;clearTimeout(auditTimer147);auditWidth147=0;previewOrigin149=null;measurements148.clear();collected148.hidden=true;collected148.open=false;renderReport148();layoutReport147.hidden=true;layoutReport147.textContent='';clearTimeout(routeTimer109);routeTimer109=0;host.replaceChildren();files=null;photos140=new Map();frame=null;page='';history=[];token='';owner=null})
+ d.addEventListener('close',()=>{if(d.open)return;setFull184(false,false);full184.disabled=false;observer119?.disconnect();observer119=null;summary119='';audit147=false;resetRuntime180();runtime180.hidden=true;clearPhotoReadiness190();sourceLocation185=null;clearTimeout(auditTimer147);auditWidth147=0;previewOrigin149=null;measurements148.clear();collected148.hidden=true;collected148.open=false;renderReport148();layoutReport147.hidden=true;layoutReport147.textContent='';clearTimeout(routeTimer109);routeTimer109=0;host.replaceChildren();files=null;photos140=new Map();frame=null;page='';history=[];token='';owner=null})
  if(document.getElementById('thread'))new MutationObserver(()=>{if(d.open&&owner!==active)d.close()}).observe(document.getElementById('thread'),{childList:true})
  function open(entries,skipRepair=false,media=[],reply=null){
   try{validEntries(entries);if(!NoxBackup.appMedia140({files:media,updated:0}))throw Error('Invalid project photos.');if(!skipRepair&&repairCandidates109(entries).length){reviewRepair109(entries,true,media);return}files=validEntries(entries);photos140=new Map(media)}catch(e){notice(e.message);return}

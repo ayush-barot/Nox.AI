@@ -216,3 +216,5 @@ jobs:
         run: python tests/image-ordinal188.py
       - name: Verify short-lived local image failure support details
         run: python tests/image-last-failure189.py
+      - name: Verify page-specific image readiness and full asset review
+        run: python tests/app-photo-readiness190.py

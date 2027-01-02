@@ -295,12 +295,12 @@
   updateRepair()
  }
  filter.onchange=render
- function open(reply,chat,entries){
+ function open(reply,chat,entries,showPhotos190=false){
   if(busy||reading||active!==chat||!chat.includes(reply))return notice('Open the app conversation first.')
   try{
    report=inspect(entries,NoxApp106.photos?.(reply)||[]);owner=chat;replyOwner=reply;source=entries;snapshot=JSON.stringify(entries);selected=new Set()
    summary.textContent=report.pages.length+' HTML page(s) · '+report.checked+' references checked · '+report.issues+' issue(s) · '+report.notes+' note(s)'
-   filter.replaceChildren(new Option('All HTML pages',''),...report.pages.map(p=>new Option(p,p)));render();D.showModal()
+   filter.replaceChildren(new Option('All HTML pages',''),...report.pages.map(p=>new Option(p,p)));render();D.showModal();if(showPhotos190)showAssets145()
   }catch(e){notice(e.message||'Could not check the project.')}
  }
  D.addEventListener('close',()=>{if(!D.open){report=null;assetReport145=null;assetPanel.hidden=true;assetStatus.textContent='';assetRows.replaceChildren();assetFilter.replaceChildren();accessReport=null;accessSelected.clear();accessSelectedNote.textContent='';accessPanel.hidden=true;accessStatus.textContent='';accessList.replaceChildren();accessFilter.replaceChildren();owner=null;replyOwner=null;source=null;snapshot='';selected.clear();summary.textContent='';selectedNote.textContent='';list.replaceChildren();filter.replaceChildren()}})
