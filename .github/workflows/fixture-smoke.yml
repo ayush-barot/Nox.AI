@@ -178,3 +178,5 @@ jobs:
       - name: Verify bounded photo capacity retry and cancellation
         run: |
           python tests/image-retry167.py
+      - name: Verify separate image quantity and durable partial results
+        run: python tests/image-batch168.py
