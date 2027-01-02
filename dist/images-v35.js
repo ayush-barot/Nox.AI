@@ -107,6 +107,7 @@ function imageIntent35(query,attachedOverride=null){
  const command=q.replace(/^\/image\s*/i,'');
  const mergeSources196=/\b(?:merge|merging|combine|combining|blend|blending)\s+(?:(?:the|these|those|my|all|both|attached|selected|reference|previous|first|second|third|fourth|and|one|two|three|four|\d+)\s+){0,8}(?:photos?|images?|pictures?|pics?|references?)\b|\b(?:photos?|images?|pictures?|pics?|tasvee(?:r|rein|ren)|references?)\s+(?:ko\s+)?(?:merge|combine|blend|jod(?:o|kar)?)\b/i.test(command);
  const mergeIntent196=mergeSources196||attached&&(/^(?:please\s+)?(?:merge|combine|blend)[.!?]?$/i.test(command)||/\b(?:merge|combine|blend)\s+(?:them|both|these|all)\b/i.test(command)||/\b(?:merged|combined|blended)\s+(?:photos?|images?|pictures?|outputs?|variations?)\s+(?:from|of)\s+(?:(?:these|those|selected|attached|both|the)\s+)*(?:photos?|images?|pictures?|references?)\b/i.test(command));
+ const namedCollage199=/\b(?:collage|contact sheet)\b/i.test(command)&&!/\b(?:no|not|without|instead of|rather than)\s+(?:a\s+)?(?:collage|contact sheet)\b/i.test(command);
  // An explicit edit of the previous picture must not silently become a new image.
  // 'New background' and 'another flower' modify the existing image, not its identity.
  const freshPhoto=/\b(?:new|another|nayi(?: wali)?|naya(?: wala)?)\s+(?:(?:portrait|landscape|square|wide|vertical|separate|different|realistic|photorealistic|beautiful|cinematic|professional|red|blue|green|black|white|orange|yellow|purple|dark|light)\s+){0,3}(?:photos?|images?|pictures?|pics?|tasveer|artwork|wallpapers?|posters?|logos?|illustrations?)\b/i.test(command);
@@ -127,15 +128,18 @@ function imageIntent35(query,attachedOverride=null){
  if(referenceAmbiguous)return {op:mergeIntent196?'merge':'edit',prompt:command,count:1,referenceAmbiguous:true};
  if(has&&transform)return {op:'transform',prompt:command,count:1,referenceOrdinal};
  let op;
- if(mergeIntent196&&!attached)op='merge';
+ // Explicit photo merge must use the AI composition path even if the brief
+ // places subjects side by side or asks for background changes. An explicit
+ // collage/contact sheet remains a separate local, literal layout operation.
+ if(mergeIntent196&&!namedCollage199)op='merge';
+ else if((has||mergeIntent196)&&namedCollage199)op='collage';
  else if((direct&&!attached&&!reuse)||(!attached&&create&&!reuse))op=attached?'edit':'create';
  else if(has||explicitReference){
   if(/(?:remove|erase|delete|hata|hatado|nikaal)\s*(?:the\s*)?(?:background|bg)|(?:background|bg)\s*(?:remove|hata|nikal)|transparent\s*(?:background|png)/i.test(q))op='remove-background';
   else if(/\b(?:animate|gif|animation)\b/i.test(q))op='animate';
   else if(/\b(?:upscale|upscaling|increase resolution|enlarge|2x|4x)\b|resolution badha/i.test(q))op='upscale';
-  else if(/\b(?:collage|side.by.side|contact sheet)\b/i.test(q))op='collage';
+  else if(namedCollage199||/\bside.by.side\b/i.test(q))op='collage';
   else if(/\b(?:extend|expand|outpaint|uncrop)\b/i.test(q)&&(attached||visual||refers||/canvas/i.test(q)))op=/\b(?:canvas|border|padding|plain|non.generative)\b/i.test(q)?'expand-canvas':'expand';
-  else if(mergeIntent196)op='merge';
   else if(/\b(?:variations?|variants?|versions?)\b/i.test(q))op='variations';
   else if(attached||reuse||edit&&(visual||refers||/^(?:edit|recolor|restyle|replace|remove|add|change)\b/i.test(q)&&!/\b(?:numbers?|list|text file|account|password|settings|details|paragraph|project|task|reminder|two|plus|\d+)\b/i.test(q)))op='edit';
  }
@@ -615,6 +619,8 @@ async function reserveContinuation174(c){
 async function renderImage35(row,m){
  const ids=m.imageIds||[m.imageId],box=add('div','',row);box.className='img32 img35-batch';
  if(m.imageLocalEdit177===true)add('p','Adjusted locally · original kept · no AI request',box).className='imageBatch168';
+ else if(m.imageLabel==='Combined photos · collage')add('p','Local collage · no AI request',box).className='imageBatch168';
+ else if(m.imageLabel==='AI-generated image · FLUX.2 Klein')add('p','AI-generated · FLUX.2 Klein',box).className='imageBatch168';
  if(m.imageFailure172)renderPhotoDiagnostic172(box,m.imageFailure172);
  const batch=m.imageBatch;if(batch&&Number.isInteger(batch.requested)&&batch.requested>1&&batch.requested<=3){const saved=ids.filter(Boolean).length,ending=batch.status==='partial'?'. Next image did not complete'+(batch.notAttempted>0?'; '+batch.notAttempted+' not attempted':'')+'.':batch.status==='stopped'?'. Stopped'+(batch.notAttempted>0?'; '+batch.notAttempted+' not attempted':'')+'.':batch.status==='running'?'. Batch unfinished; an in-flight request may have completed. No automatic resume.':'';const label=add('p',saved+' of '+batch.requested+' images saved'+ending,box);label.className='imageBatch168';}
  if(remainingImagePlan174(m)){const resume=action(box,'Generate '+m.imageResume174.remaining+' unattempted image'+(m.imageResume174.remaining===1?'':'s'),()=>continueImages174(m));resume.type='button';add('p',batch?.status==='partial'?'Only never-attempted slots. The failed request is not replayed; continue when ready.':'Only never-attempted slots; the interrupted request is not replayed.',box)}

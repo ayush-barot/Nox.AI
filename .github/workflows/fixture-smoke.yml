@@ -236,3 +236,7 @@ jobs:
           python tests/github-secret-guard197.py
       - name: Verify bounded gallery thumbnails and original photo integrity
         run: python tests/image-gallery-thumbnail198.py
+      - name: Verify explicit AI merge never silently becomes a local collage
+        run: |
+          node tests/images36.cjs
+          python tests/image-merge-routing199.py

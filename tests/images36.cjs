@@ -6,9 +6,9 @@ const requests = []
 const context = vm.createContext({
   window:{},active:[],message(){}, $:id=>controls[id]??={}, AbortController, setTimeout,clearTimeout,
   main:{classList:{remove(){}}},add:()=>({}),notice(){},persist(){},render(){},
-  temporary:false,cloudHost:true,business:false,doc:'',cloudMode:true,cloudAccess:true,
+  temporary:false,cloudHost:true,business:false,doc:'',cloudMode:true,cloudAccess:true,ns:'',localStorage:{},
   cloudConsent:true,dot25:false,bot:false,meta:()=>({}),group:'',chats:[],crypto,
-  createImageBitmap:async()=>({close(){}}),
+  createImageBitmap:async()=>({width:32,height:32,close(){}}),
   fetch:async (url,init)=> {
     if(!init.method)return Response.json({imageAvailable:true})
     requests.push(JSON.parse(init.body))
