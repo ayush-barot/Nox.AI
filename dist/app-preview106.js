@@ -230,6 +230,32 @@
   if(!raw||/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(raw.trim())||raw.includes('\\')||raw.includes('%'))return null
   try{const u=new URL(raw,'https://nox-local.invalid/'+path);return u.origin==='https://nox-local.invalid'&&!u.hash&&!u.search?raster.get(u.pathname.slice(1))||null:null}catch{return null}
  }
+ // Support a bounded subset of ordinary responsive photo sets. Every
+ // candidate must resolve to an existing local raster; never pass an external,
+ // data-input, query, escaped or complex candidate through to the sandbox.
+ function responsivePaths202(raw){
+  if(typeof raw!=='string'||!raw.trim()||raw.length>4096)return null;
+  const parts=raw.split(',');if(parts.length>8)return null;
+  const result=[],used=new Set();let mode='';
+  for(const part of parts){
+   const m=part.trim().match(/^([a-z0-9_.-]+(?:\/[a-z0-9_.-]+)*|\/[a-z0-9_.-]+(?:\/[a-z0-9_.-]+)*)(?:\s+([1-9]\d{0,3}w|(?:\d+(?:\.\d+)?|\.\d+)x))?$/i);
+   if(!m)return null;
+   const desc=(m[2]||'1x').toLowerCase(),kind=desc.at(-1),value=Number(desc.slice(0,-1));
+   if(!Number.isFinite(value)||kind==='w'&&(value<1||value>4096)||kind==='x'&&(value<.5||value>4)||mode&&mode!==kind||used.has(value))return null;
+   mode=kind;used.add(value);result.push({path:m[1],desc})
+  }
+  return result
+ }
+ function responsiveSet202(path,raw,rasterMap,budget){
+  const candidates=responsivePaths202(raw);if(!candidates)return null;
+  const result=[];let chars=0;
+  for(const candidate of candidates){
+   const url=photoUrl140(path,candidate.path,rasterMap);if(!url||!/^data:image\/(?:png|jpeg|webp);base64,/i.test(url))return null;
+   chars+=url.length;result.push(url+' '+candidate.desc)
+  }
+  if(budget.count+result.length>24||budget.chars+chars>4000000)return null;
+  budget.count+=result.length;budget.chars+=chars;return result
+ }
  function renderHtml(path,hash,nonce,staticAudit=false,sourceMap=files,rasterMap=photos140){
   const t=document.createElement('template');t.innerHTML=sourceMap.get(path)
   const root=t.content,deferred=[],linkedStyles=new WeakSet(),assetBudget={bytes:600000,count:24},scriptMarkers185=[];let linked=0,skipped=0
@@ -248,16 +274,40 @@
   root.append(...deferred)
   for(const style of root.querySelectorAll('style'))if(!linkedStyles.has(style)){const assets=cssAssets139(path,style.textContent,sourceMap,assetBudget,rasterMap);style.textContent=assets.text;linked+=assets.linked}
   for(const node of root.querySelectorAll('[style]')){const assets=cssAssets139(path,node.getAttribute('style'),sourceMap,assetBudget,rasterMap);if(assets.linked){node.setAttribute('style',assets.text);linked+=assets.linked}}
-  for(const node of root.querySelectorAll('base,meta[http-equiv],iframe,frame,object,embed,portal,link,script[type=module],audio,video,source,track')){
+  for(const node of root.querySelectorAll('base,meta[http-equiv],iframe,frame,object,embed,portal,link,script[type=module],audio,video,track')){
    node.remove();skipped++
   }
-  const photoReport190={issues:0,rows:[]};let imageIndex190=0;
+  const photoReport190={issues:0,rows:[]},responsiveBudget202={chars:0,count:0};let imageIndex190=0;
   function imageNote190(reason){photoReport190.issues++;if(photoReport190.rows.length<40)photoReport190.rows.push({index:imageIndex190,reason})}
+  function rewriteResponsive202(node,raw){
+   const set=responsiveSet202(path,raw,rasterMap,responsiveBudget202);
+   if(!set)return false;
+   node.setAttribute('srcset',set.join(', '));linked+=set.length;
+   const sizes=node.getAttribute('sizes');if(sizes&&(sizes.length>512||/[<>{}]|url\s*\(/i.test(sizes)))node.removeAttribute('sizes');
+   return true
+  }
+  // Remove non-picture sources and associate each remaining source with its
+  // following fallback img. Malformed or unsupported sets are removed entirely.
+  for(const source of root.querySelectorAll('source'))if(source.parentElement?.tagName!=='PICTURE'){source.remove();skipped++}
+  const seenPictures202=new WeakSet();
   for(const img of root.querySelectorAll('img')){
    imageIndex190++;
-   const src=img.getAttribute('src')||'',srcset=img.hasAttribute('srcset');img.removeAttribute('srcset')
-   if(img.closest('picture'))imageNote190('Responsive picture: this offline preview uses the fallback src only. Review all alternate picture sources manually.')
-   if(srcset)imageNote190('Responsive srcset ignored in this local preview; only supported src fallback is used.')
+   const src=img.getAttribute('src')||'',srcset=img.getAttribute('srcset');
+   const picture=img.parentElement?.tagName==='PICTURE'?img.parentElement:null;
+   if(picture&&!seenPictures202.has(picture)){
+    seenPictures202.add(picture);
+    for(const source of [...picture.children].filter(n=>n.tagName==='SOURCE')){
+     const type=source.getAttribute('type')||'',media=source.getAttribute('media')||'';
+     // Only preceding direct picture sources have normal browser semantics.
+     if(!(source.compareDocumentPosition(img)&Node.DOCUMENT_POSITION_FOLLOWING)||type&&!/^image\/(?:png|jpeg|webp)$/i.test(type)||media.length>512||!rewriteResponsive202(source,source.getAttribute('srcset'))){
+      source.remove();skipped++;imageNote190('Responsive picture source ignored: only bounded, fully available local raster sets are supported. Fallback is retained.');continue;
+     }
+     source.removeAttribute('src');
+    }
+   }
+   if(srcset!==null&&!rewriteResponsive202(img,srcset)){
+    img.removeAttribute('srcset');skipped++;imageNote190('Responsive srcset ignored: only bounded, fully available local raster sets are supported. Fallback is retained.')
+   }
    const local=resolve(path,src,sourceMap),raster=photoUrl140(path,src,rasterMap)
    if(raster){img.setAttribute('src',raster);linked++}
    else if(local&&/\.svg$/i.test(local.path)&&!local.hash){img.setAttribute('src','data:image/svg+xml,'+encodeURIComponent(sourceMap.get(local.path)));linked++}
@@ -269,6 +319,7 @@
     if(src)skipped++;img.removeAttribute('src')
    }
   }
+  for(const source of root.querySelectorAll('picture>source'))if(!seenPictures202.has(source.parentElement)){source.remove();skipped++}
   for(const a of root.querySelectorAll('a,area')){
    const raw=(a.getAttribute('href')||'').trim()
    a.removeAttribute('target');a.removeAttribute('ping');a.removeAttribute('download')
@@ -1144,5 +1195,5 @@
  }
  import111.addEventListener('close',()=>{if(!import111.open){resetImport111('');importOwner111=null;flat111.value='';folder111.value='';zip111.value='';name111.value=''}})
  new MutationObserver(()=>{if(import111.open&&importOwner111!==active)import111.close()}).observe(document.getElementById('thread'),{childList:true})
- window.NoxApp106={generatedFiles156,measureStatic150,photos,photoZip140,openPhotos140,openPlacement143,imageTargets143,cssPhotoTargets144,finishRevisionPhotos142,cssAssets139,open,working,persist107,restore107,validate:validEntries,edit,isRevision,revisionRequest,revisionResult,repairCandidates109,reviewRepair109,importOpen111}
+ window.NoxApp106={responsivePaths202,generatedFiles156,measureStatic150,photos,photoZip140,openPhotos140,openPlacement143,imageTargets143,cssPhotoTargets144,finishRevisionPhotos142,cssAssets139,open,working,persist107,restore107,validate:validEntries,edit,isRevision,revisionRequest,revisionResult,repairCandidates109,reviewRepair109,importOpen111}
 })()

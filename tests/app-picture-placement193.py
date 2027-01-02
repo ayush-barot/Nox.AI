@@ -1,4 +1,4 @@
-"""Responsive picture sets are manual-only; ordinary export preserves source selection."""
+"""Responsive picture placement remains manual; preview/export preserve supported source selection."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
 from PIL import Image
@@ -40,7 +40,7 @@ with sync_playwright() as p:
   photo.get_by_label('Choose project photos').set_input_files([{'name':'wide.png','mimeType':'image/png','buffer':red},{'name':'fallback.png','mimeType':'image/png','buffer':blue},{'name':'ordinary.png','mimeType':'image/png','buffer':green}])
   expect(photo.get_by_role('status')).to_contain_text('Photos ready');photo.get_by_role('button',name='Save project photos').click();expect(photo).to_be_hidden()
   card.get_by_role('button',name='Check app project').click();check=page.locator('#appChecks121');check.get_by_role('button',name='Image asset review').click()
-  review=page.locator('#appAssetReview145');expect(review).to_contain_text('alternate responsive sources not checked; review manually')
+  review=page.locator('#appAssetReview145');expect(review).to_contain_text('responsive placement: review manually')
   picrow=review.locator('.appCheckResults121 section').filter(has_text='picture-missing.png')
   expect(picrow).to_be_visible();assert picrow.get_by_role('button',name='Review placing local photo').count()==0
   plain=review.locator('.appCheckResults121 section').filter(has_text='long-product-photo-name')
@@ -57,9 +57,11 @@ with sync_playwright() as p:
   card.get_by_role('button',name='Save project draft').click()
   card.get_by_role('button',name='Preview app').click();expect(preview).to_be_visible()
   preview.get_by_label('App preview viewport').select_option('desktop')
-  readiness=preview.locator('#appPhotoReadiness190');readiness.locator('summary').click();expect(readiness).to_contain_text('Responsive picture: this offline preview uses the fallback src only')
+  readiness=preview.locator('#appPhotoReadiness190');readiness.locator('summary').click();expect(readiness).to_contain_text('Referenced local image is unavailable')
   frame=page.frame_locator('#appPreview106 iframe')
-  assert frame.locator('#responsive').evaluate('(im)=>im.currentSrc')=='data:image/png;base64,'+base64.b64encode(blue).decode()
+  expect(frame.locator('#responsive')).to_be_visible();assert frame.locator('#responsive').evaluate('(im)=>im.currentSrc')=='data:image/png;base64,'+base64.b64encode(red).decode()
+  preview.get_by_label('App preview viewport').select_option('phone')
+  expect(frame.locator('#responsive')).to_be_visible();assert frame.locator('#responsive').evaluate('(im)=>im.currentSrc')=='data:image/png;base64,'+base64.b64encode(blue).decode()
   preview.get_by_role('button',name='Close app preview').click()
   with page.expect_download() as dl:card.get_by_role('button',name='Download project ZIP').click()
   with zipfile.ZipFile(dl.value.path()) as z:export={n:z.read(n) for n in z.namelist()}
@@ -80,6 +82,6 @@ with sync_playwright() as p:
   assert Image.open(io.BytesIO(normal.locator('#ordinary').screenshot())).convert('RGB').getpixel((20,15))[1]>230
   normal.close()
   assert len(posts)==1 and not external and not [e for e in errors if 'Service worker is disabled' not in e],errors
-  print(width,height,'PASS manual-only responsive sets, ordinary exact placement, full-width dialog no horizontal overflow, actual ZIP wide/fallback preserved and selected by normal browser')
+  print(width,height,'PASS manual-only responsive placement, responsive preview source selection, exact ordinary placement and ZIP, no overflow')
   page.close()
  b.close()

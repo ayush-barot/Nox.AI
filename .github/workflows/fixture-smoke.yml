@@ -244,3 +244,5 @@ jobs:
         run: python tests/image-consent-scope200.py
       - name: Verify explicit Hindi and Hinglish shared-scene image merge
         run: python tests/image-hinglish-merge201.py
+      - name: Verify bounded responsive picture and srcset preview using local photos
+        run: python tests/app-responsive-photo202.py

@@ -21,7 +21,7 @@
  const assetButton=button('Image asset review',showAssets145,D)
  const assetPanel=el('section','',D);assetPanel.id='appAssetReview145';assetPanel.hidden=true
  el('h3','Image asset review',assetPanel)
- el('p','Checks HTML image src and simple single URL background declarations in CSS files and inline styles. No network or execution. Unreferenced photos may still be used dynamically, by srcset, complex backgrounds or other code; never delete automatically.',assetPanel)
+ el('p','Checks HTML image src, bounded responsive local candidates and simple single URL CSS backgrounds. Responsive sets require manual source placement. Existence is not proof of preview loading. No network or execution. Unreferenced photos may still be used dynamically or by unsupported source sets or complex CSS; never delete automatically.',assetPanel)
  const assetStatus=el('p','',assetPanel);assetStatus.setAttribute('aria-live','polite')
  const assetFilter=el('select','',assetPanel);assetFilter.setAttribute('aria-label','Image review category')
  const assetRows=el('div','',assetPanel);assetRows.className='appCheckResults121'
@@ -97,7 +97,7 @@
    for(const img of root.querySelectorAll('img')){
     const raw=(img.getAttribute('src')||'').trim()
     if(!img.hasAttribute('alt'))add(page,'Issue','Image missing alt attribute.')
-    if(img.hasAttribute('srcset'))add(page,'Preview limit','Responsive srcset is removed by local preview.')
+    if(img.hasAttribute('srcset'))add(page,'Preview limit','Responsive srcset is supported only for bounded sets of available local raster photos; unsupported sets fall back to src.')
     if(/^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(raw)){checked++;continue}
     asset(page,raw,'Image',p=>/\.svg$/i.test(p)||mediaPaths.has(p))
    }
@@ -111,7 +111,7 @@
   const supported191=[...NoxApp106.imageTargets143(entries),...NoxApp106.cssPhotoTargets144(entries)].slice(0,80);
   const exact191=(t)=>supported191.some(x=>x.path===t.path&&x.from===t.from&&x.to===t.to&&(x.kind||'html')===(t.kind||'html'))?{path:t.path,from:t.from,to:t.to,kind:t.kind||'html'}:null;
   const add=(kind,path,description,target=null)=>{rows.push({kind,path,description,...(target&&['Missing','External','Unsupported'].includes(kind)?{placement191:target}:{})})}
-  function ref(path,raw,where,target=null){
+  function ref(path,raw,where,target=null,rasterOnly=false){
    if(checked>=limit){capped=true;return}
    checked++;raw=String(raw||'').trim()
    if(/^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(raw)){counts.Embedded++;add('Embedded',path,where+' uses an embedded raster image; bytes not displayed.');return}
@@ -121,12 +121,22 @@
    try{
     const u=new URL(raw,'https://nox-local.invalid/'+path),resolved=u.pathname.slice(1)
     if(u.origin!=='https://nox-local.invalid'||u.search||u.hash){counts.Unsupported++;add('Unsupported',path,where+' has query/fragment or an unsupported path; not verified.',target);return}
-    if(localPhotos.has(resolved)||/\.svg$/i.test(resolved)&&files.has(resolved)){
+    if(localPhotos.has(resolved)||!rasterOnly&&/\.svg$/i.test(resolved)&&files.has(resolved)){
      counts.Found++;seen.add(resolved);add('Found',path,where+' → '+resolved);return
     }
-    if(files.has(resolved)){counts.Unsupported++;add('Unsupported',path,where+' points to a non-image project file: '+resolved,target);return}
+    if(files.has(resolved)){counts.Unsupported++;add('Unsupported',path,where+(rasterOnly?' requires a saved raster photo: ':' points to a non-image project file: ')+resolved,target);return}
     counts.Missing++;add('Missing',path,where+' → '+resolved.slice(0,180),target)
    }catch{counts.Unsupported++;add('Unsupported',path,where+' has an invalid URL.',target)}
+  }
+  function responsive(path,raw,where){
+   if(checked>=limit){capped=true;return}
+   const candidates=NoxApp106.responsivePaths202(raw);
+   if(!candidates){
+    checked++;
+    const kind=/(?:^|[\s,])(?:https?:|\/\/)/i.test(String(raw||''))?'External':'Unsupported';
+    counts[kind]++;add(kind,path,where+' has unsupported, complex or external candidates; preview falls back to another source. Review manually; URLs not displayed.');return
+   }
+   for(const c of candidates)ref(path,c.path,where+' '+c.desc,null,true)
   }
   function css(path,source,where){
    const targets=NoxApp106.cssPhotoTargets144([[path.replace(/\.html$/i,'.css'),source]])
@@ -141,8 +151,10 @@
    for(const im of htmlImages){const raw=im.getAttribute('src');counts191.set(raw,(counts191.get(raw)||0)+1)}
    for(const im of htmlImages){
     const raw=im.getAttribute('src'),picture193=!!im.closest('picture'),matches=raw!==null&&!picture193&&!im.hasAttribute('srcset')&&counts191.get(raw)===1?supported191.filter(x=>!x.kind&&x.path===path&&x.value===raw):[];
-    ref(path,raw,picture193?'HTML picture fallback (alternate responsive sources not checked; review manually)':'HTML image',matches.length===1?exact191(matches[0]):null)
+    ref(path,raw,picture193?'HTML picture fallback (responsive placement: review manually)':'HTML image',matches.length===1?exact191(matches[0]):null)
+    if(im.hasAttribute('srcset'))responsive(path,im.getAttribute('srcset'),'HTML responsive img candidate')
    }
+   for(const node of t.content.querySelectorAll('picture>source[srcset]'))if(node.parentElement?.querySelector(':scope > img'))responsive(path,node.getAttribute('srcset'),'HTML picture source candidate')
    for(const st of t.content.querySelectorAll('style'))css(path,st.textContent,'Inline CSS background')
    for(const st of t.content.querySelectorAll('[style]'))css(path,'x{'+st.getAttribute('style')+'}','Style attribute background')
   }
