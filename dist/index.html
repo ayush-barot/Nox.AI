@@ -3204,7 +3204,7 @@ window.Nox41=(()=>{
   return ''
  }
  const instructions={
-  app:'Produce a functional multi-file web application. Output ONLY a valid JSON object mapping unique relative filenames to complete file contents as strings, no Markdown. Never repeat filename keys or use paths differing only by letter case. No dependencies directories, apparent credentials, or invented access tokens. Include index.html, styles.css and app.js linked together with relative paths and optionally more files. Use only local assets. Keep all files concise, under 2000 tokens combined. Use normal JSON escaping exactly once: file values must decode to ordinary source, not literal backslash-n line breaks or backslash-quoted HTML attributes. Prefer compact one-line source strings when practical. No commentary.',
+  app:'Produce a functional multi-file web application. Output ONLY a valid JSON object mapping unique relative filenames to complete file contents as strings, no Markdown. Never repeat filename keys or use paths differing only by letter case. No dependencies directories, apparent credentials, or invented access tokens. Include index.html, styles.css and app.js linked together with relative paths and optionally more files. Use only local assets. Make the layout mobile-first: include viewport meta, box-sizing:border-box, fluid containers and images with max-width:100%, flex/grid children with min-width:0, readable touch controls and visible focus. No horizontal overflow or fixed desktop-only widths. Keep all files concise, under 2000 tokens combined. Use normal JSON escaping exactly once: file values must decode to ordinary source, not literal backslash-n line breaks or backslash-quoted HTML attributes. Prefer compact one-line source strings when practical. No commentary.',
   xlsx:'Output ONLY a JSON array of rows for a spreadsheet including a header. Each row is an array of strings or numbers. For totals use =SUM(B2:B4) style formulas with correct coordinates. Limit to 80 rows and 20 columns. The interface downloads an actual XLSX. Never invent user data. No Markdown.',
   pptx:'Output ONLY a JSON array of slides, each an object with title (string) and bullets (short string array), up to 10 slides. The interface will create the PowerPoint. No Markdown.',
   docx:'Never invent metrics, events or results. Mark unknowns as placeholders. Write the complete Word document body directly, with headings and paragraphs. No file disclaimers or code. The interface will create the document.',
@@ -3212,10 +3212,19 @@ window.Nox41=(()=>{
  }
  function guide(q){
   const kind=intent(q)
-  if(kind==='app'&&/full[- ]?stack|backend|persist|database|save data|cloud storage/i.test(q)&&!/vercel|serverless|express|node\.js/i.test(q))return instructions.app+' For the built-in Nox backend output only index.html, styles.css, and app.js. Use a classic script at the end of body. Load JSON with await fetch("/api/data") then await response.json(). The initial value is {}. Save the entire current JSON object via await fetch("/api/data",{method:"PUT",body:JSON.stringify(state)}). Check response.ok and display errors. Use no localStorage, external resources, frameworks or server files. Limit data to 32 KB.'
-  if(kind==='app'&&/full[- ]?stack|backend|serverless/i.test(q))return instructions.app+' Include a Vercel Node.js handler at api/data.js exporting a default request handler and wire the frontend to it with fetch. Validate inputs. No shell commands, credentials or external packages. Do not claim persistence without a real database.'
-  return instructions[kind]||''
+  if(kind!=='app')return instructions[kind]||''
+  // No-backend/offline intent must defeat keyword-only backend routing.
+  const text=String(q||'').toLowerCase()
+  const denied=/(?:\b(?:no|without|avoid|exclude|skip|disable)\s+(?:(?:a|an|any|the|real)\s+)*(?:back[- ]?end|server[- ]?side|serverless|servers?|network(?: requests?)?|apis?(?: calls?)?)\b|\b(?:do not|don't|dont|never)\s+(?:use|add|include|build|create|implement|require|need|call|connect to)\s+(?:(?:a|an|any|the|real)\s+)*(?:back[- ]?end|server[- ]?side|serverless|servers?|network|apis?(?: calls?)?)\b|\b(?:back[- ]?end|serverless)\s+(?:mat|nahi|nhi|nahin)\b|\b(?:front[- ]?end|client[- ]?side|local)[- ]only\b|\bonly (?:front[- ]?end|client[- ]?side)\b)/i.test(text)
+  const positive=text.replace(/\b(?:no|without|avoid|exclude|skip|(?:do not|don't|dont|never)\s+(?:use|add|include|require))\s+(?:(?:a|an|any|the)\s+)?(?:database|cloud storage|persistence|persistent storage)(?:\s*(?:,|or|and)\s*(?:database|cloud storage|persistence|persistent storage))*\b/g,' ').replace(/\b(?:database|cloud storage|persistence)\s+(?:mat|nahi|nhi|nahin)\b/g,' ')
+  const explicitBackend=/\b(?:full[- ]?stack|back[- ]?end|serverless|server[- ]?side)\b/i.test(positive),wantBackend=explicitBackend||/\b(?:persist(?:ence|ent)?|database|save data|cloud storage)\b/i.test(positive)&&!/\b(?:offline|local[- ]only|static|client[- ]side|localStorage|local storage|IndexedDB|browser storage|in-memory)\b/i.test(text)
+  if(!denied&&wantBackend){
+   if(!/vercel|serverless|express|node\.js/i.test(positive))return instructions.app+' For the built-in Nox backend output only index.html, styles.css, and app.js. Use a classic script at the end of body. Load JSON with await fetch("/api/data") then await response.json(). The initial value is {}. Save the entire current JSON object via await fetch("/api/data",{method:"PUT",body:JSON.stringify(state)}). Check response.ok and display errors. Use no localStorage, external resources, frameworks or server files. Limit data to 32 KB. The isolated local preview has no backend; demonstrate safe in-memory fallback and label unavailable persistence honestly.'
+   if(explicitBackend)return instructions.app+' Include a Vercel Node.js handler at api/data.js exporting a default request handler and wire the frontend to it with fetch. Validate inputs. No shell commands, credentials or external packages. Do not claim persistence without a real database. The local preview cannot run the backend.'
+  }
+  return instructions.app+' Build a self-contained local frontend with working in-memory interactions. Do not call fetch, XMLHttpRequest, WebSocket or any backend endpoint. No server files, remote assets or fake persistence. If local persistent storage is explicitly requested for the exported app, use guarded browser storage with an in-memory fallback; the isolated preview has no persistent storage.'
  }
+
  const parse=text=>JSON.parse(text.trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,''))
  const xml=v=>String(v).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
  const office='http://schemas.openxmlformats.org/officeDocument/2006/relationships'
@@ -3887,7 +3896,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='194',account=$('account')
+ const build='195',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)
