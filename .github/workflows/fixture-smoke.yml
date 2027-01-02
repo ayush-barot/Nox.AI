@@ -202,3 +202,5 @@ jobs:
         run: python tests/image-prompt179.py
       - name: Verify isolated app runtime observations and event bounds
         run: python tests/app-runtime180.py
+      - name: Verify website photo source intent and unique revision asset carry-over
+        run: python tests/site-photo-intent182.py

@@ -44,7 +44,7 @@ with sync_playwright() as p:
   page.route('**/*',route)
   page.goto('https://nox.devs.surf/')
   page.evaluate("cloudAccess=true;cloudConsent=true;cloudMode=true;imageConsent35=true;select24('storm',false);document.querySelectorAll('dialog[open]').forEach(d=>d.close())")
-  page.locator('#q').fill('Build a premium chai website with realistic photos.');page.locator('#q').press('Enter')
+  page.locator('#q').fill('Build a premium chai website with AI-generated realistic photos.');page.locator('#q').press('Enter')
   surface=page.locator('#workSurface61');expect(surface).to_be_visible()
   expect(surface.locator('.workStatus61')).to_contain_text('1 / 2 photos ready',timeout=15000)
   assert len(assets)==1 and 'masala chai' in assets[0]['prompt'] and assets[0]['references']==[]

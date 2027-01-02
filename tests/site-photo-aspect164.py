@@ -44,7 +44,7 @@ with sync_playwright() as p:
   page.route('**/*',route)
   page.goto('https://nox.devs.surf/')
   page.evaluate("cloudAccess=true;cloudConsent=true;cloudMode=true;imageConsent35=true;select24('storm',false);document.querySelectorAll('dialog[open]').forEach(d=>d.close())")
-  page.locator('#q').fill('Build a premium chai website with realistic photos.');page.locator('#q').press('Enter')
+  page.locator('#q').fill('Build a premium chai website with AI-generated realistic photos.');page.locator('#q').press('Enter')
   surface=page.locator('#workSurface61');expect(surface).to_be_visible()
   expect(surface.locator('.workStatus61')).to_contain_text('1 / 3 photos ready',timeout=15000)
   old=page.evaluate("active.at(-1).sitePhotos75[0].id")
@@ -100,7 +100,7 @@ with sync_playwright() as p:
   if not page.get_by_role('button',name='Open preview',exact=True).is_visible():
    sidebar=page.get_by_role('button',name='Open sidebar')
    if sidebar.is_visible():sidebar.click()
-   page.get_by_role('button',name='Build a premium chai website with realistic photos.',exact=True).click()
+   page.get_by_role('button',name='Build a premium chai website with AI-generated realistic photos.',exact=True).click()
   page.get_by_role('button',name='Open preview',exact=True).click()
   expect(surface.locator('.workStatus61')).to_contain_text('3 / 3 photos ready')
   assert not [e for e in errors if e!="Failed to read the 'serviceWorker' property from 'Navigator': Service worker is disabled because the context is sandboxed and lacks the 'allow-same-origin' flag."],errors

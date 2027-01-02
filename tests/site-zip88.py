@@ -36,7 +36,7 @@ with sync_playwright() as p:
   page.route('**/*',route)
   page.goto('https://nox.devs.surf/')
   page.evaluate("cloudAccess=true;cloudConsent=true;cloudMode=true;imageConsent35=true;select24('storm',false);document.querySelectorAll('dialog[open]').forEach(d=>d.close())")
-  page.locator('#q').fill('Build a premium chai website with realistic photos.');page.locator('#q').press('Enter')
+  page.locator('#q').fill('Build a premium chai website with AI-generated realistic photos.');page.locator('#q').press('Enter')
   surface=page.locator('#workSurface61');expect(surface).to_be_visible()
   expect(surface.locator('.workStatus61')).to_contain_text('1 / 2 photos ready',timeout=15000)
   assert len(assets)==1 and 'masala chai' in assets[0]['prompt'] and assets[0]['references']==[]
@@ -61,7 +61,7 @@ with sync_playwright() as p:
   result=Path(dl.value.path()).read_text();assert result.count('data:image/jpeg;base64,')==2 and 'example.invalid' not in result
   assert page.evaluate("Object.keys(active.at(-1).sitePhotos75).length===2")
   with page.expect_download() as zip_dl:surface.get_by_role('button',name='Project ZIP',exact=True).click()
-  expect(surface.locator('.workStatus61')).to_contain_text('Project ZIP downloaded')
+  expect(surface.locator('.workStatus61')).to_contain_text('Project ZIP download requested')
   with zipfile.ZipFile(zip_dl.value.path()) as archive, tempfile.TemporaryDirectory() as folder:
    assert archive.testzip() is None
    names=archive.namelist();assert 'index.html' in names and 'README.txt' in names
