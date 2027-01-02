@@ -212,3 +212,5 @@ jobs:
         run: python tests/image-response186.py
       - name: Verify local image decoding fallback and saved comparisons
         run: python tests/image-decode187.py
+      - name: Verify exact numbered photo context and missing input guard
+        run: python tests/image-ordinal188.py

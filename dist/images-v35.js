@@ -118,7 +118,8 @@ function imageIntent35(query,attachedOverride=null){
  const referenceAmbiguous=edit&&targets.length>1,referenceOrdinal=edit&&targets.length===1?targets[0]:null;
 
 
- const explicitReference=referenceOrdinal!==null||referenceAmbiguous||!freshPhoto&&(direct&&/^(?:edit|recolou?r|restyle|replace|remove|change|variations?|extend|expand|upscale)\b/i.test(command)||namedReference&&edit);
+ const variationReference=namedReference&&/\b(?:variations?|variants?|versions?)\b/i.test(command);
+ const explicitReference=referenceOrdinal!==null||referenceAmbiguous||!freshPhoto&&(variationReference||direct&&/^(?:edit|recolou?r|restyle|replace|remove|change|variations?|extend|expand|upscale)\b/i.test(command)||namedReference&&edit);
  const reuse=explicitReference||recent&&!freshPhoto&&(edit&&refers||/^(?:variations?|extend|expand)\b/i.test(command));
  const transform=transformIntent39(command);
  if(referenceAmbiguous)return {op:'edit',prompt:command,count:1,referenceAmbiguous:true};
@@ -282,7 +283,10 @@ function recentPhotos40(){
 }
 function lastImageResult169(){for(const m of [...active].reverse())if(m.role==='assistant'&&(m.imageIds?.length||m.imageId))return m.imageIds?.length?m.imageIds:[m.imageId];return []}
 async function latestRefs35(request){
- if(imageRefs35.length)return request?.referenceOrdinal&&imageRefs35.length>1?[imageRefs35[request.referenceOrdinal-1]].filter(Boolean):imageRefs35.slice();const ids=request?.referenceOrdinal?[lastImageResult169()[request.referenceOrdinal-1]].filter(Boolean):recentPhotos40();const list=[];for(const id of ids.slice(0,4)){const blob=await imageGet32(id);if(blob instanceof Blob)list.push({blob,id,name:'Previous image'})}return list
+ if(imageRefs35.length)return request?.referenceOrdinal?[imageRefs35[request.referenceOrdinal-1]].filter(Boolean):imageRefs35.slice();
+ const ids=request?.referenceOrdinal?[lastImageResult169()[request.referenceOrdinal-1]].filter(Boolean):recentPhotos40(),list=[];
+ for(const id of ids.slice(0,4)){const blob=await imageGet32(id);if(!(blob instanceof Blob))throw Error('A selected original photo is missing on this device. No image request was sent. Reattach the intended photo or restore it first.');list.push({blob,id,name:'Previous image'})}
+ return list
 }
 function imageLoader35(label){
  const box=add('div','');box.className='img32';box.setAttribute('role','status');add('div',label,box).className='img32-title';const frame=add('div','',box);frame.className='img32-frame';for(const cls of ['img32-field','img32-glow','img32-glow'])add('div','',frame).className=cls;
@@ -564,6 +568,7 @@ function remainingImagePlan174(m){
  if(!plan||plan.used!==false||batch?.status!=='stopped'||!Number.isInteger(batch.notAttempted)||batch.notAttempted<1||batch.notAttempted>2||batch.notAttempted!==plan.remaining||index<1||previous?.role!=='user')return null;
  if(!['create','edit','variations','merge'].includes(plan.op)||!['square','portrait','landscape','wide','tall','match'].includes(plan.aspect)||!['square','portrait','landscape','wide','tall'].includes(plan.resolvedAspect))return null;
  if(!Array.isArray(plan.referenceIds)||plan.referenceIds.length>4||plan.referenceIds.some(id=>typeof id!=='string'||!id)||JSON.stringify(plan.referenceIds)!==JSON.stringify(previous.imageRefs||[]))return null;
+ if(plan.ordinalContext188!==undefined&&(typeof plan.ordinalContext188!=='boolean'||plan.ordinalContext188&&plan.referenceIds.length!==1))return null;
  if(plan.op==='create'&&plan.referenceIds.length||plan.op!=='create'&&!plan.referenceIds.length||plan.op==='merge'&&plan.referenceIds.length<2)return null;
  if(plan.size!==null&&!['1206,2622','1080,2340'].includes(Array.isArray(plan.size)?plan.size.join(','):''))return null;
  if(typeof m.imagePrompt!=='string'||!m.imagePrompt.trim()||m.imagePrompt.length>2048||!Array.isArray(m.imageIds)||!m.imageIds.length||m.imageIds.length+plan.remaining>batch.requested)return null;
@@ -582,7 +587,7 @@ async function continueImages174(m){
  const count=plan.remaining;
  if(!confirm('Generate only '+count+' never-attempted image'+(count===1?'':'s')+' using the original prompt and '+refs.length+' original reference(s)? The interrupted request is not replayed, and already saved images stay unchanged. Free-provider limits apply.'))return;
  const description='Continue '+count+' previously unattempted image'+(count===1?'':'s')+' from the stopped batch';
- return runImage35(description,{op:plan.op,prompt:m.imagePrompt,count,aspect:plan.aspect,size:plan.size,continuation174:{message:m,plan,refs,resolvedAspect:plan.resolvedAspect}})
+ return runImage35(description,{op:plan.op,prompt:m.imagePrompt,count,aspect:plan.aspect,size:plan.size,ordinalContext188:plan.ordinalContext188===true,continuation174:{message:m,plan,refs,resolvedAspect:plan.resolvedAspect}})
 }
 async function reserveContinuation174(c){
  if(!c||remainingImagePlan174(c.message)!==c.plan||!chats.includes(active))throw Error('This continuation is no longer available.');
@@ -703,7 +708,7 @@ async function requestImage167(payload,signal,onWait=()=>{},onAttempt=()=>{}){
 // provider limit is UTF-16 code units, not glyphs (emoji may use two units).
 function imagePromptBudget179(request,local=false,vision=false){
  const raw=typeof request?.prompt==='string'?request.prompt:'';
- const prefix=local||vision?'':(request.size?'Create a full-bleed vertical phone wallpaper. Keep the subject within the central narrow column, with uncluttered space at the top for a clock. Render only the artwork, no phone mockup, frame, UI, icons, clock or watermark. If the user gives no subject, use flowing luminous blue and teal glass ribbons on deep midnight black. ':'')+(request.op==='edit'&&request.aspect==='match'?'Preserve the reference subject, camera framing and composition except for the requested changes. ':'')+(request.op==='expand'?'Extend the original scene into the added borders; preserve the center subject. ':request.op==='variations'?'Create a distinct variation of the reference, maintaining its subject. ':request.op==='merge'?'Blend the reference images into a single coherent composition. ':'');
+ const prefix=local||vision?'':((Number.isInteger(request.referenceOrdinal)&&request.referenceOrdinal>0||request.ordinalContext188===true)?'One selected reference is supplied. Any numbered photo mentioned below refers to that selected input image, not a separate unseen image. ':'')+(request.size?'Create a full-bleed vertical phone wallpaper. Keep the subject within the central narrow column, with uncluttered space at the top for a clock. Render only the artwork, no phone mockup, frame, UI, icons, clock or watermark. If the user gives no subject, use flowing luminous blue and teal glass ribbons on deep midnight black. ':'')+(request.op==='edit'&&request.aspect==='match'?'Preserve the reference subject, camera framing and composition except for the requested changes. ':'')+(request.op==='expand'?'Extend the original scene into the added borders; preserve the center subject. ':request.op==='variations'?'Create a distinct variation of the reference, maintaining its subject. ':request.op==='merge'?'Blend the reference images into a single coherent composition. ':'');
  const limit=2048-prefix.length;
  if(!raw.trim())return {error:'Enter an image description.',limit};
  if(/[\uD800-\uDFFF]/u.test(raw))return {error:'The description contains an incomplete Unicode character. Edit it and send again. Your prompt is retained.',limit};
@@ -716,7 +721,7 @@ async function runImage35(query,request){
  if(temporary){return notice('Leave temporary chat before using image tools; results are stored in this browser.')}
  if(!Number.isInteger(request.count)||request.count<1||request.count>3)return notice('Choose 1, 2 or 3 separate images per request. Your prompt is retained.')
  if(request.referenceAmbiguous)return notice('More than one numbered photo requested. Choose one image to edit, or explicitly attach multiple photos for a merge. Your prompt is retained.')
- if(request.referenceOrdinal!==null&&request.referenceOrdinal!==undefined){const available=imageRefs35.length||lastImageResult169().length;if(!available||imageRefs35.length!==1&&(request.referenceOrdinal<1||request.referenceOrdinal>available))return notice('That numbered image is unavailable. Select the exact photo using its Edit button. Your prompt is retained.')}
+ if(request.referenceOrdinal!==null&&request.referenceOrdinal!==undefined){const available=imageRefs35.length||lastImageResult169().length;if(!available||request.referenceOrdinal<1||request.referenceOrdinal>available)return notice('That numbered image is unavailable. Select the exact photo using its Edit button. If it is already the only attachment, remove the ordinal from your prompt. Your prompt is retained.')}
  if(request.op==='edit'&&!request.continuation174&&!imageRefs35.length&&!request.referenceOrdinal&&recentPhotos40().length>1)return notice('Multiple previous images found. Tap Edit on the exact photo to use. Your prompt is retained.')
  const prepared179=imagePromptBudget179(request,local,vision);if(prepared179.error)return notice(prepared179.error);
  if(!local){
@@ -807,7 +812,7 @@ async function runImage35(query,request){
    chats=[active,...chats.filter(c=>c!==active)];persist();resetImageRefs35();render();notice('Check extracted text against the original image.')
   }else if(results.length&&(!cancelled||!local&&!vision)){
    const notAttempted174=Math.max(0,request.count-Math.max(results.length,diagnosticContext.attempts>0?diagnosticContext.index:results.length));
-   if(batchStopped&&notAttempted174>0&&['create','edit','variations','merge'].includes(request.op))nextPlan174={op:request.op,aspect:request.aspect,resolvedAspect:diagnosticContext.aspect,size:request.size||null,referenceIds:refIds.slice(),remaining:notAttempted174,used:false};
+   if(batchStopped&&notAttempted174>0&&['create','edit','variations','merge'].includes(request.op))nextPlan174={op:request.op,aspect:request.aspect,resolvedAspect:diagnosticContext.aspect,size:request.size||null,referenceIds:refIds.slice(),ordinalContext188:request.ordinalContext188===true||Number.isInteger(request.referenceOrdinal)&&request.referenceOrdinal>0,remaining:notAttempted174,used:false};
    await saveReceipt175(batchStopped?'stopped':batchFailure?'partial':'complete',notAttempted174);resetImageRefs35();render();if(results.length===request.count)notice('');else if(batchStopped)notice('Stopped · '+results.length+' of '+request.count+' images saved.')}}
   catch(e){if(!receipt175&&!resume174&&!$('q').value){$('q').value=query;$('q').oninput();if(explicit45)window.selectImage45?.()}if(receipt175)render();notice('Could not save the result locally. No further requests were sent.')}
   finally{loader?.stop();clearTimeout(timer);busy=false;inflight=null;$('stop').hidden=true;$('send').hidden=false;for(const id of ['q','attach','remove','model','tools','plus','learn','code','write','temp'])$(id).disabled=false;$('send').disabled=false}
