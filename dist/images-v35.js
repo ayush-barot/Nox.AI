@@ -105,6 +105,8 @@ function imageIntent35(query,attachedOverride=null){
  const refers=/\b(?:this|it|same|previous|last|uska|iska|iski|isko|ise|isme|ismein|usme|yeh|background|colou?r|rang|pichli|pichhli|pichle|pichhle|purani|purana)\b/i.test(q);
  const edit=/\b(?:edit|change|replace|recolou?r|restyle|remove|add|turn|make|kar\s*do|kr\s*do|karo|kro|badal|hata\w*|rakho|bana\s*do|banao)\b/i.test(q)||/\b(?:give|set|put)\b.+\b(?:background|colou?r|lighting|tone|crop)\b/i.test(q);
  const command=q.replace(/^\/image\s*/i,'');
+ const mergeSources196=/\b(?:merge|merging|combine|combining|blend|blending)\s+(?:(?:the|these|those|my|all|both|attached|selected|reference|previous|first|second|third|fourth|and|one|two|three|four|\d+)\s+){0,8}(?:photos?|images?|pictures?|pics?|references?)\b|\b(?:photos?|images?|pictures?|pics?|tasvee(?:r|rein|ren)|references?)\s+(?:ko\s+)?(?:merge|combine|blend|jod(?:o|kar)?)\b/i.test(command);
+ const mergeIntent196=mergeSources196||attached&&(/^(?:please\s+)?(?:merge|combine|blend)[.!?]?$/i.test(command)||/\b(?:merge|combine|blend)\s+(?:them|both|these|all)\b/i.test(command)||/\b(?:merged|combined|blended)\s+(?:photos?|images?|pictures?|outputs?|variations?)\s+(?:from|of)\s+(?:(?:these|those|selected|attached|both|the)\s+)*(?:photos?|images?|pictures?|references?)\b/i.test(command));
  // An explicit edit of the previous picture must not silently become a new image.
  // 'New background' and 'another flower' modify the existing image, not its identity.
  const freshPhoto=/\b(?:new|another|nayi(?: wali)?|naya(?: wala)?)\s+(?:(?:portrait|landscape|square|wide|vertical|separate|different|realistic|photorealistic|beautiful|cinematic|professional|red|blue|green|black|white|orange|yellow|purple|dark|light)\s+){0,3}(?:photos?|images?|pictures?|pics?|tasveer|artwork|wallpapers?|posters?|logos?|illustrations?)\b/i.test(command);
@@ -115,30 +117,35 @@ function imageIntent35(query,attachedOverride=null){
  const token='(?:'+Object.keys(ordinals).join('|')+'|\\d+(?:st|nd|rd|th))';
  const clauses=[...command.matchAll(new RegExp('\\b('+token+'(?:\\s*(?:,|and|aur|&)\\s*'+token+')*)\\s+(?:photos?|images?|pictures?|pics?|tasveer)\\b','gi'))];
  const targets=[...new Set(clauses.flatMap(m=>[...m[1].matchAll(new RegExp('\\b'+token+'\\b','gi'))].map(v=>ordinals[v[0].toLowerCase()]??parseInt(v[0],10))))];
- const referenceAmbiguous=edit&&targets.length>1,referenceOrdinal=edit&&targets.length===1?targets[0]:null;
+ const referenceAmbiguous=mergeIntent196?targets.length>0:edit&&targets.length>1,referenceOrdinal=!mergeIntent196&&edit&&targets.length===1?targets[0]:null;
 
 
  const variationReference=namedReference&&/\b(?:variations?|variants?|versions?)\b/i.test(command);
  const explicitReference=referenceOrdinal!==null||referenceAmbiguous||!freshPhoto&&(variationReference||direct&&/^(?:edit|recolou?r|restyle|replace|remove|change|variations?|extend|expand|upscale)\b/i.test(command)||namedReference&&edit);
  const reuse=explicitReference||recent&&!freshPhoto&&(edit&&refers||/^(?:variations?|extend|expand)\b/i.test(command));
  const transform=transformIntent39(command);
- if(referenceAmbiguous)return {op:'edit',prompt:command,count:1,referenceAmbiguous:true};
+ if(referenceAmbiguous)return {op:mergeIntent196?'merge':'edit',prompt:command,count:1,referenceAmbiguous:true};
  if(has&&transform)return {op:'transform',prompt:command,count:1,referenceOrdinal};
  let op;
- if((direct&&!attached&&!reuse)||(!attached&&create&&!reuse))op=attached?'edit':'create';
+ if(mergeIntent196&&!attached)op='merge';
+ else if((direct&&!attached&&!reuse)||(!attached&&create&&!reuse))op=attached?'edit':'create';
  else if(has||explicitReference){
   if(/(?:remove|erase|delete|hata|hatado|nikaal)\s*(?:the\s*)?(?:background|bg)|(?:background|bg)\s*(?:remove|hata|nikal)|transparent\s*(?:background|png)/i.test(q))op='remove-background';
   else if(/\b(?:animate|gif|animation)\b/i.test(q))op='animate';
   else if(/\b(?:upscale|upscaling|increase resolution|enlarge|2x|4x)\b|resolution badha/i.test(q))op='upscale';
   else if(/\b(?:collage|side.by.side|contact sheet)\b/i.test(q))op='collage';
   else if(/\b(?:extend|expand|outpaint|uncrop)\b/i.test(q)&&(attached||visual||refers||/canvas/i.test(q)))op=/\b(?:canvas|border|padding|plain|non.generative)\b/i.test(q)?'expand-canvas':'expand';
+  else if(mergeIntent196)op='merge';
   else if(/\b(?:variations?|variants?|versions?)\b/i.test(q))op='variations';
-  else if(attached&&/\b(?:merge|combine|blend|jod)\b/i.test(q))op='merge';
   else if(attached||reuse||edit&&(visual||refers||/^(?:edit|recolor|restyle|replace|remove|add|change)\b/i.test(q)&&!/\b(?:numbers?|list|text file|account|password|settings|details|paragraph|project|task|reminder|two|plus|\d+)\b/i.test(q)))op='edit';
  }
  if(!op)return null;
  // Quantity is a separate output-file request, not a subject count or ordinal.
- const n=q.match(/\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|ek|do|teen|char|chaar|paanch)\s+(?:(?:separate|different|new|realistic|photorealistic|professional|cinematic|nayi|naya|alag|portrait|landscape|square|wide|vertical)\s+){0,3}(?:images?|photos?|pics?|pictures?|tasvee(?:r|rein|ren)|variations?|versions?|variants?|wallpapers?|posters?|logos?)\b/i);
+ const ordinaryCount=q.match(/\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|ek|do|teen|char|chaar|paanch)\s+(?:(?:separate|different|new|realistic|photorealistic|professional|cinematic|nayi|naya|alag|portrait|landscape|square|wide|vertical)\s+){0,3}(?:images?|photos?|pics?|pictures?|tasvee(?:r|rein|ren)|variations?|versions?|variants?|wallpapers?|posters?|logos?)\b/i);
+ // In a merge, a bare number of photos usually describes the inputs.
+ // Count outputs only after an explicit output verb or "into" phrase.
+ const mergeCount196=q.match(/\b(?:into|output|produce|generate|create|make|return)\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten|ek|do|teen|char|chaar|paanch)\s+(?:(?:separate|different|merged|combined|blended|new|realistic|photorealistic|portrait|landscape|square|wide|vertical)\s+){0,3}(?:outputs?|images?|photos?|pics?|pictures?|tasveer|variations?|versions?|variants?)\b/i);
+ const n=op==='merge'?mergeCount196:ordinaryCount;
  const words={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,ek:1,do:2,teen:3,char:4,chaar:4,paanch:5};
  const requested=n&&!(n[1].toLowerCase()==='do'&&/\b(?:bana|bna|kar|kr|de)\s*$/i.test(q.slice(0,n.index)))?(words[n[1].toLowerCase()]??Number(n[1])):(op==='variations'?2:1);
  const count=['create','edit','variations','expand','merge'].includes(op)?requested:1;
@@ -735,7 +742,8 @@ async function runImage35(query,request){
  const local=['matte','superres','transform','remove-background','upscale','expand-canvas','collage','animate'].includes(request.op);
  if(temporary){return notice('Leave temporary chat before using image tools; results are stored in this browser.')}
  if(!Number.isInteger(request.count)||request.count<1||request.count>3)return notice('Choose 1, 2 or 3 separate images per request. Your prompt is retained.')
- if(request.referenceAmbiguous)return notice('More than one numbered photo requested. Choose one image to edit, or explicitly attach multiple photos for a merge. Your prompt is retained.')
+ if(request.referenceAmbiguous)return notice(request.op==='merge'?'Select exactly the photos to merge using attachments or Saved Images, then remove numbered references from the prompt. Your prompt is retained.':'More than one numbered photo requested. Choose one image to edit, or explicitly attach multiple photos for a merge. Your prompt is retained.')
+ if(request.op==='merge'&&!request.continuation174&&imageRefs35.length<2)return notice('Attach at least two exact photos to merge. No image request was sent; your prompt is retained.')
  if(request.referenceOrdinal!==null&&request.referenceOrdinal!==undefined){const available=imageRefs35.length||lastImageResult169().length;if(!available||request.referenceOrdinal<1||request.referenceOrdinal>available)return notice('That numbered image is unavailable. Select the exact photo using its Edit button. If it is already the only attachment, remove the ordinal from your prompt. Your prompt is retained.')}
  if(request.op==='edit'&&!request.continuation174&&!imageRefs35.length&&!request.referenceOrdinal&&recentPhotos40().length>1)return notice('Multiple previous images found. Tap Edit on the exact photo to use. Your prompt is retained.')
  const prepared179=imagePromptBudget179(request,local,vision);if(prepared179.error)return notice(prepared179.error);

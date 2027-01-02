@@ -228,3 +228,5 @@ jobs:
         run: python tests/image-partial-continue194.py
       - name: Verify offline app prompts never inject contradictory backend instructions
         run: python tests/app-backend-intent195.py
+      - name: Verify merge source counts are not misinterpreted as output batches
+        run: python tests/image-merge-count196.py
