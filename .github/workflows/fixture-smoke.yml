@@ -230,3 +230,7 @@ jobs:
         run: python tests/app-backend-intent195.py
       - name: Verify merge source counts are not misinterpreted as output batches
         run: python tests/image-merge-count196.py
+      - name: Verify defensive GitHub source credential guard
+        run: |
+          node tests/github-secret-guard197.mjs
+          python tests/github-secret-guard197.py

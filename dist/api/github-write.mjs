@@ -19,11 +19,12 @@ const repository=s=>{
  return s
 }
 const branch=s=>{
- if(typeof s!=='string'||s.length>128||!/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(s)||s.includes('..')||s.includes('//')||s.endsWith('/')||s.endsWith('.')||s.split('/').some(v=>v.startsWith('.')||v.endsWith('.lock')))throw fail('Choose a valid branch name.')
+ if(typeof s!=='string'||s.length>128||secretLike197(s)||!/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(s)||s.includes('..')||s.includes('//')||s.endsWith('/')||s.endsWith('.')||s.split('/').some(v=>v.startsWith('.')||v.endsWith('.lock')))throw fail('Choose a valid branch name.')
  return s
 }
 const path=(s,binary=false)=>{
  if(typeof s!=='string'||s.length>220||!s||s.startsWith('/')||s.includes('\\')||!/^[A-Za-z0-9_. /-]+$/.test(s)||s.split('/').some(v=>!v||v==='.'||v==='..'||v.startsWith('.')||v.trim()!==v))throw fail('Use a safe relative file path; hidden paths are excluded.')
+ if(secretLike197(s))throw fail('Potential credential in file path. Rename it before continuing.')
  if(/(?:^|\/)(?:credentials|secrets?|id_rsa|id_ed25519)(?:[._/-]|$)|\.(?:pem|key|p12|pfx|kdbx)$/i.test(s))throw fail('Secret and key paths are not supported.')
  if(binary){if(!/\.(?:jpe?g|png|webp|gif)$/i.test(s))throw fail('Choose a supported raster image path.');return s}
  if(!/\.(?:html?|css|js|mjs|cjs|tsx?|jsx|md|txt|json|py|java|sql|svg|ya?ml|toml|xml|csv)$/i.test(s))throw fail('Choose a supported text source file.')
@@ -35,7 +36,7 @@ const imageBytes=(name,content)=>{
  if(bytes.length>600000||bytes.toString('base64')!==content)throw fail('Invalid or oversized image.')
  const ext=name.split('.').at(-1).toLowerCase()
  const valid=ext==='png'?bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])):ext==='jpg'||ext==='jpeg'?bytes[0]===255&&bytes[1]===216&&bytes[2]===255:ext==='gif'?['GIF87a','GIF89a'].includes(bytes.subarray(0,6).toString()):ext==='webp'?bytes.subarray(0,4).toString()==='RIFF'&&bytes.subarray(8,12).toString()==='WEBP':false
- if(!valid||secretPattern.test(bytes.toString('latin1')))throw fail('Image signature does not match the path, or potential secret detected.')
+ if(!valid||secretLike197(bytes.toString('latin1')))throw fail('Image signature does not match the path, or potential secret detected.')
  return bytes
 }
 const fileBytes=f=>f.encoding==='base64'?imageBytes(f.path,f.content):Buffer.from(f.content)
@@ -43,14 +44,14 @@ const encodePath=s=>s.split('/').map(encodeURIComponent).join('/')
 function payload(b){
  const target=branch(b.branch),source=b.newBranch===true?branch(b.baseBranch):null,message=typeof b.message==='string'?b.message.trim():''
  if(source===target)throw fail('New branch must differ from its base.')
- if(!message||message.length>240||/[\u0000-\u001f]/.test(message))throw fail('Use a commit message of 1–240 characters on one line.')
+ if(!message||message.length>240||/[\u0000-\u001f]/.test(message)||secretLike197(message))throw fail('Use a commit message of 1–240 characters on one line, without credentials.')
  if(!Array.isArray(b.files)||!b.files.length||b.files.length>4)throw fail('Select one to four source or raster image files.')
  const files=b.files.map(f=>{
   const binary=f?.encoding==='base64',name=path(f?.path,binary),content=f?.content
   if(binary){imageBytes(name,content);return {path:name,content,encoding:'base64'}}
   if(f?.encoding!==undefined)throw fail('Unsupported file encoding.')
   if(typeof content!=='string'||!content.length||content.includes('\0')||Buffer.byteLength(content)>150000)throw fail('Each text file must be 1–150 KB. Empty files and deletions are not supported.')
-  if(/github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/i.test(content))throw fail('Potential access token or private key detected; remove it before continuing.')
+  if(secretLike197(content))throw fail('Potential access token or private key detected; remove it before continuing.')
   return {path:name,content}
  }).sort((a,b)=>a.path.localeCompare(b.path))
  if(new Set(files.map(x=>x.path)).size!==files.length||Buffer.byteLength(JSON.stringify(files.filter(f=>!f.encoding)))>260000||Buffer.byteLength(JSON.stringify(files))>2300000)throw fail('Use unique files within the 260 KB text and 2.3 MB serialized project limits.')
@@ -63,7 +64,8 @@ async function readBody(req){
  let n=0,buf='';const decoder=new TextDecoder()
  try{while(true){const {done,value}=await reader.read();if(done)break;n+=value.byteLength;if(n>max){await reader.cancel();throw fail('Request too large.',413)}buf+=decoder.decode(value,{stream:true})}buf+=decoder.decode();return JSON.parse(buf)}catch(e){if(e.status)throw e;throw fail('Invalid JSON.') }finally{reader.releaseLock()}
 }
-const secretPattern=/github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/i
+const secretPattern=/github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----|\bsk-[A-Za-z0-9_-]{25,}|\bgsk_[A-Za-z0-9_-]{30,}|\b(?:AKIA|ASIA)[A-Z0-9]{16}\b|\bAIza[A-Za-z0-9_-]{35}\b|\bxox[baprs]-[A-Za-z0-9-]{20,}|\bhf_[A-Za-z0-9]{25,}|\bxai-[A-Za-z0-9_-]{25,}/i
+const secretLike197=s=>{if(typeof s!=='string')return false;if(secretPattern.test(s))return true;return [...s.matchAll(/\b(?:OPENAI_API_KEY|GROQ_API_KEY|GEMINI_API_KEY|GOOGLE_API_KEY|CLOUDFLARE_API_TOKEN|OPENROUTER_API_KEY|AWS_SECRET_ACCESS_KEY|VERCEL_TOKEN|SUPABASE_SERVICE_ROLE_KEY|NOX_SESSION_SECRET|BLOB_READ_WRITE_TOKEN)\b["\x27]?\s*[:=]\s*["\x27]([A-Za-z0-9._~+/=-]{16,512})["\x27]/gi)].some(m=>!/^(?:your[_-]|replace[_-]|example[_-]|placeholder|dummy[_-]|fixture[_-])/i.test(m[1]))}
 function api(token,base='https://api.github.com'){
  return async (url,method='GET',data,allow404=false)=>{
   const r=await fetch(base+url,{method,headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','Content-Type':'application/json','User-Agent':'Nox GitHub workspace'},...(data?{body:JSON.stringify(data)}:{}),redirect:'error',signal:AbortSignal.timeout(12000)})
@@ -103,7 +105,7 @@ async function plan(get,repo,p){
    else{
    if(bytes.includes(0))throw fail('Existing file is binary: '+f.path,409)
    try{previous=new TextDecoder('utf-8',{fatal:true}).decode(bytes)}catch{throw fail('Existing file is not UTF-8 text: '+f.path,409)}
-   if(/github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/i.test(previous))throw fail('Existing file may contain secrets. Use GitHub directly to review it.',409)
+   if(secretLike197(previous))throw fail('Existing file may contain secrets. Use GitHub directly to review it.',409)
    }
   }
   if(previous===f.content)continue
@@ -115,7 +117,7 @@ async function plan(get,repo,p){
 function prPayload(b){
  const headBranch=branch(b.headBranch),baseBranch=branch(b.baseBranch),title=typeof b.title==='string'?b.title.trim():'',body=typeof b.body==='string'?b.body.trim():''
  if(headBranch===baseBranch)throw fail('Choose distinct source and destination branches.')
- if(!title||title.length>200||/[\u0000-\u001f]/.test(title)||body.length>6000||body.includes('\0')||secretPattern.test(title+'\n'+body))throw fail('Use a title of 1–200 characters and body up to 6000 characters, without secrets.')
+ if(!title||title.length>200||/[\u0000-\u001f]/.test(title)||body.length>6000||body.includes('\0')||secretLike197(title+'\n'+body))throw fail('Use a title of 1–200 characters and body up to 6000 characters, without secrets.')
  return {headBranch,baseBranch,title,body,draft:b.draft===true}
 }
 async function comparePR(get,repo,p){
@@ -159,7 +161,7 @@ export default {async fetch(req){
    const selected=branch(b.branch)
    if(b.op==='browseFiles'){
     const filter=typeof b.filter==='string'?b.filter.trim().toLowerCase():''
-    if(filter.length>120||/[\u0000-\u001f]/.test(filter))throw fail('Use a short path filter.')
+    if(filter.length>120||/[\u0000-\u001f]/.test(filter)||secretLike197(filter))throw fail('Use a short path filter.')
     const expected=await head(get,session.repo,selected),commit=await get('/repos/'+session.repo+'/git/commits/'+expected)
     if(!sha(commit?.tree?.sha))throw fail('Cannot read branch tree.',409)
     const tree=await get('/repos/'+session.repo+'/git/trees/'+commit.tree.sha+'?recursive=1')
@@ -179,7 +181,7 @@ export default {async fetch(req){
    const bytes=Buffer.from(blob.content,'base64')
    if(blobHash(bytes)!==selectedFile.sha||bytes.length!==selectedFile.size||bytes.length>150000||bytes.includes(0))throw fail('Selected source is binary, too large or failed verification.',409)
    let content;try{content=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes)}catch{throw fail('Selected source is not UTF-8 text.',409)}
-   if(secretPattern.test(content))throw fail('Selected file may contain a secret. Inspect it directly in GitHub.',409)
+   if(secretLike197(content))throw fail('Selected file may contain a secret. Inspect it directly in GitHub.',409)
    return reply({path:filename,content,sha:selectedFile.sha,expected:selectedFile.expected})
   }
   if(b.op==='reviewPR'||b.op==='createPR'){

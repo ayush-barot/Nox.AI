@@ -59,12 +59,13 @@
    const pending=[],seen=new Set(filled.map(r=>r.name.value.trim()))
    for(const file of selected){
     const name=file.name
+    if(secretLike96(name))throw Error('Potential credential in a filename. Rename it first.')
     if(!/^[A-Za-z0-9][A-Za-z0-9_. -]*\.(?:html?|css|js|mjs|cjs|tsx?|jsx|md|txt|json|py|java|sql|svg|ya?ml|toml|xml|csv)$/i.test(name)||name.length>220||/^(?:credentials|secrets?|id_rsa|id_ed25519)(?:[._-]|$)/i.test(name))throw Error('Unsupported or sensitive filename: '+name)
     if(seen.has(name))throw Error('Duplicate destination path: '+name)
     if(file.size<1||file.size>150000)throw Error('Each file must be 1–150 KB: '+name)
     let content
     try{content=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await file.arrayBuffer()).replace(/\r\n?/g,'\n')}catch{throw Error('Not valid UTF-8 text: '+name)}
-    if(content.includes('\0')||/github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/i.test(content))throw Error('Binary content or potential secret detected: '+name)
+    if(content.includes('\0')||secretLike96(content))throw Error('Binary content or potential secret detected: '+name)
     seen.add(name);pending.push({path:name,content})
    }
    const combined=[...filled.map(r=>({path:r.name.value.trim(),content:r.text.value})),...pending]
@@ -115,7 +116,8 @@
  }
  function lock(value){busy82=value;for(const b of [connect,disconnect,reviewButton,reviewPRButton,addFile,closeButton,browseButton,aiDraft,aiStage])b.disabled=value||(b===addFile&&rows.length>=4);for(const x of [repo,token,target,message,newBranch,branchSource,importer,browseFilter,aiGoal,prHead,prBase,prTitle,prBody,prDraft,...rows.flatMap(r=>[r.name,r.text])])x.disabled=value}
  const safeAIPath97=s=>s.length<=220&&/^[A-Za-z0-9_. /-]+$/.test(s)&&!s.split('/').some(v=>!v||v.startsWith('.')||v.trim()!==v)&&!/(?:^|\/)(?:credentials|secrets?|id_rsa|id_ed25519)(?:[._/-]|$)/i.test(s)&&/\.(?:html?|css|js|mjs|cjs|tsx?|jsx|md|txt|json|py|java|sql|svg|ya?ml|toml|xml|csv)$/i.test(s)
- const secretLike96=s=>/github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/i.test(s)
+ const secretPattern197=/github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----|\bsk-[A-Za-z0-9_-]{25,}|\bgsk_[A-Za-z0-9_-]{30,}|\b(?:AKIA|ASIA)[A-Z0-9]{16}\b|\bAIza[A-Za-z0-9_-]{35}\b|\bxox[baprs]-[A-Za-z0-9-]{20,}|\bhf_[A-Za-z0-9]{25,}|\bxai-[A-Za-z0-9_-]{25,}/i
+ const secretLike96=s=>{if(typeof s!=='string')return false;if(secretPattern197.test(s))return true;return [...s.matchAll(/\b(?:OPENAI_API_KEY|GROQ_API_KEY|GEMINI_API_KEY|GOOGLE_API_KEY|CLOUDFLARE_API_TOKEN|OPENROUTER_API_KEY|AWS_SECRET_ACCESS_KEY|VERCEL_TOKEN|SUPABASE_SERVICE_ROLE_KEY|NOX_SESSION_SECRET|BLOB_READ_WRITE_TOKEN)\b["\x27]?\s*[:=]\s*["\x27]([A-Za-z0-9._~+/=-]{16,512})["\x27]/gi)].some(m=>!/^(?:your[_-]|replace[_-]|example[_-]|placeholder|dummy[_-]|fixture[_-])/i.test(m[1]))}
  function matchingReply96(){
   const p=pendingAi96;if(!p)return null
   if(Date.now()>p.expires||p.chat!==active||p.ns!==ns){pendingAi96=null;return null}
@@ -134,7 +136,7 @@
   if(!filled.length||filled.length>4||filled.some(r=>r.image)){aiStatus.textContent='Stage one to four text source files; keep photos separate.';return}
   const sources=filled.map(r=>({path:r.name.value.trim(),source:r.text.value}))
   if(!branch||newBranch.checked&&!base||!goal||sources.some(f=>!f.path||!f.source)){aiStatus.textContent='Enter every file path and source, branch and change request first.';return}
-  if(sources.reduce((n,f)=>n+f.source.length,0)>7000||secretLike96(goal)||sources.some(f=>secretLike96(f.source)||f.source.includes('\0'))){aiStatus.textContent='Combined source must be safe text within 7,000 characters; remove secrets or narrow the edit.';return}
+  if(sources.reduce((n,f)=>n+f.source.length,0)>7000||secretLike96(goal)||secretLike96(branch)||secretLike96(base)||sources.some(f=>secretLike96(f.path)||secretLike96(f.source)||f.source.includes('\0'))){aiStatus.textContent='Combined source must be safe text within 7,000 characters; remove secrets or narrow the edit.';return}
   if(new Set(sources.map(f=>f.path)).size!==sources.length||sources.some(f=>!safeAIPath97(f.path))){aiStatus.textContent='Use unique, supported source file paths; hidden and secret paths are excluded.';return}
   if(by('q').value.trim()){if(!confirm('Replace the existing chat draft?'))return}
   const single=sources.length===1
@@ -197,11 +199,16 @@
   try{await api({op:'disconnect'});showSession({connected:false});status.textContent='Disconnected locally. Token revocation is managed in GitHub.'}catch(e){status.textContent=e.message}finally{lock(false)}
  }
  function request82(){return {branch:target.value.trim(),...(newBranch.checked?{newBranch:true,baseBranch:branchSource.value.trim()}:{}),message:message.value.trim(),files:rows.map(r=>({path:r.name.value.trim(),content:r.text.value,...(r.image?{encoding:'base64'}:{})}))}}
+ function sourceHasSecret197(data){
+  if([data.message,data.branch,data.baseBranch].some(secretLike96))return true;
+  return data.files.some(f=>{if(secretLike96(f.path))return true;if(f.encoding==='base64'){try{return f.content.length<=800000&&secretLike96(atob(f.content))}catch{return false}}return secretLike96(f.content)});
+ }
  function sourceBranch95(){return (newBranch.checked?branchSource.value:target.value).trim()}
  async function browse95(){
   if(busy82||!session82)return
   const branch=sourceBranch95(),filter=browseFilter.value.trim()
   if(!branch){status.textContent='Enter a branch to browse.';return}
+  if(secretLike96(branch)||secretLike96(filter)){status.textContent='Potential credential in the branch or filter. Nothing sent.';return}
   if(!confirm('List supported source paths in '+session82.repo+' on '+branch+'? No file contents read yet.'))return
   lock(true);clearBrowse95();status.textContent='Reading branch file names…';const epoch=epoch82
   try{
@@ -227,7 +234,7 @@
    const v=await api({op:'readFile',branch,selection:file.selection,confirm:true})
    if(!d.open||epoch!==epoch82)return
    if(v.path!==file.path||v.expected!==expected)throw Error('Selected file response changed. Browse again.')
-   const content=v.content.replace(/\r\n?/g,'\n')
+   const content=v.content.replace(/\r\n?/g,'\n');if(secretLike96(content))throw Error('Potential credential in selected source. Inspect it directly in GitHub.')
    if(new TextEncoder().encode(JSON.stringify([...filled.filter(r=>!r.image).map(r=>({path:r.name.value,content:r.text.value})),{path:v.path,content}])).length>260000)throw Error('Staged source exceeds 260 KB text limit.')
    for(const r of rows.slice())if(!r.name.value&&!r.text.value){r.row.remove();rows.splice(rows.indexOf(r),1)}
    appendFile82(v.path,content);clearReview();status.textContent='Loaded '+v.path+' for editing. Line endings normalize to LF. Nothing committed.'
@@ -235,8 +242,8 @@
  }
  async function review82(){
   if(busy82||!session82)return
-  clearReview();lock(true);status.textContent='Reading selected files and current branch head…';const epoch=epoch82
-  const data=request82()
+  clearReview();const data=request82();if(sourceHasSecret197(data)){status.textContent='Potential credential in selected source, filename, branch or message. Nothing sent. Remove it and review again.';return}
+  lock(true);status.textContent='Reading selected files and current branch head…';const epoch=epoch82
   try{
    const v=await api({op:'review',...data});if(!d.open||epoch!==epoch82)return
    lease82={review:v.review,data,expected:v.expected,repo:v.repo,branch:v.branch,expiresAt:v.expiresAt}
@@ -276,7 +283,8 @@
  function prRequest(){return {headBranch:prHead.value.trim(),baseBranch:prBase.value.trim(),title:prTitle.value.trim(),body:prBody.value.trim(),draft:prDraft.checked}}
  async function reviewPR86(){
   if(busy82||!session82)return
-  clearPR();lock(true);status.textContent='Comparing source and destination commits…';const data=prRequest(),epoch=epoch82
+  clearPR();const data=prRequest();if([data.headBranch,data.baseBranch,data.title,data.body].some(secretLike96)){status.textContent='Potential credential in pull request details. Nothing sent.';return}
+  lock(true);status.textContent='Comparing source and destination commits…';const epoch=epoch82
   try{
    const v=await api({op:'reviewPR',...data});if(!d.open||epoch!==epoch82)return
    prLease={data,review:v.review,repo:v.repo};prReviewBox.hidden=false

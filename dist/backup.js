@@ -13,7 +13,8 @@ const NoxBackup=(()=>{
  const siteDraft=x=>obj(x)&&str(x.code)&&x.code.length>0&&x.code.length<=100000&&sitePhotos(x.photos)&&Number.isSafeInteger(x.updated)&&x.updated>=0
  // Saved app drafts are bounded plain-text source, never executable on import.
  const appPath107=p=>str(p)&&p.length<=180&&/^([a-z0-9_-]+\/)*[a-z0-9_-][a-z0-9_.-]*\.(?:html|css|js|json|md|txt|svg|ts|jsx|tsx)$/i.test(p)&&!p.includes('..')
- const appSecret107=s=>/github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|\bsk-[A-Za-z0-9_-]{25,}|\bAKIA[A-Z0-9]{16}\b/i.test(s)
+ const appSecretPattern197=/github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----|\bsk-[A-Za-z0-9_-]{25,}|\bgsk_[A-Za-z0-9_-]{30,}|\b(?:AKIA|ASIA)[A-Z0-9]{16}\b|\bAIza[A-Za-z0-9_-]{35}\b|\bxox[baprs]-[A-Za-z0-9-]{20,}|\bhf_[A-Za-z0-9]{25,}|\bxai-[A-Za-z0-9_-]{25,}/i
+ const appSecret107=s=>{if(typeof s!=='string')return false;if(appSecretPattern197.test(s))return true;return [...s.matchAll(/\b(?:OPENAI_API_KEY|GROQ_API_KEY|GEMINI_API_KEY|GOOGLE_API_KEY|CLOUDFLARE_API_TOKEN|OPENROUTER_API_KEY|AWS_SECRET_ACCESS_KEY|VERCEL_TOKEN|SUPABASE_SERVICE_ROLE_KEY|NOX_SESSION_SECRET|BLOB_READ_WRITE_TOKEN)\b["\x27]?\s*[:=]\s*["\x27]([A-Za-z0-9._~+/=-]{16,512})["\x27]/gi)].some(m=>!/^(?:your[_-]|replace[_-]|example[_-]|placeholder|dummy[_-]|fixture[_-])/i.test(m[1]))}
  function appDraft107(x){
   if(!obj(x)||!Array.isArray(x.files)||!x.files.length||x.files.length>30||!Number.isSafeInteger(x.updated)||x.updated<0)return false
   let size=0;const seen=new Set()
