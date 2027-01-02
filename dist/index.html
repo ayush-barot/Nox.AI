@@ -55,7 +55,7 @@ dialog{width:min(440px,94vw);border:1px solid var(--line);background:var(--card)
 </style>
 <dialog id="codePreview33"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Website preview</h2><button type="button" id="closePreview33">Close</button></div><small>Isolated preview. External assets and requests are restricted. Run only code you trust.</small><div id="previewHost33"></div></dialog>
 <form><div id="imageRefs35" hidden aria-label="Attached images"></div><div id="imageNotice35" hidden role="status"></div><div id=ragOptions hidden><label style="font-size:13px;width:fit-content"><input type=checkbox id=semantic>Meaning search · extra model download</label></div><small id=label></small><button type=button hidden id=remove>×</button><textarea id=q enterkeyhint="send" spellcheck="true" autocorrect="on" autocapitalize="sentences" aria-label="Ask anything" rows=1 placeholder="Work with Nox" maxlength=6000 required></textarea><footer>
-<button type=button id=plus title="Add files and more" data-i=plus></button><input id=file multiple type=file hidden accept=".md,.txt,.csv,.pdf,.json,.py,.js,.html,.png,.jpg,.jpeg,.webp,.gif,.docx,.xlsx,.pptx">
+<button type=button id=plus title="Add files and more" data-i=plus></button><input id=file multiple type=file hidden accept=".md,.txt,.csv,.pdf,.json,.py,.js,.html,.png,.jpg,.jpeg,.webp,.gif,.heic,.heif,.docx,.xlsx,.pptx">
 <button type=button id=tools data-i=tools>Tools</button><button type=button id=wiki data-i=globe title="Search Wikipedia">Search<span class=wide>Wikipedia</span></button>
 <button type=button id=stats hidden>Analyze CSV</button><select id=model hidden aria-label="Model"></select><button id=pick24 type=button aria-expanded=false aria-controls=speed24><span>Default</span></button><button type=button id=refresh title="Model manager" data-i=info></button><button type=button id=mic title="Dictate" data-i=mic></button><button type=button id=voiceOpen data-i=mic title="Voice chat">Voice</button><button type=button id=stop title="Stop generating" hidden data-i=stop></button><button id=send title="Send message" data-i=send></button></footer></form>
 <div id="workbar34" aria-label="Workspace tools" hidden>
@@ -468,7 +468,7 @@ main.empty.work34 #status{position:static;min-height:0;margin:6px auto}main.empt
  main:not(.dot25):not(.business34) article{min-height:0;overscroll-behavior:contain}
 }
 </style>
-<script src="./office.js"></script><script src="./advanced.js?v=163"></script><script src="./context.js?v=66"></script><script src="./math.js"></script><script src="./data.js"></script><script src="./session.js"></script><script src="./backup.js?v=152"></script><script src="./backup-archive116.js"></script><script src="./transfer.js?v=126"></script><script src="./rag.js"></script><script src="./images-v35.js?v=169"></script><script>
+<script src="./office.js"></script><script src="./advanced.js?v=163"></script><script src="./context.js?v=66"></script><script src="./math.js"></script><script src="./data.js"></script><script src="./session.js"></script><script src="./backup.js?v=152"></script><script src="./backup-archive116.js"></script><script src="./transfer.js?v=126"></script><script src="./rag.js"></script><script src="./images-v35.js?v=170"></script><script>
 const $=id=>document.getElementById(id), mobile=()=>innerWidth<=700
 const business=['#business','#business-example'].includes(location.hash),ns=business?'biz.':''
 let company=JSON.parse(localStorage['biz.company']||'{}')
@@ -1308,7 +1308,7 @@ async function attachFiles64(files){
  const reject=message=>{notice(message+' Existing attachments kept.');$('file').value=''}
  if(files.length>8)return reject('Select up to 8 files.')
  if(files.some(f=>!f.size||f.size>10000000)||files.reduce((n,f)=>n+f.size,0)>30000000)return reject('Files must be nonempty, at most 10 MB each and 30 MB total.')
- const images=files.map(f=>/\.(png|jpe?g|webp|gif)$/i.test(f.name)||/^image\/(png|jpeg|webp|gif)$/i.test(f.type))
+ const images=files.map(f=>/\.(png|jpe?g|webp|gif|heic|heif)$/i.test(f.name)||/^image\/(png|jpeg|webp|gif|heic|heif)$/i.test(f.type))
  if(images.some(Boolean)){if(!images.every(Boolean))return reject('Attach images or documents separately.');return await attachImages35(files)}
  if(files.some(f=>!/\.(pdf|docx|xlsx|pptx|txt|csv|md|json|py|js|html)$/i.test(f.name)))return reject('Unsupported file. Choose PDF, Word, Excel, PowerPoint, text, CSV, JSON, JS, Python, HTML or images.')
  reading=true;notice('Reading file…')
@@ -3887,7 +3887,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='169',account=$('account')
+ const build='170',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)

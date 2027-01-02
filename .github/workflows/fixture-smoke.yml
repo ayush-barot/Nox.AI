@@ -182,3 +182,5 @@ jobs:
         run: python tests/image-batch168.py
       - name: Verify numbered photo references and draft-safe image selection
         run: python tests/image-reference169.py
+      - name: Verify phone photo attachment format and pixel-cap handling
+        run: python tests/image-attachment170.py

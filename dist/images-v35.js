@@ -42,13 +42,35 @@ function resetImageRefs35(){
  imageRefs35=[];
  if($('imageRefs35')){updateRefs35();imageNoticeText35('')}
 }
+// Browser-native HEIF decoding only; no remote conversion, original file is untouched.
+function heif170(file){return /\.(?:heic|heif)$/i.test(file.name)||/^image\/(?:heic|heif)$/i.test(file.type)}
+function photoDimensions170(width,height){if(!Number.isFinite(width)||!Number.isFinite(height)||width<1||height<1)throw Error('Could not read image dimensions.');if(width*height>40000000)throw Error('Photo exceeds 40 megapixels. Export a smaller copy (under 40 MP and 10 MB), then attach it.');}
+async function heifElement170(file){
+ const url=URL.createObjectURL(file),img=new Image();let timer;
+ try{await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(Error('HEIF decode unavailable'));timer=setTimeout(()=>reject(Error('HEIF decode timed out')),12000);img.src=url});return {image:img,width:img.naturalWidth,height:img.naturalHeight,close:()=>{img.src='';URL.revokeObjectURL(url)}}}
+ catch(e){img.src='';URL.revokeObjectURL(url);throw e}finally{clearTimeout(timer);img.onload=img.onerror=null}
+}
+async function preparePhoto170(file){
+ const heif=heif170(file);let decoded;
+ try{const im=await createImageBitmap(file);decoded={image:im,width:im.width,height:im.height,close:()=>im.close()}}
+ catch{if(!heif)throw Error('Could not decode photo. Choose a valid PNG, JPEG, WebP or GIF.');try{decoded=await heifElement170(file)}catch{throw Error('This browser cannot decode that HEIC/HEIF photo. Export a JPEG or PNG copy, then attach the copy.')}}
+ try{
+  photoDimensions170(decoded.width,decoded.height);
+  if(!heif)return {blob:file,name:file.name};
+  const scale=Math.min(1,2048/Math.max(decoded.width,decoded.height)),canvas=canvas35(decoded.width*scale,decoded.height*scale),ctx=canvas.getContext('2d');
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(decoded.image,0,0,canvas.width,canvas.height);
+  const blob=await blob35(canvas,'image/jpeg',.92);if(blob.type!=='image/jpeg'||!blob.size||blob.size>10000000)throw Error('Could not prepare a JPEG reference. Export a JPEG copy instead.');
+  return {blob,name:(file.name||'Photo').replace(/\.(?:heic|heif)$/i,'')+'.jpg',converted:true};
+ }finally{decoded.close()}
+}
 async function attachImages35(files){
  if(files.length>4||files.some(f=>!f.size||f.size>10000000)){notice('Up to four images, 10 MB each. Existing attachments kept.');$('file').value='';return}
  reading=true
  try{
- const refs=[]
- for(const f of files){const bitmap=await createImageBitmap(f);try{if(bitmap.width*bitmap.height>40000000)throw Error('Image exceeds 40 megapixels.')}finally{bitmap.close()}refs.push({blob:f,name:f.name})}
- clearFile();imageRefs35=refs;updateRefs35();imageNoticeText35('Use /vision to ask about a photo or /ocr to read text. Cloud requests require consent.');$('q').focus()
+ const refs=[];
+ for(const f of files)refs.push(await preparePhoto170(f));
+ clearFile();imageRefs35=refs;updateRefs35();const converted=refs.filter(r=>r.converted).length;
+ imageNoticeText35((converted?converted+' HEIC/HEIF '+(converted===1?'photo':'photos')+' converted locally to JPEG (up to 2048 px); your original is unchanged. ':'')+'Use /vision to ask about a photo or /ocr to read text. Cloud requests require consent.');$('q').focus()
  }catch(e){notice((e.message||'Could not read image.')+' Existing attachments kept.')}finally{reading=false;$('file').value=''}
 }
 // Route each message independently. History supplies a reference only for visual edits.
