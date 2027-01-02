@@ -78,8 +78,8 @@
  function updateRuntime180(){
   const n=runtimeEvents180.length;
   runtimeTitle180.textContent='Runtime observations · '+n+(n===24?'+':'')+' event'+(n===1?'':'s')+(runtimeStopped180?' · preview stopped':'');
-  runtimeInfo180.textContent=(runtimeStopped180?'Unexpected navigation stopped. ':runtimeReady180?'Page loaded. ':'Waiting for preview load. ')+(n?'Observed events in this page run. ':runtimeReady180?'No events observed in this page run. ':'')+'Reported by the isolated page; categories only, no messages or URLs. Viewport is parent-observed when each event arrives; preview line refers to generated sandbox HTML, not source files. Not proof of correctness. Reloading or changing page resets this report.';
-  runtimeList180.textContent=runtimeEvents180.map((row,i)=>(i+1)+'. '+runtimeKinds180[row.kind]+' · '+observedSize181(row)+(row.line?' · preview line '+row.line:'')).join('\n');
+  runtimeInfo180.textContent=(runtimeStopped180?'Unexpected navigation stopped. ':runtimeReady180?'Page loaded. ':'Waiting for preview load. ')+(n?'Observed events in this page run. ':runtimeReady180?'No events observed in this page run. ':'')+'Reported by the isolated page; categories only, no messages or URLs. Viewport is parent-observed when each event arrives; Preview line refers to generated sandbox HTML. A linked-file hint appears only for an exact generated script position. Not proof of correctness. Reloading or changing page resets this report.';
+  runtimeList180.textContent=runtimeEvents180.map((row,i)=>(i+1)+'. '+runtimeKinds180[row.kind]+' · '+observedSize181(row)+(row.source?' · linked '+row.source.path+' line '+row.source.line:'')+(row.line?' · preview line '+row.line:'')).join('\n');
   runtimeCopy180.disabled=!runtimeReady180&&!n&&!runtimeStopped180;
   const picked=runtimePick181.value,eligible=runtimeEvents180.map((row,i)=>({row,i})).filter(x=>canRepair181(x.row.kind));
   runtimePick181.replaceChildren(new Option('Choose a JavaScript event',''),...eligible.map(({row,i})=>new Option((i+1)+'. '+runtimeKinds180[row.kind]+' · '+observedSize181(row),String(i))));
@@ -95,7 +95,7 @@
   const selected=runtimePick181.value,row=selected===''?null:runtimeEvents180[Number(selected)],p=previewOrigin149;
   if(!d.open||audit147||!row||!canRepair181(row.kind)||!reviewable149()){runtimeRepairStatus181.textContent='Source or preview changed. Reopen and reproduce the event.';return}
   if(doc||imageRefs35.length){runtimeRepairStatus181.textContent='Remove current attachments before a text-only revision.';return}
-  const goal='Investigate and repair '+runtimeKinds180[row.kind]+' observed in '+page+' at '+observedSize181(row)+(row.line?' (sandbox preview line '+row.line+', not source line)':'')+'. Reproduce with the user action described below. Inspect the selected source; preserve behavior, layout, photo paths and sandbox/security controls. Do not add external resources or claim a successful repair without testing.';
+  const goal='Investigate and repair '+runtimeKinds180[row.kind]+' observed in '+page+' at '+observedSize181(row)+(row.source?' (linked '+row.source.path+' line '+row.source.line+')':row.line?' (sandbox preview line '+row.line+', not source line)':'')+'. Reproduce with the user action described below. Inspect the selected source; preserve behavior, layout, photo paths and sandbox/security controls. Do not add external resources or claim a successful repair without testing.';
   try{edit(p.reply,p.chat,p.entries,goal);d.close()}catch(e){runtimeRepairStatus181.textContent=e.message||'Could not review runtime repair.'}
  };
 
@@ -208,7 +208,7 @@
  }
  function renderHtml(path,hash,nonce,staticAudit=false,sourceMap=files,rasterMap=photos140){
   const t=document.createElement('template');t.innerHTML=sourceMap.get(path)
-  const root=t.content,deferred=[],linkedStyles=new WeakSet(),assetBudget={bytes:600000,count:24};let linked=0,skipped=0
+  const root=t.content,deferred=[],linkedStyles=new WeakSet(),assetBudget={bytes:600000,count:24},scriptMarkers185=[];let linked=0,skipped=0
   for(const node of root.querySelectorAll('script[src],link[href]')){
    const script=node.tagName==='SCRIPT',target=resolve(path,node.getAttribute(script?'src':'href'),sourceMap)
    const rel=node.getAttribute('rel')||'',type=node.getAttribute('type')||''
@@ -217,6 +217,7 @@
    let raw=sourceMap.get(target.path)
    if(!script){const assets=cssAssets139(target.path,raw,sourceMap,assetBudget,rasterMap);raw=assets.text;linked+=assets.linked;linkedStyles.add(replacement)}
    replacement.textContent=raw.replace(/<\/(script|style)/gi,'<\\/$1')
+   if(script&&!staticAudit&&scriptMarkers185.length<64&&!/sourceURL\s*=/i.test(raw)){const marker=nonce+'-'+scriptMarkers185.length;replacement.setAttribute('data-nox-runtime-source',marker);scriptMarkers185.push({marker,path:target.path})}
    if(!script&&node.getAttribute('media'))replacement.setAttribute('media',node.getAttribute('media'))
    if(script&&(node.hasAttribute('defer')||node.hasAttribute('async'))){deferred.push(replacement);node.remove()}else node.replaceWith(replacement);linked++
   }
@@ -264,12 +265,12 @@
    },true)
    document.addEventListener('submit',e=>e.preventDefault(),true)
    let sent=0;
-   const post=parent.postMessage.bind(parent),emit=(kind,line=0)=>{
+   const post=parent.postMessage.bind(parent),emit=(kind,line=0,column=0,documentPosition=false)=>{
     if(sent>=24)return;sent++;
-    post({type:'nox-runtime180',token,kind,line:Number.isSafeInteger(line)&&line>=1&&line<=1000000?line:0},'*')
+    post({type:'nox-runtime180',token,kind,line:Number.isSafeInteger(line)&&line>=1&&line<=1000000?line:0,column:Number.isSafeInteger(column)&&column>=1&&column<=1000000?column:0,documentPosition:documentPosition===true},'*')
    };
    window.addEventListener('error',e=>{
-    if(e instanceof ErrorEvent){let name;try{name=e.error?.name}catch{};emit(name==='ReferenceError'?'js-reference':name==='TypeError'?'js-type':name==='SyntaxError'?'js-syntax':name==='RangeError'?'js-range':'js-other',e.lineno)}
+    if(e instanceof ErrorEvent){let name;try{name=e.error?.name}catch{};emit(name==='ReferenceError'?'js-reference':name==='TypeError'?'js-type':name==='SyntaxError'?'js-syntax':name==='RangeError'?'js-range':'js-other',e.lineno,e.colno,e.filename===location.href&&e.filename==='about:srcdoc')}
     else if(e.target?.tagName==='IMG')emit('image');else if(e.target!==window)emit('resource')
    },true);
    window.addEventListener('unhandledrejection',()=>emit('promise'));
@@ -293,9 +294,27 @@
   // token and hash originate from the reviewed bounded project. Escape
   // closing script sequences even when the anchor contains arbitrary text.
   bridge.textContent=bridge.textContent.replace(/<\/script/gi,'<\\/script')
-  const html='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+meta+bridge.outerHTML+'</head><body>'+t.innerHTML+'</body></html>'
-  return {html,linked,skipped}
+  const html=('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+meta+bridge.outerHTML+'</head><body>'+t.innerHTML+'</body></html>').replace(/\r\n?/g,'\n')
+  // Exact classic linked script intervals in generated srcdoc. No filename
+  // or raw exception message from the untrusted frame is used for mapping.
+  const ranges185=[];
+  if(!staticAudit)for(const {marker,path:sourcePath} of scriptMarkers185){
+   const tag='<script data-nox-runtime-source="'+marker+'">',at=html.indexOf(tag);
+   if(at<0||html.indexOf(tag,at+tag.length)>=0)continue;
+   const start=at+tag.length,end=html.indexOf('</script>',start);
+   if(end<=start)continue;ranges185.push({path:sourcePath,start,end});
+  }
+  return {html,linked,skipped,ranges185}
  }
+ let sourceLocation185=null;
+ function sourcePosition185(line,column,documentPosition){
+  if(!documentPosition||!sourceLocation185||!Number.isSafeInteger(line)||!Number.isSafeInteger(column)||line<1||column<1||column>1000000)return null;
+  const {html,starts,ranges}=sourceLocation185,base=starts[line-1],next=starts[line]??html.length+1;
+  if(base===undefined)return null;const offset=base+column-1;if(offset>=next||offset>=html.length)return null;
+  const matches=ranges.filter(r=>offset>=r.start&&offset<r.end);if(matches.length!==1)return null;
+  const r=matches[0];return {path:r.path,line:html.slice(r.start,offset).split('\n').length};
+ }
+
  // One bounded, source-only layout measurement for revision comparison.
  // No project scripts or photos; same opaque sandbox and nonce-only bridge.
  function measureStatic150(entries,path,width,height,signal){
@@ -334,9 +353,10 @@
   page=path;picker.value=page;back.disabled=!history.length;resetRuntime180()
   token=crypto.randomUUID();const next=el('iframe');next.title='Isolated app page';next.sandbox='allow-scripts';next.referrerPolicy='no-referrer'
   next.style.cssText='position:absolute;display:block;width:100%;height:100%;border:0;background:white'
-  const result=renderHtml(path,hash,token,audit147);let loads=0
+  const result=renderHtml(path,hash,token,audit147);let loads=0;sourceLocation185=null;
+  if(!audit147&&result.ranges185.length){const starts=[0];for(let i=0;i<result.html.length;i++)if(result.html[i]==='\n')starts.push(i+1);sourceLocation185={html:result.html,starts,ranges:result.ranges185}}
   if(audit147)layoutReport147.textContent='Static layout review: project scripts disabled; navigation blocked. Measuring…'
-  next.onload=()=>{if(next!==frame)return;if(++loads>1){host.replaceChildren();frame=null;token='';clearTimeout(auditTimer147);if(audit147)layoutReport147.textContent='Static layout measurement unavailable after unexpected navigation.';else{runtimeStopped180=true;updateRuntime180()}status.textContent='Unexpected navigation stopped. Choose a local project page to resume.'}}
+  next.onload=()=>{if(next!==frame)return;if(++loads>1){host.replaceChildren();frame=null;token='';sourceLocation185=null;clearTimeout(auditTimer147);if(audit147)layoutReport147.textContent='Static layout measurement unavailable after unexpected navigation.';else{runtimeStopped180=true;updateRuntime180()}status.textContent='Unexpected navigation stopped. Choose a local project page to resume.'}}
   next.srcdoc=result.html;frame=next;host.replaceChildren(next)
   summary119=path+' · '+result.linked+' linked local resource(s) · '+result.skipped+' unsupported item(s) removed. Local preview only; no backend or persistent storage. Page changes reset in-memory state.';resize119()
  }
@@ -360,14 +380,14 @@
   if(data?.token===token&&data.type==='nox-runtime180-ready'){if(!runtimeReady180){runtimeReady180=true;updateRuntime180()}return}
   if(data?.token===token&&data.type==='nox-runtime180'){
    if(runtimeEvents180.length>=24||typeof data.kind!=='string'||!Object.prototype.hasOwnProperty.call(runtimeKinds180,data.kind)||!Number.isSafeInteger(data.line)||data.line<0||data.line>1000000)return
-   const width=frame.clientWidth,height=frame.clientHeight;runtimeEvents180.push({kind:data.kind,line:data.line,width:Number.isSafeInteger(width)&&width>0&&width<=4000?width:0,height:Number.isSafeInteger(height)&&height>0&&height<=4000?height:0});updateRuntime180();return
+   const width=frame.clientWidth,height=frame.clientHeight;runtimeEvents180.push({kind:data.kind,line:data.line,source:sourcePosition185(data.line,data.column,data.documentPosition===true),width:Number.isSafeInteger(width)&&width>0&&width<=4000?width:0,height:Number.isSafeInteger(height)&&height>0&&height<=4000?height:0});updateRuntime180();return
   }
   if(!data||data.type!=='nox-local-route106'||data.token!==token||typeof data.path!=='string'||!files?.has(data.path)||!/\.html$/i.test(data.path)||typeof data.hash!=='string'||data.hash.length>200)return
   const move=()=>{routeTimer109=0;if(!d.open||!frame||e.source!==frame.contentWindow||data.token!==token)return;lastMove=performance.now();show(data.path,data.hash)}
   const delay=Math.max(0,250-(performance.now()-lastMove))
   if(delay){if(!routeTimer109)routeTimer109=setTimeout(move,delay)}else move()
  })
- d.addEventListener('close',()=>{if(d.open)return;setFull184(false,false);full184.disabled=false;observer119?.disconnect();observer119=null;summary119='';audit147=false;resetRuntime180();runtime180.hidden=true;clearTimeout(auditTimer147);auditWidth147=0;previewOrigin149=null;measurements148.clear();collected148.hidden=true;collected148.open=false;renderReport148();layoutReport147.hidden=true;layoutReport147.textContent='';clearTimeout(routeTimer109);routeTimer109=0;host.replaceChildren();files=null;photos140=new Map();frame=null;page='';history=[];token='';owner=null})
+ d.addEventListener('close',()=>{if(d.open)return;setFull184(false,false);full184.disabled=false;observer119?.disconnect();observer119=null;summary119='';audit147=false;resetRuntime180();runtime180.hidden=true;sourceLocation185=null;clearTimeout(auditTimer147);auditWidth147=0;previewOrigin149=null;measurements148.clear();collected148.hidden=true;collected148.open=false;renderReport148();layoutReport147.hidden=true;layoutReport147.textContent='';clearTimeout(routeTimer109);routeTimer109=0;host.replaceChildren();files=null;photos140=new Map();frame=null;page='';history=[];token='';owner=null})
  if(document.getElementById('thread'))new MutationObserver(()=>{if(d.open&&owner!==active)d.close()}).observe(document.getElementById('thread'),{childList:true})
  function open(entries,skipRepair=false,media=[],reply=null){
   try{validEntries(entries);if(!NoxBackup.appMedia140({files:media,updated:0}))throw Error('Invalid project photos.');if(!skipRepair&&repairCandidates109(entries).length){reviewRepair109(entries,true,media);return}files=validEntries(entries);photos140=new Map(media)}catch(e){notice(e.message);return}
