@@ -19,7 +19,7 @@
  viewport119.style.cssText='max-width:100%;min-height:44px;font-size:16px';viewport119.onchange=resize119
  const layout147=el('button','Review static layout',controls);layout147.type='button';layout147.title='Switching preview modes reloads the current page and resets temporary state.'
  const layoutReport147=el('p','',d);layoutReport147.setAttribute('aria-live','polite');layoutReport147.id='appLayout147';layoutReport147.hidden=true;layoutReport147.style.cssText='font-size:12px;margin:0;overflow-wrap:anywhere'
- const collected148=el('details','',d);collected148.hidden=true
+ const collected148=el('details','',d);collected148.id='appMeasured148';collected148.hidden=true
  const collectedTitle148=el('summary','Measured layout report · 0 observations',collected148)
  const auditRows148=el('pre','',collected148);auditRows148.style.cssText='max-height:100px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;margin:4px 0'
  const copyAudit148=el('button','Copy measured layout report',collected148),clearAudit148=el('button','Clear measurements',collected148);copyAudit148.type=clearAudit148.type='button'
@@ -58,6 +58,26 @@
  renderReport148()
  let audit147=false,auditWidth147=0,auditTimer147=0
  layout147.onclick=()=>{audit147=!audit147;layout147.textContent=audit147?'Return to interactive preview':'Review static layout';layoutReport147.hidden=!audit147;collected148.hidden=!audit147;show(page,'',false)}
+ // Runtime observations remain local and bounded. Never send console output,
+ // error messages, stacks, form values, blocked URLs or project data.
+ const runtime180=el('details','',d);runtime180.id='appRuntime180';runtime180.hidden=true;
+ runtime180.style.cssText='font-size:12px;flex:none';
+ const runtimeTitle180=el('summary','Runtime observations',runtime180);
+ const runtimeInfo180=el('p','',runtime180);runtimeInfo180.style.cssText='margin:4px 0';
+ runtimeInfo180.setAttribute('aria-live','polite');
+ const runtimeList180=el('pre','',runtime180);runtimeList180.style.cssText='max-height:94px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0';
+ const runtimeCopy180=el('button','Copy runtime report',runtime180);runtimeCopy180.type='button';
+ const runtimeKinds180=Object.freeze({'js-reference':'JavaScript ReferenceError','js-type':'JavaScript TypeError','js-syntax':'JavaScript SyntaxError','js-range':'JavaScript RangeError','js-other':'JavaScript error','promise':'Unhandled promise rejection','network':'Sandbox blocked a network connection','policy':'Sandbox blocked another resource or operation','image':'Image failed to load','resource':'Resource failed to load'});
+ let runtimeEvents180=[],runtimeReady180=false,runtimeStopped180=false;
+ function updateRuntime180(){
+  const n=runtimeEvents180.length;
+  runtimeTitle180.textContent='Runtime observations · '+n+(n===24?'+':'')+' event'+(n===1?'':'s')+(runtimeStopped180?' · preview stopped':'');
+  runtimeInfo180.textContent=(runtimeStopped180?'Unexpected navigation stopped. ':runtimeReady180?'Page loaded. ':'Waiting for preview load. ')+(n?'Observed events in this page run. ':runtimeReady180?'No events observed in this page run. ':'')+'Reported by the isolated page; categories only, no messages or URLs. Preview line numbers refer to generated sandbox HTML, not source files. Not proof of correctness. Reloading or changing page resets this report.';
+  runtimeList180.textContent=runtimeEvents180.map((row,i)=>(i+1)+'. '+runtimeKinds180[row.kind]+(row.line?' · preview line '+row.line:'')).join('\n');
+  runtimeCopy180.disabled=!runtimeReady180&&!n&&!runtimeStopped180;
+ }
+ function resetRuntime180(){runtimeEvents180=[];runtimeReady180=false;runtimeStopped180=false;runtime180.open=false;runtime180.hidden=audit147;updateRuntime180()}
+ runtimeCopy180.onclick=()=>copy('Local runtime observations · '+page+'\n'+runtimeInfo180.textContent+'\n'+runtimeList180.textContent);
  const status=el('p','',d);status.setAttribute('role','status');status.style.cssText='margin:0;overflow-wrap:anywhere;font-size:12px'
  const host=el('div','',d);host.style.cssText='flex:1;min-height:0;min-width:0;overflow:hidden;position:relative;background:var(--hover,#7772)'
  document.body.append(d)
@@ -211,6 +231,18 @@
     if(href.startsWith('#'))jump(href.slice(1))
    },true)
    document.addEventListener('submit',e=>e.preventDefault(),true)
+   let sent=0;
+   const post=parent.postMessage.bind(parent),emit=(kind,line=0)=>{
+    if(sent>=24)return;sent++;
+    post({type:'nox-runtime180',token,kind,line:Number.isSafeInteger(line)&&line>=1&&line<=1000000?line:0},'*')
+   };
+   window.addEventListener('error',e=>{
+    if(e instanceof ErrorEvent){let name;try{name=e.error?.name}catch{};emit(name==='ReferenceError'?'js-reference':name==='TypeError'?'js-type':name==='SyntaxError'?'js-syntax':name==='RangeError'?'js-range':'js-other',e.lineno)}
+    else if(e.target?.tagName==='IMG')emit('image');else if(e.target!==window)emit('resource')
+   },true);
+   window.addEventListener('unhandledrejection',()=>emit('promise'));
+   document.addEventListener('securitypolicyviolation',e=>emit(e.effectiveDirective==='connect-src'?'network':'policy'));
+   window.addEventListener('load',()=>post({type:'nox-runtime180-ready',token},'*'),{once:true});
    if(anchor)document.addEventListener('DOMContentLoaded',()=>jump(anchor),{once:true})
   })()`
   if(staticAudit){
@@ -267,12 +299,12 @@
   if(!d.open||!files?.has(path)||!/\.html$/i.test(path))return
   clearTimeout(routeTimer109);routeTimer109=0;clearTimeout(auditTimer147);auditWidth147=0
   if(push&&page)history.push({path:page});if(history.length>50)history.shift()
-  page=path;picker.value=page;back.disabled=!history.length
+  page=path;picker.value=page;back.disabled=!history.length;resetRuntime180()
   token=crypto.randomUUID();const next=el('iframe');next.title='Isolated app page';next.sandbox='allow-scripts';next.referrerPolicy='no-referrer'
   next.style.cssText='position:absolute;display:block;width:100%;height:100%;border:0;background:white'
   const result=renderHtml(path,hash,token,audit147);let loads=0
   if(audit147)layoutReport147.textContent='Static layout review: project scripts disabled; navigation blocked. Measuring…'
-  next.onload=()=>{if(next!==frame)return;if(++loads>1){host.replaceChildren();frame=null;token='';clearTimeout(auditTimer147);if(audit147)layoutReport147.textContent='Static layout measurement unavailable after unexpected navigation.';status.textContent='Unexpected navigation stopped. Choose a local project page to resume.'}}
+  next.onload=()=>{if(next!==frame)return;if(++loads>1){host.replaceChildren();frame=null;token='';clearTimeout(auditTimer147);if(audit147)layoutReport147.textContent='Static layout measurement unavailable after unexpected navigation.';else{runtimeStopped180=true;updateRuntime180()}status.textContent='Unexpected navigation stopped. Choose a local project page to resume.'}}
   next.srcdoc=result.html;frame=next;host.replaceChildren(next)
   summary119=path+' · '+result.linked+' linked local resource(s) · '+result.skipped+' unsupported item(s) removed. Local preview only; no backend or persistent storage. Page changes reset in-memory state.';resize119()
  }
@@ -293,12 +325,17 @@
    clearTimeout(auditTimer147);layoutReport147.textContent='Static layout · '+data.width+' px · '+(data.overflow?data.overflow+' px horizontal overflow':'No horizontal overflow detected')+' · '+data.missing+' of '+data.images+' visible HTML image(s) not loaded. Project scripts disabled; no runtime or device certification.'
    return
   }
+  if(data?.token===token&&data.type==='nox-runtime180-ready'){if(!runtimeReady180){runtimeReady180=true;updateRuntime180()}return}
+  if(data?.token===token&&data.type==='nox-runtime180'){
+   if(runtimeEvents180.length>=24||typeof data.kind!=='string'||!Object.prototype.hasOwnProperty.call(runtimeKinds180,data.kind)||!Number.isSafeInteger(data.line)||data.line<0||data.line>1000000)return
+   runtimeEvents180.push({kind:data.kind,line:data.line});updateRuntime180();return
+  }
   if(!data||data.type!=='nox-local-route106'||data.token!==token||typeof data.path!=='string'||!files?.has(data.path)||!/\.html$/i.test(data.path)||typeof data.hash!=='string'||data.hash.length>200)return
   const move=()=>{routeTimer109=0;if(!d.open||!frame||e.source!==frame.contentWindow||data.token!==token)return;lastMove=performance.now();show(data.path,data.hash)}
   const delay=Math.max(0,250-(performance.now()-lastMove))
   if(delay){if(!routeTimer109)routeTimer109=setTimeout(move,delay)}else move()
  })
- d.addEventListener('close',()=>{if(d.open)return;observer119?.disconnect();observer119=null;summary119='';audit147=false;clearTimeout(auditTimer147);auditWidth147=0;previewOrigin149=null;measurements148.clear();collected148.hidden=true;collected148.open=false;renderReport148();layoutReport147.hidden=true;layoutReport147.textContent='';clearTimeout(routeTimer109);routeTimer109=0;host.replaceChildren();files=null;photos140=new Map();frame=null;page='';history=[];token='';owner=null})
+ d.addEventListener('close',()=>{if(d.open)return;observer119?.disconnect();observer119=null;summary119='';audit147=false;resetRuntime180();runtime180.hidden=true;clearTimeout(auditTimer147);auditWidth147=0;previewOrigin149=null;measurements148.clear();collected148.hidden=true;collected148.open=false;renderReport148();layoutReport147.hidden=true;layoutReport147.textContent='';clearTimeout(routeTimer109);routeTimer109=0;host.replaceChildren();files=null;photos140=new Map();frame=null;page='';history=[];token='';owner=null})
  if(document.getElementById('thread'))new MutationObserver(()=>{if(d.open&&owner!==active)d.close()}).observe(document.getElementById('thread'),{childList:true})
  function open(entries,skipRepair=false,media=[],reply=null){
   try{validEntries(entries);if(!NoxBackup.appMedia140({files:media,updated:0}))throw Error('Invalid project photos.');if(!skipRepair&&repairCandidates109(entries).length){reviewRepair109(entries,true,media);return}files=validEntries(entries);photos140=new Map(media)}catch(e){notice(e.message);return}

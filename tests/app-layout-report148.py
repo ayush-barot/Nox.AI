@@ -69,7 +69,7 @@ with sync_playwright() as p:
   picker.select_option('phone');expect(report).to_contain_text('268 px horizontal overflow')
   summary=panel.get_by_text('Measured layout report · 4 observation(s)',exact=True)
   expect(summary).to_be_visible();summary.click()
-  details=panel.locator('details');expect(details).to_contain_text('index.html · phone 390 px · 268 px overflow · 1/2 HTML image(s) not loaded')
+  details=panel.locator('#appMeasured148');expect(details).to_contain_text('index.html · phone 390 px · 268 px overflow · 1/2 HTML image(s) not loaded')
   expect(details).to_contain_text('index.html · tablet 768 px · 0 px overflow')
   expect(details).to_contain_text('index.html · desktop 1280 px · 0 px overflow')
   expect(details).to_contain_text('pages/menu.html · desktop 1280 px · 0 px overflow')
