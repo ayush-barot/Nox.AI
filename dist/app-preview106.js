@@ -119,6 +119,13 @@
  const host=el('div','',d);host.id='appPreviewHost184';host.style.cssText='flex:1;min-height:0;min-width:0;overflow:hidden;position:relative;background:var(--hover,#7772)'
  // Immersive app view preserves the isolated browsing context and viewport
  // preset; only the surrounding chrome changes. Exit is always available.
+ // Keep diagnostics readable without consuming the running app's viewport.
+ // The panels scroll independently, and opening one closes the other reports.
+ const diagnosticPanels192=[photoReadiness190,runtime180,collected148];
+ for(const panel of diagnosticPanels192)panel.addEventListener('toggle',()=>{
+  if(!d.open||panel.hidden||!panel.open)return;
+  for(const other of diagnosticPanels192)if(other!==panel)other.open=false;
+ });
  const exit184=el('button','Exit full view',d);exit184.id='appFullExit184';exit184.type='button';exit184.hidden=true;
  function setFull184(on,focus=true){
   if(on&&(!d.open||audit147||!frame))return;
@@ -130,6 +137,7 @@
  document.body.append(d)
  const css=el('style');css.textContent='#appPreview106[open]{display:flex}@media(max-width:700px){#appPreview106[open]{position:fixed!important;inset:var(--phoneY,0px) 0 auto!important;width:100%!important;height:var(--phoneH,100dvh)!important;margin:0!important;max-width:none!important;max-height:none!important;border:0!important;border-radius:0!important}}'
  css.textContent+='#appPreview106.fullApp184[open]{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;max-height:none!important;max-width:none!important;padding:0!important;margin:0!important;border:0!important;border-radius:0!important;gap:0!important}#appPreview106.fullApp184[open]>:not(#appPreviewHost184):not(#appFullExit184){display:none!important}#appFullExit184{position:absolute;z-index:4;top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));background:#20242b;color:#fff;border:1px solid #ffffff55;min-height:44px;min-width:44px;padding:8px 12px;border-radius:22px;box-shadow:0 2px 12px #0005}#appFullExit184[hidden]{display:none!important}@media(max-width:700px){#appPreview106.fullApp184[open]{inset:var(--phoneY,0px) 0 auto!important;height:var(--phoneH,100dvh)!important}}';
+ css.textContent+='#appPreview106>details[open]{max-height:max(88px,min(26dvh,220px));overflow-y:auto;overscroll-behavior:contain;flex:none}#appPreview106>details[open]>summary{position:sticky;top:0;z-index:1;background:var(--panel);padding:4px 0}#appPreview106>details[open] button{min-height:36px}';
  document.head.append(css)
  let files=null,photos140=new Map(),frame=null,page='',history=[],token='',owner=null,lastMove=0,routeTimer109=0,observer119=null,summary119=''
  function validEntries(entries){

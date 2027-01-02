@@ -220,3 +220,5 @@ jobs:
         run: python tests/app-photo-readiness190.py
       - name: Verify reviewed exact photo placement from asset diagnostics
         run: python tests/app-asset-placement191.py
+      - name: Verify app diagnostic scrolling and preserved mobile viewport
+        run: python tests/app-diagnostic-layout192.py
