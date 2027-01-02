@@ -190,3 +190,5 @@ jobs:
         run: python tests/image-diagnostic172.py
       - name: Verify stopped image batches retain completed outputs
         run: python tests/image-stop173.py
+      - name: Verify explicit remaining-only image continuation
+        run: python tests/image-continue174.py

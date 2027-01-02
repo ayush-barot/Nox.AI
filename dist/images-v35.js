@@ -546,10 +546,52 @@ function openViewer38(blob,id,alt){
 }
 
 async function renderAttached35(row,ids){const box=add('div','',row);box.className='ref35-history';for(const id of ids){try{const b=await imageGet32(id);if(!b||!box.isConnected)continue;const im=add('img','',box),u=URL.createObjectURL(b);im.alt='Attached reference image';im.onload=im.onerror=()=>URL.revokeObjectURL(u);im.src=u;bindViewer38(im,b,id)}catch{}}}
+// A stopped batch may continue only slots that were never attempted. The
+// interrupted request may have reached the provider; it is never replayed here.
+function remainingImagePlan174(m){
+ const plan=m?.imageResume174,batch=m?.imageBatch,index=active.indexOf(m),previous=active[index-1];
+ if(!plan||plan.used!==false||batch?.status!=='stopped'||!Number.isInteger(batch.notAttempted)||batch.notAttempted<1||batch.notAttempted>2||batch.notAttempted!==plan.remaining||index<1||previous?.role!=='user')return null;
+ if(!['create','edit','variations','merge'].includes(plan.op)||!['square','portrait','landscape','wide','tall','match'].includes(plan.aspect)||!['square','portrait','landscape','wide','tall'].includes(plan.resolvedAspect))return null;
+ if(!Array.isArray(plan.referenceIds)||plan.referenceIds.length>4||plan.referenceIds.some(id=>typeof id!=='string'||!id)||JSON.stringify(plan.referenceIds)!==JSON.stringify(previous.imageRefs||[]))return null;
+ if(plan.op==='create'&&plan.referenceIds.length||plan.op!=='create'&&!plan.referenceIds.length||plan.op==='merge'&&plan.referenceIds.length<2)return null;
+ if(plan.size!==null&&!['1206,2622','1080,2340'].includes(Array.isArray(plan.size)?plan.size.join(','):''))return null;
+ if(typeof m.imagePrompt!=='string'||!m.imagePrompt.trim()||m.imagePrompt.length>2048||!Array.isArray(m.imageIds)||!m.imageIds.length||m.imageIds.length+plan.remaining>batch.requested)return null;
+ return plan
+}
+async function continueImages174(m){
+ if(busy||reading||temporary||business||doc)return;
+ const plan=remainingImagePlan174(m);if(!plan)return notice('This stopped batch has no unattempted images available.');
+ if($('q').value.trim()||imageRefs35.length)return notice('Keep your current draft safe: finish or clear it before continuing the stopped batch.');
+ if(!cloudAccess||!cloudConsent||!imageConsent35)return notice('Enable cloud image processing and sign in before continuing this batch.');
+ const owner=active,refs=[];reading=true;
+ try{for(const id of plan.referenceIds){const blob=await imageGet32(id);if(!(blob instanceof Blob))throw Error('An original reference is missing on this device. No image request was sent.');refs.push({id,blob,name:'Original reference'})}}
+ catch(e){notice(e.message||'Original references could not be loaded.');return}finally{reading=false}
+ if(owner!==active||busy||remainingImagePlan174(m)!==plan||$('q').value.trim()||imageRefs35.length)return notice('Chat or draft changed. No image request was sent.');
+ const count=plan.remaining;
+ if(!confirm('Generate only '+count+' never-attempted image'+(count===1?'':'s')+' using the original prompt and '+refs.length+' original reference(s)? The interrupted request is not replayed, and already saved images stay unchanged. Free-provider limits apply.'))return;
+ const description='Continue '+count+' previously unattempted image'+(count===1?'':'s')+' from the stopped batch';
+ return runImage35(description,{op:plan.op,prompt:m.imagePrompt,count,aspect:plan.aspect,size:plan.size,continuation174:{message:m,plan,refs,resolvedAspect:plan.resolvedAspect}})
+}
+async function reserveContinuation174(c){
+ if(!c||remainingImagePlan174(c.message)!==c.plan||!chats.includes(active))throw Error('This continuation is no longer available.');
+ const owner=active,key=c.message.imageId;
+ if(typeof key!=='string'||!key||key.length>100)throw Error('This continuation is missing its original result.');
+ // IndexedDB add is atomic across tabs for this browser/account; a crash after
+ // reserving intentionally does not permit automatic replay of the request.
+ const db=await openImageDb110('nox-photo-continuations174.'+imageAccount110);
+ try{await new Promise((resolve,reject)=>{const tx=db.transaction('images','readwrite'),write=tx.objectStore('images').add({reserved:true},key);let failure;write.onerror=()=>{failure=write.error};tx.oncomplete=resolve;tx.onabort=()=>reject(failure||tx.error||Error('Could not record continuation'))})}
+ catch(e){if(e.name==='ConstraintError'){c.plan.used=true;throw Error('Continuation already requested in this browser. Reopen the latest chat. No image request was sent.')}throw Error('Could not safely reserve continuation. No image request was sent.')}
+ finally{db.close()}
+ if(active!==owner||!chats.includes(owner)||remainingImagePlan174(c.message)!==c.plan)throw Error('Chat changed; continuation was not sent.');
+ c.plan.used=true;
+ try{localStorage[ns+'nox']=JSON.stringify(chats)}catch{throw Error('Could not safely record continuation. No image request was sent.')}
+}
 async function renderImage35(row,m){
  const ids=m.imageIds||[m.imageId],box=add('div','',row);box.className='img32 img35-batch';
  if(m.imageFailure172)renderPhotoDiagnostic172(box,m.imageFailure172);
  const batch=m.imageBatch;if(batch&&Number.isInteger(batch.requested)&&batch.requested>1&&batch.requested<=3){const saved=ids.filter(Boolean).length,ending=batch.status==='partial'?'. Next image did not complete'+(batch.notAttempted>0?'; '+batch.notAttempted+' not attempted':'')+'.':batch.status==='stopped'?'. Stopped'+(batch.notAttempted>0?'; '+batch.notAttempted+' not attempted':'')+'.':'';const label=add('p',saved+' of '+batch.requested+' images saved'+ending,box);label.className='imageBatch168';}
+ if(remainingImagePlan174(m)){const resume=action(box,'Generate '+m.imageResume174.remaining+' unattempted image'+(m.imageResume174.remaining===1?'':'s'),()=>continueImages174(m));resume.type='button';add('p','Only never-attempted slots; the interrupted request is not replayed.',box)}
+ else if(m.imageResume174?.used===true)add('p','Continuation already requested; saved images remain unchanged.',box);
  for(const id of ids){let blob;try{blob=await imageGet32(id)}catch{}if(!row.isConnected)return;if(!(blob instanceof Blob)){add('p','Image unavailable in this browser.',box);continue}
   const card=add('div','',box);card.className='imageCard37';
   const img=add('img','',card);img.className='img32-result';img.alt='Image result';const url=URL.createObjectURL(blob);img.onload=img.onerror=()=>URL.revokeObjectURL(url);img.src=url;bindViewer38(img,blob,id);
@@ -648,7 +690,7 @@ async function runImage35(query,request){
  if(!Number.isInteger(request.count)||request.count<1||request.count>3)return notice('Choose 1, 2 or 3 separate images per request. Your prompt is retained.')
  if(request.referenceAmbiguous)return notice('More than one numbered photo requested. Choose one image to edit, or explicitly attach multiple photos for a merge. Your prompt is retained.')
  if(request.referenceOrdinal!==null&&request.referenceOrdinal!==undefined){const available=imageRefs35.length||lastImageResult169().length;if(!available||imageRefs35.length!==1&&(request.referenceOrdinal<1||request.referenceOrdinal>available))return notice('That numbered image is unavailable. Select the exact photo using its Edit button. Your prompt is retained.')}
- if(request.op==='edit'&&!imageRefs35.length&&!request.referenceOrdinal&&recentPhotos40().length>1)return notice('Multiple previous images found. Tap Edit on the exact photo to use. Your prompt is retained.')
+ if(request.op==='edit'&&!request.continuation174&&!imageRefs35.length&&!request.referenceOrdinal&&recentPhotos40().length>1)return notice('Multiple previous images found. Tap Edit on the exact photo to use. Your prompt is retained.')
  if(!local){
   if(!cloudHost||business||doc)return notice('Use a regular hosted cloud chat for generative image tools.');
   if(!cloudMode){cloudMode=true;try{localStorage.setItem(cloudModeKey,'cloud')}catch{}updateCloudMode()}
@@ -661,7 +703,7 @@ async function runImage35(query,request){
   if(!count)return notice('Attach a photo or generate one in this chat first.')
   if(!confirm('Send your question and '+count+(imageRefs35.length?' attached':' most recent chat')+' image(s) to Gemini or OpenRouter free vision providers? They may store inputs. Avoid sensitive photos.'))return
  }
- const photoOwner173=active;
+ const photoOwner173=active,resume174=request.continuation174;let nextPlan174=null;
  const diagnosticContext={surface:'chat',operation:request.op,aspect:request.aspect,references:imageRefs35.length,requested:request.count,index:1,attempts:0};let diagnosticReason='preflight';
  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),['matte','superres'].includes(request.op)?900000:request.count>1?155000:55000),results=[],refIds=[];let loader;
  busy=true;cancelled=false;inflight=()=>ctrl.abort();$('stop').hidden=false;$('send').hidden=true;
@@ -671,7 +713,7 @@ async function runImage35(query,request){
  main.classList.remove('empty');$('thread').replaceChildren();for(const [i,m] of active.entries())message(m,i);add('p',query).className='user';
  loader=imageLoader35(vision?'Reading image':local?'Processing image':request.op==='create'?'Creating image':'Editing image');notice('');
  try{
-  let refs=request.op==='create'&&!imageRefs35.length?[]:await latestRefs35(request);
+  let refs=resume174?resume174.refs.slice():request.op==='create'&&!imageRefs35.length?[]:await latestRefs35(request);
   if(request.op!=='create'&&!refs.length)throw Error('Attach an image or select a previous image as reference.');
   if(!local&&!vision){const check=await fetch('/api/chat',{cache:'no-store',credentials:'same-origin',signal:ctrl.signal});if(!check.ok||!(await check.json()).imageAvailable)throw Error('Cloud image generation is not active. Add CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN to Vercel production secrets. Local image tools are available.')}
   for(const r of refs){if(!r.id){r.id=crypto.randomUUID();await imagePut32(r.id,r.blob)}refIds.push(r.id)}
@@ -681,10 +723,10 @@ async function runImage35(query,request){
    if(request.op==='merge'&&refs.length<2)throw Error('Attach at least two references for AI merging.');
    if(request.op==='expand'&&refs.length){const c=await bitmap35(refs[0].blob,1024);const padded=expandCanvas35(c,'transparent '+query);refs=[{blob:await blob35(padded)},...refs.slice(1)]}
    const references=await Promise.all(refs.slice(0,4).map(r=>reference35(r.blob)));
-   const aspect=await imageAspect164(request,refs);diagnosticContext.references=references.length;diagnosticContext.aspect=aspect;
+   const aspect=resume174?resume174.resolvedAspect:await imageAspect164(request,refs);diagnosticContext.references=references.length;diagnosticContext.aspect=aspect;
    const prompt=(request.size?'Create a full-bleed vertical phone wallpaper. Keep the subject within the central narrow column, with uncluttered space at the top for a clock. Render only the artwork, no phone mockup, frame, UI, icons, clock or watermark. If the user gives no subject, use flowing luminous blue and teal glass ribbons on deep midnight black. ':'')+(request.op==='edit'&&request.aspect==='match'?'Preserve the reference subject, camera framing and composition except for the requested changes. ':'')+(request.op==='expand'?'Extend the original scene into the added borders; preserve the center subject. ':request.op==='variations'?'Create a distinct variation of the reference, maintaining its subject. ':request.op==='merge'?'Blend the reference images into a single coherent composition. ':'')+request.prompt;
    for(let k=0;k<request.count;k++){
-    ctrl.signal.throwIfAborted();loader.step(k+1,request.count);diagnosticContext.index=k+1;diagnosticContext.attempts=0;diagnosticReason='network-or-interrupted';
+    ctrl.signal.throwIfAborted();if(k===0&&resume174){await reserveContinuation174(resume174);ctrl.signal.throwIfAborted()}loader.step(k+1,request.count);diagnosticContext.index=k+1;diagnosticContext.attempts=0;diagnosticReason='network-or-interrupted';
     const res=await requestImage167({prompt:prompt.slice(0,2048),references,aspect},ctrl.signal,n=>notice('Image provider busy · retrying once in '+n+' seconds.'),()=>diagnosticContext.attempts++).catch(e=>{globalThis.NoxUsage65?.record('Image generation','network error','Cloudflare');throw e});
     ctrl.signal.throwIfAborted();globalThis.NoxUsage65?.record('Image generation','HTTP '+res.status,'Cloudflare');
     if(res.status===401){cloudAccess=false;cloudConsent=false;updateCloudMode();throw photoFailure172(res,{error:'Session expired. Retry to sign in again.',reason:'session-expired'},diagnosticContext)}
@@ -707,7 +749,7 @@ async function runImage35(query,request){
  }catch(e){
   if(active!==photoOwner173){results.length=0;return}
   if(!local&&!vision&&!cancelled)failureDiagnostic=e.photoDiagnostic||photoDiagnostic172(diagnosticContext,{reason:diagnosticReason});
-  if(!results.length||cancelled&&(local||vision)){if(!$('q').value){$('q').value=query;$('q').oninput();if(explicit45)window.selectImage45?.()}render();if(!cancelled){main.classList.remove('empty');add('p',query).className='user';add('p',e.message||'Image request failed.').className='img35-error';if(e.retryAfter)add('p','Wait about '+e.retryAfter+' seconds before retrying. Your prompt and references are still available.').className='img35-error';action($('thread'),'Retry',()=>retry45(query,explicit45));renderPhotoDiagnostic172($('thread'),failureDiagnostic)}notice(cancelled?'Stopped · Draft retained.':'Image request not completed. Draft retained.')}
+  if(!results.length||cancelled&&(local||vision)){if(!resume174&&!$('q').value){$('q').value=query;$('q').oninput();if(explicit45)window.selectImage45?.()}render();if(!cancelled){main.classList.remove('empty');add('p',query).className='user';add('p',e.message||'Image request failed.').className='img35-error';if(e.retryAfter)add('p','Wait about '+e.retryAfter+' seconds before retrying. Your prompt and references are still available.').className='img35-error';if(!resume174)action($('thread'),'Retry',()=>retry45(query,explicit45));else add('p','Previous images remain saved. This continuation does not automatically retry.');renderPhotoDiagnostic172($('thread'),failureDiagnostic)}notice(resume174?'Continuation not completed · Previous images kept.':cancelled?'Stopped · Draft retained.':'Image request not completed. Draft retained.')}
   else if(results.length<request.count){batchStopped=cancelled;batchFailure=batchStopped?'Stopped by user; completed images kept.':'The next image did not complete; remaining images were not attempted.';notice(batchStopped?'Stopped · Completed images kept.':'Partial batch completed: '+e.message)}
  }
 
@@ -718,8 +760,8 @@ async function runImage35(query,request){
    if(bot)active[0].bot=bot
    if(active.length===2)meta(active).project=dot25?'':group
    chats=[active,...chats.filter(c=>c!==active)];persist();resetImageRefs35();render();notice('Check extracted text against the original image.')
-  }else if(results.length&&(!cancelled||!local&&!vision)){const ids=[];for(const r of results){const id=crypto.randomUUID();await imagePut32(id,r.blob);ids.push(id)}active.push({role:'user',content:query,imageRefs:refIds},{role:'assistant',content:results.map(r=>r.label).join('; ')+(request.count>1?' · '+ids.length+' of '+request.count+' images saved. '+batchFailure:''),imageId:ids[0],imageIds:ids,imagePrompt:request.prompt,imageLabel:results[0].label,...(failureDiagnostic?{imageFailure172:failureDiagnostic}:{}),...(request.count>1?{imageBatch:{requested:request.count,saved:ids.length,notAttempted:Math.max(0,request.count-Math.max(ids.length,diagnosticContext.attempts>0?diagnosticContext.index:ids.length)),status:batchStopped?'stopped':batchFailure?'partial':'complete'}}:{})});if(dot25)meta(active).dot25=true;if(bot)active[0].bot=bot;if(!meta(active).project&&active.length===2)meta(active).project=dot25?'':group;chats=[active,...chats.filter(c=>c!==active)];persist();resetImageRefs35();render();if(results.length===request.count)notice('');else if(batchStopped)notice('Stopped · '+results.length+' of '+request.count+' images saved.')}}
-  catch(e){if(!$('q').value){$('q').value=query;$('q').oninput();if(explicit45)window.selectImage45?.()}notice('Could not save the result locally.')}
+  }else if(results.length&&(!cancelled||!local&&!vision)){const ids=[];for(const r of results){const id=crypto.randomUUID();await imagePut32(id,r.blob);ids.push(id)}const notAttempted174=Math.max(0,request.count-Math.max(ids.length,diagnosticContext.attempts>0?diagnosticContext.index:ids.length));if(batchStopped&&notAttempted174>0&&['create','edit','variations','merge'].includes(request.op))nextPlan174={op:request.op,aspect:request.aspect,resolvedAspect:diagnosticContext.aspect,size:request.size||null,referenceIds:refIds.slice(),remaining:notAttempted174,used:false};active.push({role:'user',content:query,imageRefs:refIds},{role:'assistant',content:results.map(r=>r.label).join('; ')+(request.count>1?' · '+ids.length+' of '+request.count+' images saved. '+batchFailure:''),imageId:ids[0],imageIds:ids,imagePrompt:request.prompt,imageLabel:results[0].label,...(failureDiagnostic?{imageFailure172:failureDiagnostic}:{}),...(nextPlan174?{imageResume174:nextPlan174}:{}),...(request.count>1?{imageBatch:{requested:request.count,saved:ids.length,notAttempted:notAttempted174,status:batchStopped?'stopped':batchFailure?'partial':'complete'}}:{})});if(dot25)meta(active).dot25=true;if(bot)active[0].bot=bot;if(!meta(active).project&&active.length===2)meta(active).project=dot25?'':group;chats=[active,...chats.filter(c=>c!==active)];persist();resetImageRefs35();render();if(results.length===request.count)notice('');else if(batchStopped)notice('Stopped · '+results.length+' of '+request.count+' images saved.')}}
+  catch(e){if(!resume174&&!$('q').value){$('q').value=query;$('q').oninput();if(explicit45)window.selectImage45?.()}notice('Could not save the result locally.')}
   finally{loader?.stop();clearTimeout(timer);busy=false;inflight=null;$('stop').hidden=true;$('send').hidden=false;for(const id of ['q','attach','remove','model','tools','plus','learn','code','write','temp'])$(id).disabled=false;$('send').disabled=false}
  }
 }

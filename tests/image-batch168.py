@@ -44,6 +44,7 @@ with sync_playwright() as p:
   send('Generate 3 portrait photos of a bicycle')
   expect(page.locator('#thread').get_by_text('1 of 3 images saved. Next image did not complete; 1 not attempted.',exact=True)).to_be_visible()
   assert len(posts)==5
+  expect(page.get_by_role('button',name='Generate 1 unattempted image',exact=True)).to_have_count(0)
   expect(page.locator('#thread').get_by_role('img',name='Image result')).to_have_count(4)
   page.reload()
   partial=page.locator('#thread').get_by_text('1 of 3 images saved. Next image did not complete; 1 not attempted.',exact=True)
