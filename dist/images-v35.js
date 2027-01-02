@@ -589,7 +589,7 @@ async function reserveContinuation174(c){
 async function renderImage35(row,m){
  const ids=m.imageIds||[m.imageId],box=add('div','',row);box.className='img32 img35-batch';
  if(m.imageFailure172)renderPhotoDiagnostic172(box,m.imageFailure172);
- const batch=m.imageBatch;if(batch&&Number.isInteger(batch.requested)&&batch.requested>1&&batch.requested<=3){const saved=ids.filter(Boolean).length,ending=batch.status==='partial'?'. Next image did not complete'+(batch.notAttempted>0?'; '+batch.notAttempted+' not attempted':'')+'.':batch.status==='stopped'?'. Stopped'+(batch.notAttempted>0?'; '+batch.notAttempted+' not attempted':'')+'.':'';const label=add('p',saved+' of '+batch.requested+' images saved'+ending,box);label.className='imageBatch168';}
+ const batch=m.imageBatch;if(batch&&Number.isInteger(batch.requested)&&batch.requested>1&&batch.requested<=3){const saved=ids.filter(Boolean).length,ending=batch.status==='partial'?'. Next image did not complete'+(batch.notAttempted>0?'; '+batch.notAttempted+' not attempted':'')+'.':batch.status==='stopped'?'. Stopped'+(batch.notAttempted>0?'; '+batch.notAttempted+' not attempted':'')+'.':batch.status==='running'?'. Batch unfinished; an in-flight request may have completed. No automatic resume.':'';const label=add('p',saved+' of '+batch.requested+' images saved'+ending,box);label.className='imageBatch168';}
  if(remainingImagePlan174(m)){const resume=action(box,'Generate '+m.imageResume174.remaining+' unattempted image'+(m.imageResume174.remaining===1?'':'s'),()=>continueImages174(m));resume.type='button';add('p','Only never-attempted slots; the interrupted request is not replayed.',box)}
  else if(m.imageResume174?.used===true)add('p','Continuation already requested; saved images remain unchanged.',box);
  for(const id of ids){let blob;try{blob=await imageGet32(id)}catch{}if(!row.isConnected)return;if(!(blob instanceof Blob)){add('p','Image unavailable in this browser.',box);continue}
@@ -657,7 +657,7 @@ function sanitizeImageDiagnostic172(d={}){
  return {version:/^\d{2,5}$/.test(String(d.version||''))?String(d.version):'unknown',time:typeof d.time==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(d.time)?d.time:null,
  surface:oneOf(d.surface,['chat','website'],'chat'),operation:oneOf(d.operation,['create','edit','variations','expand','merge','website-photo'],'create'),aspect:oneOf(d.aspect,['square','portrait','landscape','wide','tall','match'],'unknown'),
  references:integer(d.references,0,4),requested:integer(d.requested,1,3),index:integer(d.index,1,3),attempts:integer(d.attempts,0,2),apiStatus:integer(d.apiStatus,100,599),providerStatus:integer(d.providerStatus,100,599),providerCode:integer(d.providerCode,1000,99999),retryAfter:integer(d.retryAfter,1,120),
- reason:oneOf(d.reason,['local-busy','local-rate','daily-quota','temporary-capacity','paid-required','authorization','input-too-large','timeout','model-unavailable','moderation','dimensions','model-input','invalid-request','provider-error','preflight','session-expired','invalid-output','network-or-interrupted','unclassified'],'unclassified')};
+ reason:oneOf(d.reason,['local-busy','local-rate','daily-quota','temporary-capacity','paid-required','authorization','input-too-large','timeout','model-unavailable','moderation','dimensions','model-input','invalid-request','provider-error','preflight','session-expired','invalid-output','network-or-interrupted','local-storage','unclassified'],'unclassified')};
 }
 function photoDiagnostic172(context,meta={}){return sanitizeImageDiagnostic172({...context,...meta,version:imageBuild172,time:new Date().toISOString()})}
 function photoFailure172(response,data,context){
@@ -706,6 +706,24 @@ async function runImage35(query,request){
  const photoOwner173=active,resume174=request.continuation174;let nextPlan174=null;
  const diagnosticContext={surface:'chat',operation:request.op,aspect:request.aspect,references:imageRefs35.length,requested:request.count,index:1,attempts:0};let diagnosticReason='preflight';
  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),['matte','superres'].includes(request.op)?900000:request.count>1?155000:55000),results=[],refIds=[];let loader;
+ const incremental175=!local&&!vision&&request.count>1;let receipt175=null;
+ // Write every fully validated image and its receipt before starting another
+ // request. A hard close can lose an in-flight response, never auto-replay it.
+ async function saveReceipt175(status,notAttempted){
+  if(active!==photoOwner173)throw Error('Chat changed; image result not placed in another chat.');
+  for(const r of results)if(!r.id){const id=crypto.randomUUID();await imagePut32(id,r.blob);r.id=id}
+  if(active!==photoOwner173)throw Error('Chat changed; image result not placed in another chat.');
+  const ids=results.map(r=>r.id);if(!ids.length)return;
+  if(!receipt175){receipt175={role:'assistant'};active.push({role:'user',content:query,imageRefs:refIds.slice()},receipt175);if(dot25)meta(active).dot25=true;if(bot)active[0].bot=bot;if(!meta(active).project&&active.length===2)meta(active).project=dot25?'':group}
+  Object.assign(receipt175,{content:results.map(r=>r.label).join('; ')+(request.count>1?' · '+ids.length+' of '+request.count+' images saved. '+(status==='running'?'Batch unfinished.':batchFailure):''),imageId:ids[0],imageIds:ids,imagePrompt:request.prompt,imageLabel:results[0].label});
+  if(request.count>1)receipt175.imageBatch={requested:request.count,saved:ids.length,notAttempted,status};
+  if(failureDiagnostic)receipt175.imageFailure172=failureDiagnostic;if(nextPlan174)receipt175.imageResume174=nextPlan174;
+  chats=[active,...chats.filter(c=>c!==active)];
+  // Unlike the general persist() helper, a failed write must stop future
+  // requests. Keeping the current in-memory receipt permits local recovery.
+  try{localStorage[ns+'nox']=JSON.stringify(chats)}catch{throw Error('Could not save photo progress locally. No further image requests were started.')}
+ }
+
  busy=true;cancelled=false;inflight=()=>ctrl.abort();$('stop').hidden=false;$('send').hidden=true;
  const explicit45=window.composerMode45?.()==='image'
  window.resetMode45?.();$('q').value='';$('q').oninput()
@@ -726,7 +744,7 @@ async function runImage35(query,request){
    const aspect=resume174?resume174.resolvedAspect:await imageAspect164(request,refs);diagnosticContext.references=references.length;diagnosticContext.aspect=aspect;
    const prompt=(request.size?'Create a full-bleed vertical phone wallpaper. Keep the subject within the central narrow column, with uncluttered space at the top for a clock. Render only the artwork, no phone mockup, frame, UI, icons, clock or watermark. If the user gives no subject, use flowing luminous blue and teal glass ribbons on deep midnight black. ':'')+(request.op==='edit'&&request.aspect==='match'?'Preserve the reference subject, camera framing and composition except for the requested changes. ':'')+(request.op==='expand'?'Extend the original scene into the added borders; preserve the center subject. ':request.op==='variations'?'Create a distinct variation of the reference, maintaining its subject. ':request.op==='merge'?'Blend the reference images into a single coherent composition. ':'')+request.prompt;
    for(let k=0;k<request.count;k++){
-    ctrl.signal.throwIfAborted();if(k===0&&resume174){await reserveContinuation174(resume174);ctrl.signal.throwIfAborted()}loader.step(k+1,request.count);diagnosticContext.index=k+1;diagnosticContext.attempts=0;diagnosticReason='network-or-interrupted';
+    ctrl.signal.throwIfAborted();if(k===0&&resume174){await reserveContinuation174(resume174);ctrl.signal.throwIfAborted()}if(incremental175&&receipt175){diagnosticReason='local-storage';await saveReceipt175('running',request.count-k-1);ctrl.signal.throwIfAborted()}loader.step(k+1,request.count);diagnosticContext.index=k+1;diagnosticContext.attempts=0;diagnosticReason='network-or-interrupted';
     const res=await requestImage167({prompt:prompt.slice(0,2048),references,aspect},ctrl.signal,n=>notice('Image provider busy · retrying once in '+n+' seconds.'),()=>diagnosticContext.attempts++).catch(e=>{globalThis.NoxUsage65?.record('Image generation','network error','Cloudflare');throw e});
     ctrl.signal.throwIfAborted();globalThis.NoxUsage65?.record('Image generation','HTTP '+res.status,'Cloudflare');
     if(res.status===401){cloudAccess=false;cloudConsent=false;updateCloudMode();throw photoFailure172(res,{error:'Session expired. Retry to sign in again.',reason:'session-expired'},diagnosticContext)}
@@ -743,6 +761,7 @@ async function runImage35(query,request){
       const fitted=await blob35(out,'image/jpeg',.96);ctrl.signal.throwIfAborted();results.push({blob:fitted,label:'Phone wallpaper · '+w+' × '+h+' · fitted to screen'})
      }else results.push({blob,label:'AI-generated image · FLUX.2 Klein'})
     }finally{decoded.close()}
+    if(incremental175){diagnosticReason='local-storage';await saveReceipt175(results.length===request.count?'complete':'running',request.count-k-1)}
    }
   }
   if(cancelled||ctrl.signal.aborted)throw Error('Stopped');
@@ -760,8 +779,11 @@ async function runImage35(query,request){
    if(bot)active[0].bot=bot
    if(active.length===2)meta(active).project=dot25?'':group
    chats=[active,...chats.filter(c=>c!==active)];persist();resetImageRefs35();render();notice('Check extracted text against the original image.')
-  }else if(results.length&&(!cancelled||!local&&!vision)){const ids=[];for(const r of results){const id=crypto.randomUUID();await imagePut32(id,r.blob);ids.push(id)}const notAttempted174=Math.max(0,request.count-Math.max(ids.length,diagnosticContext.attempts>0?diagnosticContext.index:ids.length));if(batchStopped&&notAttempted174>0&&['create','edit','variations','merge'].includes(request.op))nextPlan174={op:request.op,aspect:request.aspect,resolvedAspect:diagnosticContext.aspect,size:request.size||null,referenceIds:refIds.slice(),remaining:notAttempted174,used:false};active.push({role:'user',content:query,imageRefs:refIds},{role:'assistant',content:results.map(r=>r.label).join('; ')+(request.count>1?' · '+ids.length+' of '+request.count+' images saved. '+batchFailure:''),imageId:ids[0],imageIds:ids,imagePrompt:request.prompt,imageLabel:results[0].label,...(failureDiagnostic?{imageFailure172:failureDiagnostic}:{}),...(nextPlan174?{imageResume174:nextPlan174}:{}),...(request.count>1?{imageBatch:{requested:request.count,saved:ids.length,notAttempted:notAttempted174,status:batchStopped?'stopped':batchFailure?'partial':'complete'}}:{})});if(dot25)meta(active).dot25=true;if(bot)active[0].bot=bot;if(!meta(active).project&&active.length===2)meta(active).project=dot25?'':group;chats=[active,...chats.filter(c=>c!==active)];persist();resetImageRefs35();render();if(results.length===request.count)notice('');else if(batchStopped)notice('Stopped · '+results.length+' of '+request.count+' images saved.')}}
-  catch(e){if(!resume174&&!$('q').value){$('q').value=query;$('q').oninput();if(explicit45)window.selectImage45?.()}notice('Could not save the result locally.')}
+  }else if(results.length&&(!cancelled||!local&&!vision)){
+   const notAttempted174=Math.max(0,request.count-Math.max(results.length,diagnosticContext.attempts>0?diagnosticContext.index:results.length));
+   if(batchStopped&&notAttempted174>0&&['create','edit','variations','merge'].includes(request.op))nextPlan174={op:request.op,aspect:request.aspect,resolvedAspect:diagnosticContext.aspect,size:request.size||null,referenceIds:refIds.slice(),remaining:notAttempted174,used:false};
+   await saveReceipt175(batchStopped?'stopped':batchFailure?'partial':'complete',notAttempted174);resetImageRefs35();render();if(results.length===request.count)notice('');else if(batchStopped)notice('Stopped · '+results.length+' of '+request.count+' images saved.')}}
+  catch(e){if(!receipt175&&!resume174&&!$('q').value){$('q').value=query;$('q').oninput();if(explicit45)window.selectImage45?.()}if(receipt175)render();notice('Could not save the result locally. No further requests were sent.')}
   finally{loader?.stop();clearTimeout(timer);busy=false;inflight=null;$('stop').hidden=true;$('send').hidden=false;for(const id of ['q','attach','remove','model','tools','plus','learn','code','write','temp'])$(id).disabled=false;$('send').disabled=false}
  }
 }

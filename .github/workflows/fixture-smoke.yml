@@ -192,3 +192,5 @@ jobs:
         run: python tests/image-stop173.py
       - name: Verify explicit remaining-only image continuation
         run: python tests/image-continue174.py
+      - name: Verify incremental image persistence before a hard close
+        run: python tests/image-hard-close175.py
