@@ -184,3 +184,5 @@ jobs:
         run: python tests/image-reference169.py
       - name: Verify phone photo attachment format and pixel-cap handling
         run: python tests/image-attachment170.py
+      - name: Verify new detail versus new photo and multiple ordinal ambiguity
+        run: python tests/image-intent171.py

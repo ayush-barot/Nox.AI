@@ -96,21 +96,26 @@ function imageIntent35(query){
   ||/^(?:(?:please|can you|could you) )?(?:draw|paint|sketch|render)\s+(?!a?\s*(?:conclusion|comparison|attention|table|graph|chart|diagram)\b)/i.test(q)
   ||/^(?:generate|create|make) (?:a |an )?(?:cat|dog|car|city|landscape|mountain|character|house|robot)\b/i.test(q);
  const refers=/\b(?:this|it|same|previous|last|uska|iska|iski|isko|ise|isme|ismein|usme|yeh|background|colou?r|rang|pichli|pichhli|pichle|pichhle|purani|purana)\b/i.test(q);
- const edit=/\b(?:edit|change|replace|recolou?r|restyle|remove|add|turn|make|kar\s*do|kr\s*do|karo|kro|badal|hata\w*|rakho|bana\s*do|banao)\b/i.test(q);
+ const edit=/\b(?:edit|change|replace|recolou?r|restyle|remove|add|turn|make|kar\s*do|kr\s*do|karo|kro|badal|hata\w*|rakho|bana\s*do|banao)\b/i.test(q)||/\b(?:give|set|put)\b.+\b(?:background|colou?r|lighting|tone|crop)\b/i.test(q);
  const command=q.replace(/^\/image\s*/i,'');
  // An explicit edit of the previous picture must not silently become a new image.
- const freshPhoto=/\b(?:new|another|nayi|naya|nayi wali|naya wala)\b/i.test(command);
+ // 'New background' and 'another flower' modify the existing image, not its identity.
+ const freshPhoto=/\b(?:new|another|nayi(?: wali)?|naya(?: wala)?)\s+(?:(?:portrait|landscape|square|wide|vertical|separate|different|realistic|photorealistic|beautiful|cinematic|professional|red|blue|green|black|white|orange|yellow|purple|dark|light)\s+){0,3}(?:photos?|images?|pictures?|pics?|tasveer|artwork|wallpapers?|posters?|logos?|illustrations?)\b/i.test(command);
  // Nearby demonstrative + photo noun is a clear reference, including
  // common Hinglish constructions. Do not infer a reference from "photo banao".
  const namedReference=/\b(?:this|that|same|previous|last|is|iss|us|yeh|ye|woh|pichli|pichhli|pichle|pichhle|purani|purana)\s+(?:photo|image|picture|pic|tasveer)\b/i.test(command)
- const ordinalMatch=command.match(/\b(first|second|third|fourth|fifth|pehli|pehla|pahli|pahla|dusri|dusra|doosri|doosra|teesri|teesra|tisri|tisra|chauthi|chautha|\d+(?:st|nd|rd|th))\s+(?:photo|image|picture|pic|tasveer)\b/i)
  const ordinals={first:1,second:2,third:3,fourth:4,fifth:5,pehli:1,pehla:1,pahli:1,pahla:1,dusri:2,dusra:2,doosri:2,doosra:2,teesri:3,teesra:3,tisri:3,tisra:3,chauthi:4,chautha:4};
- const referenceOrdinal=!freshPhoto&&ordinalMatch&&edit?(ordinals[ordinalMatch[1].toLowerCase()]??parseInt(ordinalMatch[1],10)):null;
+ const token='(?:'+Object.keys(ordinals).join('|')+'|\\d+(?:st|nd|rd|th))';
+ const clauses=[...command.matchAll(new RegExp('\\b('+token+'(?:\\s*(?:,|and|aur|&)\\s*'+token+')*)\\s+(?:photos?|images?|pictures?|pics?|tasveer)\\b','gi'))];
+ const targets=[...new Set(clauses.flatMap(m=>[...m[1].matchAll(new RegExp('\\b'+token+'\\b','gi'))].map(v=>ordinals[v[0].toLowerCase()]??parseInt(v[0],10))))];
+ const referenceAmbiguous=edit&&targets.length>1,referenceOrdinal=edit&&targets.length===1?targets[0]:null;
 
- const explicitReference=!freshPhoto&&(direct&&/^(?:edit|recolou?r|restyle|replace|remove|change|variations?|extend|expand|upscale)\b/i.test(command)||namedReference&&edit||referenceOrdinal!==null);
+
+ const explicitReference=referenceOrdinal!==null||referenceAmbiguous||!freshPhoto&&(direct&&/^(?:edit|recolou?r|restyle|replace|remove|change|variations?|extend|expand|upscale)\b/i.test(command)||namedReference&&edit);
  const reuse=explicitReference||recent&&!freshPhoto&&(edit&&refers||/^(?:variations?|extend|expand)\b/i.test(command));
  const transform=transformIntent39(command);
- if(has&&transform)return {op:'transform',prompt:command,count:1};
+ if(referenceAmbiguous)return {op:'edit',prompt:command,count:1,referenceAmbiguous:true};
+ if(has&&transform)return {op:'transform',prompt:command,count:1,referenceOrdinal};
  let op;
  if((direct&&!attached&&!reuse)||(!attached&&create&&!reuse))op=attached?'edit':'create';
  else if(has||explicitReference){
@@ -134,7 +139,7 @@ function imageIntent35(query){
  const aspect=/\b16\s*:\s*9\b/i.test(q)?'wide':/\b9\s*:\s*16\b/i.test(q)?'tall':mobileWall?'portrait':/\b(?:landscape|4:3|wide)\b/i.test(q)?'landscape':/\b(?:portrait|3:4|vertical|phone wallpaper)\b/i.test(q)?'portrait':/\b(?:square|1:1)\b/i.test(q)?'square':op==='create'?'square':'match';
  const fit=mobileWall&&['create','edit','variations'].includes(op)&&!/\b(?:9\s*:\s*16|3\s*:\s*4|4\s*:\s*3)\b/.test(q)
  const size=fit?(/\bi\s*phone\s*17\b(?!\s*(?:pro|max|air|e)\b)/i.test(q)?[1206,2622]:[1080,2340]):null
- return {op,prompt:q.replace(/^\/image\s*/i,''),count,aspect,size,referenceOrdinal};
+ return {op,prompt:q.replace(/^\/image\s*/i,''),count,aspect,size,referenceOrdinal,referenceAmbiguous};
 }
 // Request the nearest supported composition for an edit unless the user
 // explicitly asks for a new output ratio. A reference is never stretched.
@@ -619,6 +624,7 @@ async function runImage35(query,request){
  const local=['matte','superres','transform','remove-background','upscale','expand-canvas','collage','animate'].includes(request.op);
  if(temporary){return notice('Leave temporary chat before using image tools; results are stored in this browser.')}
  if(!Number.isInteger(request.count)||request.count<1||request.count>3)return notice('Choose 1, 2 or 3 separate images per request. Your prompt is retained.')
+ if(request.referenceAmbiguous)return notice('More than one numbered photo requested. Choose one image to edit, or explicitly attach multiple photos for a merge. Your prompt is retained.')
  if(request.referenceOrdinal!==null&&request.referenceOrdinal!==undefined){const available=imageRefs35.length||lastImageResult169().length;if(!available||imageRefs35.length!==1&&(request.referenceOrdinal<1||request.referenceOrdinal>available))return notice('That numbered image is unavailable. Select the exact photo using its Edit button. Your prompt is retained.')}
  if(request.op==='edit'&&!imageRefs35.length&&!request.referenceOrdinal&&recentPhotos40().length>1)return notice('Multiple previous images found. Tap Edit on the exact photo to use. Your prompt is retained.')
  if(!local){
