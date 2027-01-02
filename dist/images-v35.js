@@ -864,6 +864,26 @@ function initImages35(){
  `,document.head);
 }
 
+// Local hue-range replacement, not semantic segmentation. Process bounded
+// strips of the transformed canvas so the original bytes and neutral pixels
+// remain untouched and no additional full-resolution copy is needed.
+function hsl176(r,g,b){r/=255;g/=255;b/=255;const hi=Math.max(r,g,b),lo=Math.min(r,g,b),delta=hi-lo,l=(hi+lo)/2;if(!delta)return [0,0,l];const sat=delta/(1-Math.abs(2*l-1));let h=hi===r?(g-b)/delta%6:hi===g?(b-r)/delta+2:(r-g)/delta+4;return [(h*60+360)%360,sat,l]}
+function rgb176(h,s,l){const c=(1-Math.abs(2*l-1))*s,x=c*(1-Math.abs((h/60)%2-1)),m=l-c/2;const [r,g,b]=h<60?[c,x,0]:h<120?[x,c,0]:h<180?[0,c,x]:h<240?[0,x,c]:h<300?[x,0,c]:[c,0,x];return [(r+m)*255,(g+m)*255,(b+m)*255]}
+function colorHue176(hex){if(!/^#[a-f0-9]{6}$/i.test(hex||''))return null;return hsl176(parseInt(hex.slice(1,3),16),parseInt(hex.slice(3,5),16),parseInt(hex.slice(5,7),16))}
+function recolor176(ctx,source,out,config){
+ if(!config?.enabled)return;
+ const from=colorHue176(config.from),to=colorHue176(config.to);if(!from||!to||from[1]<.1||to[1]<.1)return;
+ const tolerance=Math.min(60,Math.max(5,Number(config.tolerance)||18)),minSat=Math.min(.85,Math.max(.12,(Number(config.saturation)||35)/100));
+ let x0=0,y0=0,x1=out.width,y1=out.height;
+ const region=config.region;if(region){if(!(region.w>0&&region.h>0))return;const matrix=ctx.getTransform(),x=(region.x-.5)*source.width,y=(region.y-.5)*source.height,w=region.w*source.width,h=region.h*source.height,points=[[x,y],[x+w,y],[x,y+h],[x+w,y+h]].map(([x,y])=>matrix.transformPoint({x,y}));x0=Math.max(0,Math.ceil(Math.min(...points.map(p=>p.x))));x1=Math.min(out.width,Math.floor(Math.max(...points.map(p=>p.x))));y0=Math.max(0,Math.ceil(Math.min(...points.map(p=>p.y))));y1=Math.min(out.height,Math.floor(Math.max(...points.map(p=>p.y))))}
+ if(x1<=x0||y1<=y0)return;
+ const delta=((to[0]-from[0]+540)%360)-180;
+ for(let y=y0;y<y1;y+=96){const pixels=ctx.getImageData(x0,y,x1-x0,Math.min(96,y1-y)),a=pixels.data;
+  for(let i=0;i<a.length;i+=4){if(!a[i+3])continue;const [h,s,l]=hsl176(a[i],a[i+1],a[i+2]),distance=Math.abs(((h-from[0]+540)%360)-180);if(s<minSat||distance>=tolerance)continue;
+   const strength=Math.min(1,(tolerance-distance)/Math.max(1,tolerance*.25),(s-minSat)/.08);if(strength<=0)continue;const [r,g,b]=rgb176((h+delta*strength+360)%360,s,l);a[i]=r;a[i+1]=g;a[i+2]=b;
+  }ctx.putImageData(pixels,x0,y)
+ }
+}
 function paint36(source,state){
  const {turn,flip,ratio,brightness,contrast}=state;
  const w=turn%2?source.height:source.width,h=turn%2?source.width:source.height;
@@ -874,7 +894,7 @@ function paint36(source,state){
  ctx.rotate(turn*Math.PI/2);
  ctx.filter='brightness('+brightness+'%) contrast('+contrast+'%)';
  ctx.drawImage(source,-source.width/2,-source.height/2);
- ctx.filter='none';ctx.globalCompositeOperation='destination-out';ctx.lineCap='round';ctx.lineJoin='round';
+ ctx.filter='none';recolor176(ctx,source,out,state.recolor);ctx.globalCompositeOperation='destination-out';ctx.lineCap='round';ctx.lineJoin='round';
  for(const stroke of state.strokes||[]){
   ctx.lineWidth=stroke.size*Math.min(source.width,source.height);ctx.beginPath()
   for(const [x,y] of stroke.points)ctx.lineTo((x-.5)*source.width,(y-.5)*source.height)
@@ -906,7 +926,8 @@ async function edit36(blob){
   const crop=add('select','',tools);crop.setAttribute('aria-label','Center crop');
   for(const [v,t] of [[0,'Original'],[1,'Square'],[.75,'Portrait 3:4'],[4/3,'Landscape 4:3'],[9/16,'Story 9:16']])crop.add(new Option(t,v));
   const initial={turn:0,flip:false,ratio:0,brightness:100,contrast:100};
-  let state={...initial,strokes:[],covers:[]},mode='none',drawing=null,paintPending=0
+  const initialRecolor=()=>({enabled:false,from:'#d32626',to:'#2454d8',tolerance:20,saturation:35,region:null});
+  let state={...initial,strokes:[],covers:[],recolor:initialRecolor()},mode='none',drawing=null,paintPending=0
   const eraser=action(tools,'Erase',()=>{mode=mode==='erase'?'none':'erase';update()})
   eraser.setAttribute('aria-label','Erase area')
   const radius=add('input','',tools);Object.assign(radius,{type:'range',min:1,max:20,value:5});radius.setAttribute('aria-label','Eraser size')
@@ -932,6 +953,18 @@ async function edit36(blob){
    if(state.covers.length>=30){coverStatus.textContent='Maximum 30 cover regions. Undo or reset a region first.';return}
    state.covers.push({x:x/100,y:y/100,w:w/100,h:h/100,color:color.value});update()
   })
+  const colorTools=add('details','',dialog);add('summary','Replace matching hue (local)',colorTools);
+  add('p','Change matching saturated colors, not an AI object mask. Preview the change; neutral pixels and other hues are kept. Use a rectangle to limit the affected area.',colorTools);
+  const enabledLabel=add('label','Enable hue replacement',colorTools),recolorEnabled=add('input','',enabledLabel);recolorEnabled.type='checkbox';recolorEnabled.setAttribute('aria-label','Enable hue replacement');
+  function hueInput(label,key){const l=add('label',label,colorTools),input=add('input','',l);input.type='color';input.value=state.recolor[key];input.setAttribute('aria-label',label);input.oninput=()=>{state.recolor[key]=input.value;update()};return input}
+  const fromColor=hueInput('Source color','from'),toColor=hueInput('Target color','to');
+  function rangeInput(label,key,min,max){const l=add('label',label,colorTools),input=add('input','',l),output=add('output',String(state.recolor[key]),l);Object.assign(input,{type:'range',min,max,value:state.recolor[key]});input.setAttribute('aria-label',label);input.oninput=()=>{state.recolor[key]=+input.value;output.textContent=input.value;update()};return {input,output}}
+  const tolerance=rangeInput('Hue range (degrees)','tolerance',5,60),sat=rangeInput('Minimum saturation (%)','saturation',12,85);
+  const sample=action(colorTools,'Sample source color',()=>{mode=mode==='sample'?'none':'sample';update();frame.scrollIntoView({block:'start'})});
+  const selectRegion=action(colorTools,'Select recolor region',()=>{mode=mode==='recolor-region'?'none':'recolor-region';update();frame.scrollIntoView({block:'start'})});
+  action(colorTools,'Clear recolor region',()=>{state.recolor.region=null;mode='none';update()});
+  const recolorStatus=add('p','Local hue replacement off.',colorTools);recolorStatus.setAttribute('aria-live','polite');
+  recolorEnabled.onchange=()=>{state.recolor.enabled=recolorEnabled.checked;update()};
   function point(event){
    const cv=frame.querySelector('canvas'),rect=cv?.getBoundingClientRect()
    if(!rect?.width||!rect.height)return null
@@ -954,12 +987,19 @@ async function edit36(blob){
   frame.onpointerdown=e=>{
    if(mode==='none'||drawing||e.target.tagName!=='CANVAS'||e.button!==0)return
    const p=point(e);if(!p)return
+   if(mode==='sample'){
+    const [r,g,b,a]=preview.getContext('2d').getImageData(Math.min(preview.width-1,Math.floor(p[0]*preview.width)),Math.min(preview.height-1,Math.floor(p[1]*preview.height)),1,1).data;
+    if(!a||hsl176(r,g,b)[1]<.1){recolorStatus.textContent='Choose a saturated, visible source color.';return}
+    state.recolor.from='#'+[r,g,b].map(n=>n.toString(16).padStart(2,'0')).join('');fromColor.value=state.recolor.from;state.recolor.enabled=recolorEnabled.checked=true;mode='none';update();return
+   }
    if(mode==='cover'&&state.covers.length>=30){coverStatus.textContent='Maximum 30 cover regions. Undo or reset a region first.';return}
    if(mode==='erase'&&state.strokes.length>=100){coverStatus.textContent='Maximum 100 erase strokes. Undo or reset first.';return}
    frame.setPointerCapture(e.pointerId)
    if(mode==='erase'){
     const stroke={size:+radius.value/100,points:[p,[Math.min(1,p[0]+.00001),Math.min(1,p[1]+.00001)]]}
     drawing={kind:'erase',id:e.pointerId,stroke};state.strokes.push(stroke)
+   }else if(mode==='recolor-region'){
+    const rect={x:p[0],y:p[1],w:0,h:0};drawing={kind:'recolor-region',id:e.pointerId,start:p,rect,old:state.recolor.region};state.recolor.region=rect
    }else{
     const rect={x:p[0],y:p[1],w:0,h:0,color:color.value}
     drawing={kind:'cover',id:e.pointerId,start:p,rect};state.covers.push(rect)
@@ -973,6 +1013,7 @@ async function edit36(blob){
    const current=drawing;drawing=null
    if(current.kind==='cover'&&(cancel||current.rect.w<.005||current.rect.h<.005))state.covers=state.covers.filter(x=>x!==current.rect)
    if(current.kind==='erase'&&cancel)state.strokes=state.strokes.filter(x=>x!==current.stroke)
+   if(current.kind==='recolor-region'){if(cancel||current.rect.w<.005||current.rect.h<.005)state.recolor.region=current.old;mode='none'}
    if(frame.hasPointerCapture(e.pointerId))frame.releasePointerCapture(e.pointerId)
    update()
   }
@@ -984,6 +1025,8 @@ async function edit36(blob){
    frame.replaceChildren(paint36(preview,state))
    eraser.setAttribute('aria-pressed',String(mode==='erase'));eraser.textContent=mode==='erase'?'Erase on':'Erase'
    cover.setAttribute('aria-pressed',String(mode==='cover'));cover.textContent=mode==='cover'?'Cover on':'Cover area'
+   sample.setAttribute('aria-pressed',String(mode==='sample'));selectRegion.setAttribute('aria-pressed',String(mode==='recolor-region'));
+   recolorStatus.textContent=mode==='sample'?'Tap a saturated color in the photo.':mode==='recolor-region'?'Drag a rectangle over the area to change.':state.recolor.enabled?'Hue replacement on · '+(state.recolor.region?'selected rectangle':'whole image')+' · preview before saving.':'Local hue replacement off.'
    frame.style.touchAction=mode==='none'?'auto':'none';frame.style.cursor=mode==='none'?'auto':'crosshair'
    const text=state.covers.length+' opaque cover region(s). '+(mode==='cover'?'Drag on the photo to add a region.':'Local edit only; no AI masking.')
    if(coverStatus.textContent!==text)coverStatus.textContent=text
@@ -1003,7 +1046,7 @@ async function edit36(blob){
   }
   add('small','Center crop · Local PNG up to 4096 px · Original unchanged. Covers are flattened in the exported copy; review it before sharing.',dialog);
   const footer=add('section','',dialog);
-  action(footer,'Reset',()=>{state={...initial,strokes:[],covers:[]};mode='none';crop.selectedIndex=0;reset.forEach(f=>f());update()});
+  action(footer,'Reset',()=>{state={...initial,strokes:[],covers:[],recolor:initialRecolor()};mode='none';crop.selectedIndex=0;reset.forEach(f=>f());recolorEnabled.checked=false;fromColor.value=state.recolor.from;toColor.value=state.recolor.to;tolerance.input.value=tolerance.output.textContent=state.recolor.tolerance;sat.input.value=sat.output.textContent=state.recolor.saturation;update()});
   action(footer,'Cancel',()=>dialog.close());
   const save=action(footer,'Save copy',async()=>{
    if(drawing)return

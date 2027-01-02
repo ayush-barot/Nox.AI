@@ -194,3 +194,5 @@ jobs:
         run: python tests/image-continue174.py
       - name: Verify incremental image persistence before a hard close
         run: python tests/image-hard-close175.py
+      - name: Verify deterministic local hue replacement and region bounds
+        run: python tests/image-recolor176.py
