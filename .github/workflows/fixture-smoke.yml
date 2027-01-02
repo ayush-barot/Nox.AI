@@ -198,3 +198,5 @@ jobs:
         run: python tests/image-recolor176.py
       - name: Verify local adjusted photo copy persistence and gallery labeling
         run: python tests/image-keep177.py
+      - name: Verify complete image prompt budget and viewer draft guards
+        run: python tests/image-prompt179.py

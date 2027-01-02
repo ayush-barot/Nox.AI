@@ -74,8 +74,8 @@ async function attachImages35(files){
  }catch(e){notice((e.message||'Could not read image.')+' Existing attachments kept.')}finally{reading=false;$('file').value=''}
 }
 // Route each message independently. History supplies a reference only for visual edits.
-function imageIntent35(query){
- const q=query.trim(),attached=imageRefs35.length>0;
+function imageIntent35(query,attachedOverride=null){
+ const q=query.trim(),attached=attachedOverride??(imageRefs35.length>0);
  const latest=active.slice().reverse().find(m=>m.role==='assistant');
  const recent=!!(latest?.imageId||latest?.imageIds?.length||latest?.source==='Cloud vision'&&active.at(-2)?.imageRefs?.length);
  const has=attached||recent;
@@ -517,15 +517,19 @@ function openViewer38(blob,id,alt){
  const controls=add('div','',viewer);controls.className='viewerEdit';controls.hidden=true;
  button(controls,'Adjust photo','M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7zM13 15h4v4h-4z',()=>edit36(blob,id));
  const field=add('input','',controls);
- field.placeholder='Describe your edit…';field.maxLength=2048;field.setAttribute('aria-label','Describe your edit');
+ field.placeholder='Describe your edit…';field.setAttribute('aria-label','Describe your edit');
+ const viewerNotice179=add('small','',controls);viewerNotice179.setAttribute('aria-live','polite');viewerNotice179.style.cssText='color:#ffd8a4;flex-basis:100%;white-space:normal';viewerNotice179.hidden=true;
+ const viewerProblem179=text=>{viewerNotice179.textContent=text;viewerNotice179.hidden=!text;controls.style.flexWrap=text?'wrap':''};
+ field.oninput=()=>viewerProblem179('');
  function submitEdit(){
   const prompt=field.value.trim();
   if(!prompt||busy||reading||target!==index)return;
-  viewer.close();
-  clearFile();
-  imageRefs35=[{id,blob,name:'Previous image'}];
-  draft(prompt);updateRefs35();
-  $('q').form.requestSubmit()
+  const request=imageIntent35(prompt,true)||{op:'edit',aspect:'match',count:1,prompt};
+  const local=['matte','superres','transform','remove-background','upscale','expand-canvas','collage','animate'].includes(request.op),prepared=imagePromptBudget179(request,local,request.op==='vision');
+  if(prepared.error)return viewerProblem179(prepared.error);
+  if($('q').value.trim()||doc||imageRefs35.length)return viewerProblem179('Your current draft or attachments are still open. Finish or clear them before applying this edit.');
+  viewer.close();clearFile();imageRefs35=[{id,blob,name:'Previous image'}];draft(prompt);updateRefs35();
+  runImage35(prompt,request)
  }
  button(controls,'Apply edit','M12 20V4m-7 7 7-7 7 7',submitEdit);
  field.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();submitEdit()}};
@@ -561,6 +565,7 @@ function remainingImagePlan174(m){
 async function continueImages174(m){
  if(busy||reading||temporary||business||doc)return;
  const plan=remainingImagePlan174(m);if(!plan)return notice('This stopped batch has no unattempted images available.');
+ const prepared=imagePromptBudget179({...plan,prompt:m.imagePrompt});if(prepared.error)return notice(prepared.error+' Start a new shortened request if needed; your old images are unchanged.');
  if($('q').value.trim()||imageRefs35.length)return notice('Keep your current draft safe: finish or clear it before continuing the stopped batch.');
  if(!cloudAccess||!cloudConsent||!imageConsent35)return notice('Enable cloud image processing and sign in before continuing this batch.');
  const owner=active,refs=[];reading=true;
@@ -676,6 +681,7 @@ function renderPhotoDiagnostic172(parent,raw){
 // A single bounded retry for explicit local busy / documented Cloudflare
 // capacity only. Never retry a 400, quota, moderation, or ambiguous timeout.
 async function requestImage167(payload,signal,onWait=()=>{},onAttempt=()=>{}){
+ if(typeof payload?.prompt!=='string'||!payload.prompt.trim()||payload.prompt.length>2048||/[\uD800-\uDFFF]/u.test(payload.prompt))throw Error('Image description exceeds the provider limit or contains incomplete Unicode. Nothing was sent.');
  const started=Date.now(),send=()=>{onAttempt();return fetch('/api/chat',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json','x-nox-session-action':'image'},body:JSON.stringify(payload),signal})}
  const first=await send()
  if(first.status!==429||signal?.aborted)return first
@@ -686,6 +692,17 @@ async function requestImage167(payload,signal,onWait=()=>{},onAttempt=()=>{}){
  if(signal?.aborted)throw new DOMException('Aborted','AbortError')
  return send()
 }
+// Do not clip a user's image brief after adding operation guidance. The
+// provider limit is UTF-16 code units, not glyphs (emoji may use two units).
+function imagePromptBudget179(request,local=false,vision=false){
+ const raw=typeof request?.prompt==='string'?request.prompt:'';
+ const prefix=local||vision?'':(request.size?'Create a full-bleed vertical phone wallpaper. Keep the subject within the central narrow column, with uncluttered space at the top for a clock. Render only the artwork, no phone mockup, frame, UI, icons, clock or watermark. If the user gives no subject, use flowing luminous blue and teal glass ribbons on deep midnight black. ':'')+(request.op==='edit'&&request.aspect==='match'?'Preserve the reference subject, camera framing and composition except for the requested changes. ':'')+(request.op==='expand'?'Extend the original scene into the added borders; preserve the center subject. ':request.op==='variations'?'Create a distinct variation of the reference, maintaining its subject. ':request.op==='merge'?'Blend the reference images into a single coherent composition. ':'');
+ const limit=2048-prefix.length;
+ if(!raw.trim())return {error:'Enter an image description.',limit};
+ if(/[\uD800-\uDFFF]/u.test(raw))return {error:'The description contains an incomplete Unicode character. Edit it and send again. Your prompt is retained.',limit};
+ if(raw.length>limit)return {error:'Description is too long for this image mode: '+raw.length+' / '+limit+' UTF-16 units (some emoji count as two). Shorten it by '+(raw.length-limit)+'. Nothing was sent; your prompt and references are retained.',limit};
+ return {prompt:prefix+raw,limit};
+}
 async function runImage35(query,request){
  const vision=request.op==='vision';let answer40='',batchFailure='',failureDiagnostic=null,batchStopped=false
  const local=['matte','superres','transform','remove-background','upscale','expand-canvas','collage','animate'].includes(request.op);
@@ -694,13 +711,13 @@ async function runImage35(query,request){
  if(request.referenceAmbiguous)return notice('More than one numbered photo requested. Choose one image to edit, or explicitly attach multiple photos for a merge. Your prompt is retained.')
  if(request.referenceOrdinal!==null&&request.referenceOrdinal!==undefined){const available=imageRefs35.length||lastImageResult169().length;if(!available||imageRefs35.length!==1&&(request.referenceOrdinal<1||request.referenceOrdinal>available))return notice('That numbered image is unavailable. Select the exact photo using its Edit button. Your prompt is retained.')}
  if(request.op==='edit'&&!request.continuation174&&!imageRefs35.length&&!request.referenceOrdinal&&recentPhotos40().length>1)return notice('Multiple previous images found. Tap Edit on the exact photo to use. Your prompt is retained.')
+ const prepared179=imagePromptBudget179(request,local,vision);if(prepared179.error)return notice(prepared179.error);
  if(!local){
   if(!cloudHost||business||doc)return notice('Use a regular hosted cloud chat for generative image tools.');
   if(!cloudMode){cloudMode=true;try{localStorage.setItem(cloudModeKey,'cloud')}catch{}updateCloudMode()}
   if(!cloudAccess||!cloudConsent){if(cloudChecking)return notice('Connecting…');showCloudSetup();return}
   if(!vision&&!imageConsent35){imageNoticeText35('Cloud generation and editing send the prompt and selected reference photos to Cloudflare Workers AI.',true);return}
  }
- if(!request.prompt||request.prompt.length>2048)return notice('Enter a description up to 2048 characters.');
  if(vision){
   const count=imageRefs35.length||recentPhotos40().length
   if(!count)return notice('Attach a photo or generate one in this chat first.')
@@ -745,10 +762,9 @@ async function runImage35(query,request){
    if(request.op==='expand'&&refs.length){const c=await bitmap35(refs[0].blob,1024);const padded=expandCanvas35(c,'transparent '+query);refs=[{blob:await blob35(padded)},...refs.slice(1)]}
    const references=await Promise.all(refs.slice(0,4).map(r=>reference35(r.blob)));
    const aspect=resume174?resume174.resolvedAspect:await imageAspect164(request,refs);diagnosticContext.references=references.length;diagnosticContext.aspect=aspect;
-   const prompt=(request.size?'Create a full-bleed vertical phone wallpaper. Keep the subject within the central narrow column, with uncluttered space at the top for a clock. Render only the artwork, no phone mockup, frame, UI, icons, clock or watermark. If the user gives no subject, use flowing luminous blue and teal glass ribbons on deep midnight black. ':'')+(request.op==='edit'&&request.aspect==='match'?'Preserve the reference subject, camera framing and composition except for the requested changes. ':'')+(request.op==='expand'?'Extend the original scene into the added borders; preserve the center subject. ':request.op==='variations'?'Create a distinct variation of the reference, maintaining its subject. ':request.op==='merge'?'Blend the reference images into a single coherent composition. ':'')+request.prompt;
    for(let k=0;k<request.count;k++){
     ctrl.signal.throwIfAborted();if(k===0&&resume174){await reserveContinuation174(resume174);ctrl.signal.throwIfAborted()}if(incremental175&&receipt175){diagnosticReason='local-storage';await saveReceipt175('running',request.count-k-1);ctrl.signal.throwIfAborted()}loader.step(k+1,request.count);diagnosticContext.index=k+1;diagnosticContext.attempts=0;diagnosticReason='network-or-interrupted';
-    const res=await requestImage167({prompt:prompt.slice(0,2048),references,aspect},ctrl.signal,n=>notice('Image provider busy · retrying once in '+n+' seconds.'),()=>diagnosticContext.attempts++).catch(e=>{globalThis.NoxUsage65?.record('Image generation','network error','Cloudflare');throw e});
+    const res=await requestImage167({prompt:prepared179.prompt,references,aspect},ctrl.signal,n=>notice('Image provider busy · retrying once in '+n+' seconds.'),()=>diagnosticContext.attempts++).catch(e=>{globalThis.NoxUsage65?.record('Image generation','network error','Cloudflare');throw e});
     ctrl.signal.throwIfAborted();globalThis.NoxUsage65?.record('Image generation','HTTP '+res.status,'Cloudflare');
     if(res.status===401){cloudAccess=false;cloudConsent=false;updateCloudMode();throw photoFailure172(res,{error:'Session expired. Retry to sign in again.',reason:'session-expired'},diagnosticContext)}
     if(!res.ok){const v=await res.json().catch(()=>({}));throw photoFailure172(res,v,diagnosticContext)}

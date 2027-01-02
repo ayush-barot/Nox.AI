@@ -10,16 +10,22 @@ const base='https://nox.devs.surf'
 globalThis.fetch=async()=>Response.json({user:{id:'fixture',name:'Account',emailVerified:true},session:{userId:'fixture',expiresAt:new Date(Date.now()+60000)}})
 const login=await chat.fetch(new Request(base+'/api/auth/exchange',{method:'POST',headers:{origin:base,cookie:'__Host-noxid-test=managed'}}))
 assert.equal(login.status,200)
-const cookie=login.headers.get('set-cookie').split(';')[0],calls=[]
+const cookie=login.headers.get('set-cookie').split(';')[0],calls=[],prompts=[]
 globalThis.fetch=async(url,opts)=>{
  assert.match(url,/\/flux-2-klein-4b$/)
  const f=await new Response(opts.body,{headers:{'content-type':opts.headers['content-type']}}).formData()
- calls.push([f.get('width'),f.get('height'),f.get('input_image_0')?.type||null])
+ prompts.push(f.get('prompt'));calls.push([f.get('width'),f.get('height'),f.get('input_image_0')?.type||null])
  return new Response(Buffer.from([255,216,255,217]),{headers:{'content-type':'image/jpeg'}})
 }
-const send=aspect=>chat.fetch(new Request(base+'/api/chat',{method:'POST',headers:{origin:base,cookie,'content-type':'application/json','x-nox-session-action':'image'},body:JSON.stringify({prompt:'a fictional red cube',aspect,references:[Buffer.from([255,216,255,217]).toString('base64')]})}))
+const send=(aspect,prompt='a fictional red cube')=>chat.fetch(new Request(base+'/api/chat',{method:'POST',headers:{origin:base,cookie,'content-type':'application/json','x-nox-session-action':'image'},body:JSON.stringify({prompt,aspect,references:[Buffer.from([255,216,255,217]).toString('base64')]})}))
 assert.equal((await send('wide')).status,200)
 assert.equal((await send('tall')).status,200)
 assert.equal((await send('portrait')).status,200)
 assert.deepEqual(calls,[['1280','720','image/jpeg'],['576','1024','image/jpeg'],['768','1024','image/jpeg']])
-console.log('PASS authenticated model dimensions and reference multipart')
+const max='a'.repeat(2045)+'🟦x';assert.equal(max.length,2048)
+assert.equal((await send('square',max+'x')).status,400)
+assert.equal((await send('square','bad '+String.fromCharCode(0xd800))).status,400)
+assert.equal(calls.length,3)
+assert.equal((await send('square',max)).status,200)
+assert.equal(prompts.at(-1),max)
+console.log('PASS authenticated model dimensions, reference multipart, exact Unicode boundary, no upstream for invalid prompt')
