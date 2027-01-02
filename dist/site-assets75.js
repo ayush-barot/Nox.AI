@@ -6,7 +6,7 @@
  const doc=code=>{const t=document.createElement('template');t.innerHTML=code;return t}
  const usable=s=>/^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(s||'')
  function candidates(document){
-  return [...document.querySelectorAll('img')].map((node,index)=>({node,index,description:(node.getAttribute('data-nox-photo')||node.getAttribute('alt')||'Website illustration').trim().slice(0,320),aspect:['landscape','portrait','square','wide','tall'].includes(node.dataset.noxAspect)?node.dataset.noxAspect:'landscape'})).filter(({node})=>node.hasAttribute('data-nox-photo')||!usable(node.getAttribute('src')))
+  return [...document.querySelectorAll('img')].map((node,index)=>({node,index,description:(node.getAttribute('data-nox-photo')||node.getAttribute('alt')||'Website illustration').trim(),aspect:['landscape','portrait','square','wide','tall'].includes(node.dataset.noxAspect)?node.dataset.noxAspect:'landscape'})).filter(({node})=>node.hasAttribute('data-nox-photo')||!usable(node.getAttribute('src')))
  }
  function slots(code){return candidates(doc(code).content).slice(0,max).map(({index,description,aspect})=>({index,description,aspect}))}
  const slotCount=code=>candidates(doc(code).content).length
@@ -109,10 +109,20 @@
   if(out.size>1500000)throw Error('Photo is too large; choose a smaller photo.')
   return out
  }
+ function photoPromptBudget183(description,aspect){
+  const raw=typeof description==='string'?description.trim():'';
+  const framing=aspect==='wide'?'Wide 16:9 editorial framing with important details safely inside the central area. ':aspect==='tall'?'Vertical 9:16 editorial framing, subject centered with breathing room. ':'';
+  const lead='Photorealistic editorial commercial photography for a premium website. ',tail='. '+framing+'Natural light, authentic textures, intentional composition, realistic proportions, high-quality professional photo. No text, logos, watermark, borders, mockup or UI.';
+  const limit=2048-lead.length-tail.length;
+  if(!raw)return {raw,limit,error:'Describe the photo first. Nothing was sent.'};
+  if(/[\uD800-\uDFFF]/u.test(raw))return {raw,limit,error:'Incomplete Unicode in the photo description. Edit it before generating. Nothing was sent.'};
+  if(raw.length>limit)return {raw,limit,error:'Photo description is too long: '+raw.length+' / '+limit+' UTF-16 units. Shorten it by '+(raw.length-limit)+'; nothing was sent.'};
+  return {raw,limit,prompt:lead+raw+tail};
+ }
  async function generate(description,aspect,signal,batchContext={}){
+  const prepared=photoPromptBudget183(description,aspect);if(prepared.error)throw Error(prepared.error)
   if(!cloudAccess||!cloudConsent||!cloudEligible()||temporary||business)throw Error('Sign in to a regular Cloud AI chat to create photos.')
-  const framing=aspect==='wide'?'Wide 16:9 editorial framing with important details safely inside the central area. ':aspect==='tall'?'Vertical 9:16 editorial framing, subject centered with breathing room. ':''
-  const prompt='Photorealistic editorial commercial photography for a premium website. '+description.slice(0,320)+'. '+framing+'Natural light, authentic textures, intentional composition, realistic proportions, high-quality professional photo. No text, logos, watermark, borders, mockup or UI.'
+  const prompt=prepared.prompt
   const context={surface:'website',operation:'website-photo',aspect,references:0,requested:1,index:1,attempts:0,...batchContext};let reason='network-or-interrupted';
   try{const r=await requestImage167({prompt,aspect,references:[]},signal,n=>notice('Image provider busy · retrying once in '+n+' seconds.'),()=>context.attempts++)
   window.NoxUsage65?.record('Website photo','HTTP '+r.status,'Cloudflare')
@@ -155,5 +165,5 @@
   return issues
  }
  function ids(message){return [...Object.values(message?.sitePhotos75||{}),...Object.values(message?.siteDraft90?.photos||{})].map(x=>x?.id).filter(x=>typeof x==='string'&&/^[a-f0-9-]{36}$/i.test(x))}
- window.NoxSite75={slots,slotCount,photoState,inline,projectFiles,projectZip,jpeg,generate,ids,audit,repairNavigation,max}
+ window.NoxSite75={slots,slotCount,photoState,inline,projectFiles,projectZip,jpeg,generate,photoPromptBudget183,ids,audit,repairNavigation,max}
 })()

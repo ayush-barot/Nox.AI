@@ -204,3 +204,5 @@ jobs:
         run: python tests/app-runtime180.py
       - name: Verify website photo source intent and unique revision asset carry-over
         run: python tests/site-photo-intent182.py
+      - name: Verify complete website photo briefs and unique long-prefix mappings
+        run: python tests/site-photo-brief183.py
