@@ -242,3 +242,5 @@ jobs:
           python tests/image-merge-routing199.py
       - name: Verify account-scoped image consent and mid-batch revocation
         run: python tests/image-consent-scope200.py
+      - name: Verify explicit Hindi and Hinglish shared-scene image merge
+        run: python tests/image-hinglish-merge201.py

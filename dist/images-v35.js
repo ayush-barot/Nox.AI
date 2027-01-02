@@ -109,8 +109,15 @@ function imageIntent35(query,attachedOverride=null){
  const edit=/\b(?:edit|change|replace|recolou?r|restyle|remove|add|turn|make|kar\s*do|kr\s*do|karo|kro|badal|hata\w*|rakho|bana\s*do|banao)\b/i.test(q)||/\b(?:give|set|put)\b.+\b(?:background|colou?r|lighting|tone|crop)\b/i.test(q);
  const command=q.replace(/^\/image\s*/i,'');
  const mergeSources196=/\b(?:merge|merging|combine|combining|blend|blending)\s+(?:(?:the|these|those|my|all|both|attached|selected|reference|previous|first|second|third|fourth|and|one|two|three|four|\d+)\s+){0,8}(?:photos?|images?|pictures?|pics?|references?)\b|\b(?:photos?|images?|pictures?|pics?|tasvee(?:r|rein|ren)|references?)\s+(?:ko\s+)?(?:merge|combine|blend|jod(?:o|kar)?)\b/i.test(command);
- const mergeIntent196=mergeSources196||attached&&(/^(?:please\s+)?(?:merge|combine|blend)[.!?]?$/i.test(command)||/\b(?:merge|combine|blend)\s+(?:them|both|these|all)\b/i.test(command)||/\b(?:merged|combined|blended)\s+(?:photos?|images?|pictures?|outputs?|variations?)\s+(?:from|of)\s+(?:(?:these|those|selected|attached|both|the)\s+)*(?:photos?|images?|pictures?|references?)\b/i.test(command));
- const namedCollage199=/\b(?:collage|contact sheet)\b/i.test(command)&&!/\b(?:no|not|without|instead of|rather than)\s+(?:a\s+)?(?:collage|contact sheet)\b/i.test(command);
+ // Hindi/Hinglish can describe combining both source photos without the
+ // English verb "merge". Require both source-photo wording, a single shared
+ // scene/output, AND a composition verb; subject counts alone never qualify.
+ const bothPhotoInputs201=/\b(?:dono|donon|both|(?:these|those|the|in|inn|yeh|ye)\s+(?:two|2|do))\s+(?:(?:attached|selected|reference|wali|waali)\s+){0,2}(?:photos?|images?|pictures?|pics?|tasvee(?:r|rein|ren)|references?)\b|\b(?:two|2|do)\s+(?:attached|selected|reference)\s+(?:photos?|images?|pictures?|pics?|tasveer|references?)\b|\b(?:two|2|do)\s+(?:photos?|images?|pictures?|pics?|tasveer|references?)\s+ko\b|\b(?:put|place)\s+(?:two|2)\s+(?:photos?|images?|pictures?|pics?)\s+(?:into|together|in)\b|दोनों\s*(?:फोटो|तस्वीरों?|इमेज)/i.test(command);
+ const singlePhotoScene201=/\b(?:ek|one|single)\s+(?:hi\s+)?(?:(?:real|realistic|photorealistic|nayi|naya|new|same|merged|combined|coherent|common|shared)\s+){0,3}(?:photo|image|picture|pic|frame|scene|tasveer)\b|\b(?:same|shared|single|one)\s+(?:frame|scene)\b|एक\s*(?:ही\s*)?(?:फोटो|तस्वीर|इमेज|फ्रेम)/i.test(command);
+ const composePhotos201=/\b(?:mila(?:o|do|de)?|milao|jod(?:o|do|de)?|jodo|lagao|laga|bana(?:o|do|de)?|banado|bna(?:o|do|de)?|create|make|put|place|combine|merge|blend|mix)\b|मिला|जोड़|बना/i.test(command);
+ const implicitMerge201=bothPhotoInputs201&&singlePhotoScene201&&composePhotos201;
+ const mergeIntent196=mergeSources196||implicitMerge201||attached&&(/^(?:please\s+)?(?:merge|combine|blend)[.!?]?$/i.test(command)||/\b(?:merge|combine|blend)\s+(?:them|both|these|all)\b/i.test(command)||/\b(?:merged|combined|blended)\s+(?:photos?|images?|pictures?|outputs?|variations?)\s+(?:from|of)\s+(?:(?:these|those|selected|attached|both|the)\s+)*(?:photos?|images?|pictures?|references?)\b/i.test(command));
+ const namedCollage199=/\b(?:collage|contact sheet)\b/i.test(command)&&!/\b(?:no|not|without|instead of|rather than)\s+(?:a\s+)?(?:collage|contact sheet)\b|\b(?:collage|contact sheet)\s+(?:mat|nahi|nhi|nahin)\b/i.test(command);
  // An explicit edit of the previous picture must not silently become a new image.
  // 'New background' and 'another flower' modify the existing image, not its identity.
  const freshPhoto=/\b(?:new|another|nayi(?: wali)?|naya(?: wala)?)\s+(?:(?:portrait|landscape|square|wide|vertical|separate|different|realistic|photorealistic|beautiful|cinematic|professional|red|blue|green|black|white|orange|yellow|purple|dark|light)\s+){0,3}(?:photos?|images?|pictures?|pics?|tasveer|artwork|wallpapers?|posters?|logos?|illustrations?)\b/i.test(command);
@@ -135,7 +142,7 @@ function imageIntent35(query,attachedOverride=null){
  // places subjects side by side or asks for background changes. An explicit
  // collage/contact sheet remains a separate local, literal layout operation.
  if(mergeIntent196&&!namedCollage199)op='merge';
- else if((has||mergeIntent196)&&namedCollage199)op='collage';
+ else if((has||mergeIntent196||bothPhotoInputs201)&&namedCollage199)op='collage';
  else if((direct&&!attached&&!reuse)||(!attached&&create&&!reuse))op=attached?'edit':'create';
  else if(has||explicitReference){
   if(/(?:remove|erase|delete|hata|hatado|nikaal)\s*(?:the\s*)?(?:background|bg)|(?:background|bg)\s*(?:remove|hata|nikal)|transparent\s*(?:background|png)/i.test(q))op='remove-background';
