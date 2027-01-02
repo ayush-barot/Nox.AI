@@ -81,7 +81,11 @@ function imageIntent35(query){
  // Nearby demonstrative + photo noun is a clear reference, including
  // common Hinglish constructions. Do not infer a reference from "photo banao".
  const namedReference=/\b(?:this|that|same|previous|last|is|iss|us|yeh|ye|woh|pichli|pichhli|pichle|pichhle|purani|purana)\s+(?:photo|image|picture|pic|tasveer)\b/i.test(command)
- const explicitReference=!freshPhoto&&(direct&&/^(?:edit|recolou?r|restyle|replace|remove|change|variations?|extend|expand|upscale)\b/i.test(command)||namedReference&&edit);
+ const ordinalMatch=command.match(/\b(first|second|third|fourth|fifth|pehli|pehla|pahli|pahla|dusri|dusra|doosri|doosra|teesri|teesra|tisri|tisra|chauthi|chautha|\d+(?:st|nd|rd|th))\s+(?:photo|image|picture|pic|tasveer)\b/i)
+ const ordinals={first:1,second:2,third:3,fourth:4,fifth:5,pehli:1,pehla:1,pahli:1,pahla:1,dusri:2,dusra:2,doosri:2,doosra:2,teesri:3,teesra:3,tisri:3,tisra:3,chauthi:4,chautha:4};
+ const referenceOrdinal=!freshPhoto&&ordinalMatch&&edit?(ordinals[ordinalMatch[1].toLowerCase()]??parseInt(ordinalMatch[1],10)):null;
+
+ const explicitReference=!freshPhoto&&(direct&&/^(?:edit|recolou?r|restyle|replace|remove|change|variations?|extend|expand|upscale)\b/i.test(command)||namedReference&&edit||referenceOrdinal!==null);
  const reuse=explicitReference||recent&&!freshPhoto&&(edit&&refers||/^(?:variations?|extend|expand)\b/i.test(command));
  const transform=transformIntent39(command);
  if(has&&transform)return {op:'transform',prompt:command,count:1};
@@ -108,7 +112,7 @@ function imageIntent35(query){
  const aspect=/\b16\s*:\s*9\b/i.test(q)?'wide':/\b9\s*:\s*16\b/i.test(q)?'tall':mobileWall?'portrait':/\b(?:landscape|4:3|wide)\b/i.test(q)?'landscape':/\b(?:portrait|3:4|vertical|phone wallpaper)\b/i.test(q)?'portrait':/\b(?:square|1:1)\b/i.test(q)?'square':op==='create'?'square':'match';
  const fit=mobileWall&&['create','edit','variations'].includes(op)&&!/\b(?:9\s*:\s*16|3\s*:\s*4|4\s*:\s*3)\b/.test(q)
  const size=fit?(/\bi\s*phone\s*17\b(?!\s*(?:pro|max|air|e)\b)/i.test(q)?[1206,2622]:[1080,2340]):null
- return {op,prompt:q.replace(/^\/image\s*/i,''),count,aspect,size};
+ return {op,prompt:q.replace(/^\/image\s*/i,''),count,aspect,size,referenceOrdinal};
 }
 // Request the nearest supported composition for an edit unless the user
 // explicitly asks for a new output ratio. A reference is never stretched.
@@ -242,8 +246,9 @@ function recentPhotos40(){
  }
  return []
 }
-async function latestRefs35(){
- if(imageRefs35.length)return imageRefs35.slice();const ids=recentPhotos40();const list=[];for(const id of ids.slice(0,4)){const blob=await imageGet32(id);if(blob instanceof Blob)list.push({blob,id,name:'Previous image'})}return list
+function lastImageResult169(){for(const m of [...active].reverse())if(m.role==='assistant'&&(m.imageIds?.length||m.imageId))return m.imageIds?.length?m.imageIds:[m.imageId];return []}
+async function latestRefs35(request){
+ if(imageRefs35.length)return request?.referenceOrdinal&&imageRefs35.length>1?[imageRefs35[request.referenceOrdinal-1]].filter(Boolean):imageRefs35.slice();const ids=request?.referenceOrdinal?[lastImageResult169()[request.referenceOrdinal-1]].filter(Boolean):recentPhotos40();const list=[];for(const id of ids.slice(0,4)){const blob=await imageGet32(id);if(blob instanceof Blob)list.push({blob,id,name:'Previous image'})}return list
 }
 function imageLoader35(label){
  const box=add('div','');box.className='img32';box.setAttribute('role','status');add('div',label,box).className='img32-title';const frame=add('div','',box);frame.className='img32-frame';for(const cls of ['img32-field','img32-glow','img32-glow'])add('div','',frame).className=cls;
@@ -252,8 +257,9 @@ function imageLoader35(label){
 }
 function downloadImage35(blob,id){const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download='nox-image-'+id+'.'+({ 'image/jpeg':'jpg','image/gif':'gif','image/webp':'webp','image/png':'png'}[blob.type]||'png');a.click();setTimeout(()=>URL.revokeObjectURL(url),1500)}
 async function useImage35(ids,prompt=''){
- if(busy||reading)return;clearFile();for(const id of ids.slice(0,4)){try{const blob=await imageGet32(id);if(blob instanceof Blob)imageRefs35.push({id,blob,name:'Previous image'})}catch{}}
- draft(prompt);updateRefs35();$('q').focus()
+ if(busy||reading)return;const next=[];reading=true;
+ try{for(const id of ids.slice(0,4)){const blob=await imageGet32(id);if(blob instanceof Blob)next.push({id,blob,name:'Previous image'})}if(next.length!==ids.slice(0,4).length){notice('Selected image is unavailable. Existing draft and attachments kept.');return}if(busy)return;clearFile();imageRefs35=next;updateRefs35()}catch{notice('Could not load selected image. Existing draft and attachments kept.');return}finally{reading=false}
+ if(!$('q').value.trim()&&prompt)draft(prompt);$('q').focus()
 }
 function bindViewer38(img,blob,id){
  img.tabIndex=0;
@@ -591,6 +597,8 @@ async function runImage35(query,request){
  const local=['matte','superres','transform','remove-background','upscale','expand-canvas','collage','animate'].includes(request.op);
  if(temporary){return notice('Leave temporary chat before using image tools; results are stored in this browser.')}
  if(!Number.isInteger(request.count)||request.count<1||request.count>3)return notice('Choose 1, 2 or 3 separate images per request. Your prompt is retained.')
+ if(request.referenceOrdinal!==null&&request.referenceOrdinal!==undefined){const available=imageRefs35.length||lastImageResult169().length;if(!available||imageRefs35.length!==1&&(request.referenceOrdinal<1||request.referenceOrdinal>available))return notice('That numbered image is unavailable. Select the exact photo using its Edit button. Your prompt is retained.')}
+ if(request.op==='edit'&&!imageRefs35.length&&!request.referenceOrdinal&&recentPhotos40().length>1)return notice('Multiple previous images found. Tap Edit on the exact photo to use. Your prompt is retained.')
  if(!local){
   if(!cloudHost||business||doc)return notice('Use a regular hosted cloud chat for generative image tools.');
   if(!cloudMode){cloudMode=true;try{localStorage.setItem(cloudModeKey,'cloud')}catch{}updateCloudMode()}
@@ -611,7 +619,7 @@ async function runImage35(query,request){
  main.classList.remove('empty');$('thread').replaceChildren();for(const [i,m] of active.entries())message(m,i);add('p',query).className='user';
  loader=imageLoader35(vision?'Reading image':local?'Processing image':request.op==='create'?'Creating image':'Editing image');notice('');
  try{
-  let refs=request.op==='create'&&!imageRefs35.length?[]:await latestRefs35();
+  let refs=request.op==='create'&&!imageRefs35.length?[]:await latestRefs35(request);
   if(request.op!=='create'&&!refs.length)throw Error('Attach an image or select a previous image as reference.');
   if(!local&&!vision){const check=await fetch('/api/chat',{cache:'no-store',credentials:'same-origin',signal:ctrl.signal});if(!check.ok||!(await check.json()).imageAvailable)throw Error('Cloud image generation is not active. Add CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN to Vercel production secrets. Local image tools are available.')}
   for(const r of refs){if(!r.id){r.id=crypto.randomUUID();await imagePut32(r.id,r.blob)}refIds.push(r.id)}

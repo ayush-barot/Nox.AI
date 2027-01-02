@@ -180,3 +180,5 @@ jobs:
           python tests/image-retry167.py
       - name: Verify separate image quantity and durable partial results
         run: python tests/image-batch168.py
+      - name: Verify numbered photo references and draft-safe image selection
+        run: python tests/image-reference169.py
