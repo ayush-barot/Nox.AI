@@ -108,34 +108,41 @@
  function inspectAssets145(entries,media=[]){
   const files=NoxApp106.validate(entries),localPhotos=new Set(media.map(x=>x[0])),seen=new Set(),rows=[],counts={Found:0,Missing:0,External:0,Embedded:0,Unsupported:0},limit=200
   let checked=0,capped=false
-  const add=(kind,path,description)=>{rows.push({kind,path,description})}
-  function ref(path,raw,where){
+  const supported191=[...NoxApp106.imageTargets143(entries),...NoxApp106.cssPhotoTargets144(entries)].slice(0,80);
+  const exact191=(t)=>supported191.some(x=>x.path===t.path&&x.from===t.from&&x.to===t.to&&(x.kind||'html')===(t.kind||'html'))?{path:t.path,from:t.from,to:t.to,kind:t.kind||'html'}:null;
+  const add=(kind,path,description,target=null)=>{rows.push({kind,path,description,...(target&&['Missing','External','Unsupported'].includes(kind)?{placement191:target}:{})})}
+  function ref(path,raw,where,target=null){
    if(checked>=limit){capped=true;return}
    checked++;raw=String(raw||'').trim()
    if(/^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(raw)){counts.Embedded++;add('Embedded',path,where+' uses an embedded raster image; bytes not displayed.');return}
-   if(/^(?:https?:|\/\/)/i.test(raw)){counts.External++;add('External',path,where+' uses an external URL; not loaded or verified.');return}
-   if(raw&&(/^[a-z][a-z0-9+.-]*:/i.test(raw)||/[\\%]/.test(raw))){counts.Unsupported++;add('Unsupported',path,where+' has an unsupported URL format; not loaded.');return}
-   if(!raw){counts.Missing++;add('Missing',path,where+' has no image path.');return}
+   if(/^(?:https?:|\/\/)/i.test(raw)){counts.External++;add('External',path,where+' uses an external URL; not loaded or verified.',target);return}
+   if(raw&&(/^[a-z][a-z0-9+.-]*:/i.test(raw)||/[\\%]/.test(raw))){counts.Unsupported++;add('Unsupported',path,where+' has an unsupported URL format; not loaded.',target);return}
+   if(!raw){counts.Missing++;add('Missing',path,where+' has no image path.',target);return}
    try{
     const u=new URL(raw,'https://nox-local.invalid/'+path),resolved=u.pathname.slice(1)
-    if(u.origin!=='https://nox-local.invalid'||u.search||u.hash){counts.Unsupported++;add('Unsupported',path,where+' has query/fragment or an unsupported path; not verified.');return}
+    if(u.origin!=='https://nox-local.invalid'||u.search||u.hash){counts.Unsupported++;add('Unsupported',path,where+' has query/fragment or an unsupported path; not verified.',target);return}
     if(localPhotos.has(resolved)||/\.svg$/i.test(resolved)&&files.has(resolved)){
      counts.Found++;seen.add(resolved);add('Found',path,where+' → '+resolved);return
     }
-    if(files.has(resolved)){counts.Unsupported++;add('Unsupported',path,where+' points to a non-image project file: '+resolved);return}
-    counts.Missing++;add('Missing',path,where+' → '+resolved.slice(0,180))
-   }catch{counts.Unsupported++;add('Unsupported',path,where+' has an invalid URL.')}
+    if(files.has(resolved)){counts.Unsupported++;add('Unsupported',path,where+' points to a non-image project file: '+resolved,target);return}
+    counts.Missing++;add('Missing',path,where+' → '+resolved.slice(0,180),target)
+   }catch{counts.Unsupported++;add('Unsupported',path,where+' has an invalid URL.',target)}
   }
   function css(path,source,where){
    const targets=NoxApp106.cssPhotoTargets144([[path.replace(/\.html$/i,'.css'),source]])
    if(targets.length>=80)capped=true
-   for(const t of targets)ref(path,t.value,where)
+   for(const t of targets)ref(path,t.value,where,where==='CSS background'?exact191(t):null)
   }
   for(const [path,source] of files){
    if(/\.css$/i.test(path))css(path,source,'CSS background')
    if(!/\.html$/i.test(path))continue
    const t=document.createElement('template');t.innerHTML=source
-   for(const im of t.content.querySelectorAll('img'))ref(path,im.getAttribute('src'),'HTML image')
+   const htmlImages=[...t.content.querySelectorAll('img')],counts191=new Map();
+   for(const im of htmlImages){const raw=im.getAttribute('src');counts191.set(raw,(counts191.get(raw)||0)+1)}
+   for(const im of htmlImages){
+    const raw=im.getAttribute('src'),matches=raw!==null&&!im.hasAttribute('srcset')&&counts191.get(raw)===1?supported191.filter(x=>!x.kind&&x.path===path&&x.value===raw):[];
+    ref(path,raw,'HTML image',matches.length===1?exact191(matches[0]):null)
+   }
    for(const st of t.content.querySelectorAll('style'))css(path,st.textContent,'Inline CSS background')
    for(const st of t.content.querySelectorAll('[style]'))css(path,'x{'+st.getAttribute('style')+'}','Style attribute background')
   }
@@ -147,7 +154,17 @@
   assetRows.replaceChildren();if(!assetReport145)return
   const rows=assetReport145.rows.filter(x=>!assetFilter.value||x.kind===assetFilter.value)
   if(!rows.length)el('p','No listed entries in this category.',assetRows)
-  for(const x of rows){const card=el('section','',assetRows);el('strong',x.kind+' · '+x.path,card);el('p',x.description,card)}
+  for(const x of rows){
+   const card=el('section','',assetRows);el('strong',x.kind+' · '+x.path,card);el('p',x.description,card)
+   if(x.placement191&&NoxApp106.photos(replyOwner).length){
+    const src=source?.find(e=>e[0]===x.path)?.[1],line=typeof src==='string'?src.slice(0,x.placement191.from).split('\n').length:0;
+    if(line)el('small','Exact supported source · line '+line,card)
+    button('Review placing local photo',()=>{
+     if(!D.open||!source||JSON.stringify(source)!==snapshot||active!==owner||!owner.includes(replyOwner)||busy||reading||temporary||business)return notice('Project changed. Reopen image asset review first.')
+     try{NoxApp106.openPlacement143(replyOwner,owner,source,x.placement191);D.close()}catch(e){notice(e.message||'Could not open exact photo placement.')}
+    },card)
+   }
+  }
  }
  assetFilter.onchange=renderAssets145
  function showAssets145(){

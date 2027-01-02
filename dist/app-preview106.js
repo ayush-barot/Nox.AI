@@ -929,14 +929,16 @@
   status143.textContent=target.path+' · '+asset[0]+' · nothing changed';apply143.disabled=value===target.value
  }
  target143.onchange=asset143.onchange=updatePlacement143
- function openPlacement143(reply,chat,entries){
+ function openPlacement143(reply,chat,entries,preferred191=null){
   if(temporary||business||busy||reading||chat!==active||!chats.includes(chat)||!chat.includes(reply))throw Error('Open an idle saved personal app.')
   const media=photos(reply),targets=[...imageTargets143(entries),...cssPhotoTargets144(entries)].slice(0,80)
   if(!media.length)throw Error('Add and save a local project photo first.')
   if(!targets.length)throw Error('No simple quoted image src or single CSS background URL was found. Add a supported image reference or paste the relative photo path into source.')
+  const selected191=preferred191?targets.findIndex(t=>t.path===preferred191.path&&t.from===preferred191.from&&t.to===preferred191.to&&(t.kind||'html')===preferred191.kind):0;
+  if(selected191<0)throw Error('This image location changed or is not supported. Review the source again. Nothing changed.')
   placement143={reply,chat,entries,media,targets,before:JSON.stringify(entries)}
   target143.replaceChildren(...targets.map((t,i)=>new Option(t.path+' · '+(t.kind==='css'?'background':'image')+' '+(i+1)+' · '+t.value.slice(0,80),i)))
-  asset143.replaceChildren(...media.map((a,i)=>new Option(a[0],i)));updatePlacement143();place143.showModal()
+  target143.value=String(selected191);asset143.replaceChildren(...media.map((a,i)=>new Option(a[0],i)));updatePlacement143();place143.showModal()
  }
  apply143.onclick=()=>{
   const p=placement143,c=p?.choice;if(!c||!place143.open||p.chat!==active||!active.includes(p.reply)||temporary||business||busy||reading)return

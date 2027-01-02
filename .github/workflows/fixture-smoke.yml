@@ -218,3 +218,5 @@ jobs:
         run: python tests/image-last-failure189.py
       - name: Verify page-specific image readiness and full asset review
         run: python tests/app-photo-readiness190.py
+      - name: Verify reviewed exact photo placement from asset diagnostics
+        run: python tests/app-asset-placement191.py
