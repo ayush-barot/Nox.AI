@@ -17,6 +17,7 @@
  const viewports119={fit:null,phone:[390,844],tablet:[768,1024],desktop:[1280,800]}
  for(const [key,label] of [['fit','Fit available space'],['phone','Phone 390 × 844'],['tablet','Tablet 768 × 1024'],['desktop','Desktop 1280 × 800']])viewport119.add(new Option(label,key))
  viewport119.style.cssText='max-width:100%;min-height:44px;font-size:16px';viewport119.onchange=resize119
+ const full184=el('button','Full app view',controls);full184.type='button';full184.setAttribute('aria-pressed','false');full184.title='Fill the preview area without reloading the app.'
  const layout147=el('button','Review static layout',controls);layout147.type='button';layout147.title='Switching preview modes reloads the current page and resets temporary state.'
  const layoutReport147=el('p','',d);layoutReport147.setAttribute('aria-live','polite');layoutReport147.id='appLayout147';layoutReport147.hidden=true;layoutReport147.style.cssText='font-size:12px;margin:0;overflow-wrap:anywhere'
  const collected148=el('details','',d);collected148.id='appMeasured148';collected148.hidden=true
@@ -57,7 +58,7 @@
  clearAudit148.onclick=()=>{measurements148.clear();renderReport148()}
  renderReport148()
  let audit147=false,auditWidth147=0,auditTimer147=0
- layout147.onclick=()=>{audit147=!audit147;layout147.textContent=audit147?'Return to interactive preview':'Review static layout';layoutReport147.hidden=!audit147;collected148.hidden=!audit147;show(page,'',false)}
+ layout147.onclick=()=>{audit147=!audit147;full184.disabled=audit147;layout147.textContent=audit147?'Return to interactive preview':'Review static layout';layoutReport147.hidden=!audit147;collected148.hidden=!audit147;show(page,'',false)}
  // Runtime observations remain local and bounded. Never send console output,
  // error messages, stacks, form values, blocked URLs or project data.
  const runtime180=el('details','',d);runtime180.id='appRuntime180';runtime180.hidden=true;
@@ -99,9 +100,20 @@
  };
 
  const status=el('p','',d);status.setAttribute('role','status');status.style.cssText='margin:0;overflow-wrap:anywhere;font-size:12px'
- const host=el('div','',d);host.style.cssText='flex:1;min-height:0;min-width:0;overflow:hidden;position:relative;background:var(--hover,#7772)'
+ const host=el('div','',d);host.id='appPreviewHost184';host.style.cssText='flex:1;min-height:0;min-width:0;overflow:hidden;position:relative;background:var(--hover,#7772)'
+ // Immersive app view preserves the isolated browsing context and viewport
+ // preset; only the surrounding chrome changes. Exit is always available.
+ const exit184=el('button','Exit full view',d);exit184.id='appFullExit184';exit184.type='button';exit184.hidden=true;
+ function setFull184(on,focus=true){
+  if(on&&(!d.open||audit147||!frame))return;
+  d.classList.toggle('fullApp184',on);full184.setAttribute('aria-pressed',String(on));exit184.hidden=!on;
+  if(d.open){resize119();if(focus)(on?exit184:full184).focus({preventScroll:true})}
+ }
+ full184.onclick=()=>setFull184(true);exit184.onclick=()=>setFull184(false);
+ d.addEventListener('cancel',e=>{if(d.classList.contains('fullApp184')){e.preventDefault();setFull184(false)}});
  document.body.append(d)
  const css=el('style');css.textContent='#appPreview106[open]{display:flex}@media(max-width:700px){#appPreview106[open]{position:fixed!important;inset:var(--phoneY,0px) 0 auto!important;width:100%!important;height:var(--phoneH,100dvh)!important;margin:0!important;max-width:none!important;max-height:none!important;border:0!important;border-radius:0!important}}'
+ css.textContent+='#appPreview106.fullApp184[open]{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;max-height:none!important;max-width:none!important;padding:0!important;margin:0!important;border:0!important;border-radius:0!important;gap:0!important}#appPreview106.fullApp184[open]>:not(#appPreviewHost184):not(#appFullExit184){display:none!important}#appFullExit184{position:absolute;z-index:4;top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));background:#20242b;color:#fff;border:1px solid #ffffff55;min-height:44px;min-width:44px;padding:8px 12px;border-radius:22px;box-shadow:0 2px 12px #0005}#appFullExit184[hidden]{display:none!important}@media(max-width:700px){#appPreview106.fullApp184[open]{inset:var(--phoneY,0px) 0 auto!important;height:var(--phoneH,100dvh)!important}}';
  document.head.append(css)
  let files=null,photos140=new Map(),frame=null,page='',history=[],token='',owner=null,lastMove=0,routeTimer109=0,observer119=null,summary119=''
  function validEntries(entries){
@@ -355,11 +367,11 @@
   const delay=Math.max(0,250-(performance.now()-lastMove))
   if(delay){if(!routeTimer109)routeTimer109=setTimeout(move,delay)}else move()
  })
- d.addEventListener('close',()=>{if(d.open)return;observer119?.disconnect();observer119=null;summary119='';audit147=false;resetRuntime180();runtime180.hidden=true;clearTimeout(auditTimer147);auditWidth147=0;previewOrigin149=null;measurements148.clear();collected148.hidden=true;collected148.open=false;renderReport148();layoutReport147.hidden=true;layoutReport147.textContent='';clearTimeout(routeTimer109);routeTimer109=0;host.replaceChildren();files=null;photos140=new Map();frame=null;page='';history=[];token='';owner=null})
+ d.addEventListener('close',()=>{if(d.open)return;setFull184(false,false);full184.disabled=false;observer119?.disconnect();observer119=null;summary119='';audit147=false;resetRuntime180();runtime180.hidden=true;clearTimeout(auditTimer147);auditWidth147=0;previewOrigin149=null;measurements148.clear();collected148.hidden=true;collected148.open=false;renderReport148();layoutReport147.hidden=true;layoutReport147.textContent='';clearTimeout(routeTimer109);routeTimer109=0;host.replaceChildren();files=null;photos140=new Map();frame=null;page='';history=[];token='';owner=null})
  if(document.getElementById('thread'))new MutationObserver(()=>{if(d.open&&owner!==active)d.close()}).observe(document.getElementById('thread'),{childList:true})
  function open(entries,skipRepair=false,media=[],reply=null){
   try{validEntries(entries);if(!NoxBackup.appMedia140({files:media,updated:0}))throw Error('Invalid project photos.');if(!skipRepair&&repairCandidates109(entries).length){reviewRepair109(entries,true,media);return}files=validEntries(entries);photos140=new Map(media)}catch(e){notice(e.message);return}
-  history=[];page='';lastMove=0;owner=active;previewOrigin149=reply&&active?.includes(reply)?{reply,chat:active,entries,snapshot:JSON.stringify(entries),media:JSON.stringify(media),scope:ns,account:window.noxIdentity52?.account||null}:null;viewport119.value='fit';audit147=false;measurements148.clear();collected148.hidden=true;collected148.open=false;renderReport148();layout147.textContent='Review static layout';layoutReport147.hidden=true;layoutReport147.textContent=''
+  setFull184(false,false);full184.disabled=false;history=[];page='';lastMove=0;owner=active;previewOrigin149=reply&&active?.includes(reply)?{reply,chat:active,entries,snapshot:JSON.stringify(entries),media:JSON.stringify(media),scope:ns,account:window.noxIdentity52?.account||null}:null;viewport119.value='fit';audit147=false;measurements148.clear();collected148.hidden=true;collected148.open=false;renderReport148();layout147.textContent='Review static layout';layoutReport147.hidden=true;layoutReport147.textContent=''
   picker.replaceChildren();for(const name of files.keys())if(/\.html$/i.test(name))picker.add(new Option(name,name))
   if(!d.open)d.showModal();show('index.html','',false);observer119?.disconnect();observer119=new ResizeObserver(resize119);observer119.observe(host)
  }

@@ -43,6 +43,16 @@ with sync_playwright() as p:
   expect(runtime).to_contain_text('No events observed')
   frame.get_by_role('button',name='Add',exact=True).click();expect(frame.locator('#count')).to_have_text('1')
   frame.get_by_role('button',name='Broken button').click();expect(runtime).to_contain_text('JavaScript ReferenceError · 390 × 844 px')
+  # Immersive mode hides chrome, not the actual running project.
+  actual=page.locator('#appPreview106 iframe');before=actual.get_attribute('srcdoc')
+  panel.get_by_role('button',name='Full app view').click()
+  exitbtn=panel.get_by_role('button',name='Exit full view');expect(exitbtn).to_be_visible();expect(runtime).to_be_hidden()
+  assert actual.get_attribute('srcdoc')==before and actual.evaluate('(f)=>f.clientWidth')==390 and actual.evaluate('(f)=>f.clientHeight')==844
+  assert page.locator('#appPreviewHost184').evaluate('(e)=>e.clientWidth')>=390
+  frame.get_by_role('button',name='Add',exact=True).click();expect(frame.locator('#count')).to_have_text('2')
+  exitbtn.click();expect(runtime).to_be_visible();expect(runtime).to_contain_text('JavaScript ReferenceError · 390 × 844 px')
+  expect(frame.locator('#count')).to_have_text('2')
+  panel.get_by_role('button',name='Full app view').click();exitbtn.press('Escape');expect(exitbtn).to_be_hidden();expect(panel).to_be_visible()
   panel.get_by_label('App preview viewport').select_option('desktop');frame.get_by_role('button',name='Reject').click();expect(runtime).to_contain_text('Unhandled promise rejection · 1280 × 800 px');expect(runtime).to_contain_text('JavaScript ReferenceError · 390 × 844 px')
   frame.get_by_role('button',name='Try network').click();expect(runtime).to_contain_text('Sandbox blocked a network connection')
   assert 'PRIVATE_' not in runtime.inner_text() and 'private-path' not in runtime.inner_text()
@@ -56,12 +66,12 @@ with sync_playwright() as p:
   assert 'PRIVATE_' not in runtime.inner_text()
   # Resizing preserves the running app state and observations.
   panel.get_by_label('App preview viewport').select_option('desktop')
-  expect(runtime.locator('summary')).to_contain_text('24+ events');expect(frame.locator('#count')).to_have_text('1')
+  expect(runtime.locator('summary')).to_contain_text('24+ events');expect(frame.locator('#count')).to_have_text('2')
   frame.get_by_role('link',name='About').click();expect(frame.get_by_role('heading',name='About page')).to_be_visible()
   expect(runtime.locator('summary')).to_contain_text('0 events');runtime.locator('summary').click();expect(runtime).to_contain_text('No events observed')
   panel.get_by_role('button',name='Back page').click();expect(frame.locator('#count')).to_have_text('0')
   frame.get_by_role('button',name='Broken button').click();expect(runtime.locator('summary')).to_contain_text('1 event')
-  panel.get_by_role('button',name='Review static layout').click();expect(runtime).to_be_hidden()
+  panel.get_by_role('button',name='Review static layout').click();expect(runtime).to_be_hidden();expect(panel.get_by_role('button',name='Full app view')).to_be_disabled()
   expect(panel.locator('#appLayout147')).to_contain_text('Project scripts disabled')
   panel.get_by_role('button',name='Return to interactive preview').click();expect(runtime.locator('summary')).to_contain_text('0 events')
   panel.get_by_role('button',name='Close app preview').click();expect(runtime).to_be_hidden();assert len(posts)==1 and not external
