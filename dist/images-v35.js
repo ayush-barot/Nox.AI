@@ -154,11 +154,16 @@ function imageIntent35(query,attachedOverride=null){
   else if(attached||reuse||edit&&(visual||refers||/^(?:edit|recolor|restyle|replace|remove|add|change)\b/i.test(q)&&!/\b(?:numbers?|list|text file|account|password|settings|details|paragraph|project|task|reminder|two|plus|\d+)\b/i.test(q)))op='edit';
  }
  if(!op)return null;
- // Quantity is a separate output-file request, not a subject count or ordinal.
- const ordinaryCount=q.match(/\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|ek|do|teen|char|chaar|paanch)\s+(?:(?:separate|different|new|realistic|photorealistic|professional|cinematic|nayi|naya|alag|portrait|landscape|square|wide|vertical)\s+){0,3}(?:images?|photos?|pics?|pictures?|tasvee(?:r|rein|ren)|variations?|versions?|variants?|wallpapers?|posters?|logos?)\b/i);
+ // Quantity is a separate output-file request. Mask explicit aspect ratios
+ // and pixel dimensions before count parsing, preserving string offsets for
+ // Hinglish imperative checks. Otherwise “9:16 portrait photo” becomes 16.
+ const maskCount206=m=>' '.repeat(m.length);
+ const countText206=q.replace(/\b\d{1,5}\s*[:×x]\s*\d{1,5}\b/gi,maskCount206)
+  .replace(/\b(?:i\s*phone|(?:google\s+)?pixel|(?:samsung\s+)?galaxy|oneplus)\s*(?:[sazm]\s*)?\d{1,3}\b/gi,maskCount206);
+ const ordinaryCount=countText206.match(/\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|ek|do|teen|char|chaar|paanch)\s+(?:(?:separate|different|new|realistic|photorealistic|professional|cinematic|nayi|naya|alag|portrait|landscape|square|wide|vertical)\s+){0,3}(?:images?|photos?|pics?|pictures?|tasvee(?:r|rein|ren)|variations?|versions?|variants?|wallpapers?|posters?|logos?)\b/i);
  // In a merge, a bare number of photos usually describes the inputs.
  // Count outputs only after an explicit output verb or "into" phrase.
- const mergeCount196=q.match(/\b(?:into|output|produce|generate|create|make|return)\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten|ek|do|teen|char|chaar|paanch)\s+(?:(?:separate|different|merged|combined|blended|new|realistic|photorealistic|portrait|landscape|square|wide|vertical)\s+){0,3}(?:outputs?|images?|photos?|pics?|pictures?|tasveer|variations?|versions?|variants?)\b/i);
+ const mergeCount196=countText206.match(/\b(?:into|output|produce|generate|create|make|return)\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten|ek|do|teen|char|chaar|paanch)\s+(?:(?:separate|different|merged|combined|blended|new|realistic|photorealistic|portrait|landscape|square|wide|vertical)\s+){0,3}(?:outputs?|images?|photos?|pics?|pictures?|tasveer|variations?|versions?|variants?)\b/i);
  const n=op==='merge'?mergeCount196:ordinaryCount;
  const words={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,ek:1,do:2,teen:3,char:4,chaar:4,paanch:5};
  const requested=n&&!(n[1].toLowerCase()==='do'&&/\b(?:bana|bna|kar|kr|de)\s*$/i.test(q.slice(0,n.index)))?(words[n[1].toLowerCase()]??Number(n[1])):(op==='variations'?2:1);
@@ -731,7 +736,7 @@ async function understand40(refs,prompt,signal){
  return answer
 }
 // A copy-only support summary. No prompt, photo, URL, identity, raw response or token.
-const imageBuild172='205'; // Actual script build; never infer it from a requested cache URL.
+const imageBuild172='206'; // Actual script build; never infer it from a requested cache URL.
 window.NoxImageBuild204=imageBuild172;
 function sanitizeImageDiagnostic172(d={}){
  const oneOf=(v,values,fallback)=>values.includes(v)?v:fallback;

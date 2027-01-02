@@ -254,3 +254,5 @@ jobs:
           python tests/update-safety204.py
       - name: Verify stable new image arrival, full-size preview and reader scroll
         run: python tests/image-result-arrival205.py
+      - name: Verify numeric photo aspect ratios never become batch counts
+        run: python tests/image-ratio-count206.py
