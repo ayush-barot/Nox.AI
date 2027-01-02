@@ -246,3 +246,5 @@ jobs:
         run: python tests/image-hinglish-merge201.py
       - name: Verify bounded responsive picture and srcset preview using local photos
         run: python tests/app-responsive-photo202.py
+      - name: Verify measured tall photo layout review and source-safe AI repair
+        run: python tests/app-photo-hero-layout203.py

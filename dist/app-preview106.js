@@ -27,6 +27,9 @@
  const repairPick149=el('select','',collected148);repairPick149.setAttribute('aria-label','Measured overflow to repair');repairPick149.style.cssText='display:block;max-width:100%;min-height:44px;font-size:16px'
  const repairLayout149=el('button','Review AI layout repair',collected148);repairLayout149.type='button';repairLayout149.style.minHeight='44px'
  const repairLayoutStatus149=el('p','',collected148);repairLayoutStatus149.setAttribute('aria-live','polite');repairLayoutStatus149.style.cssText='font-size:12px;margin:4px 0'
+ const tallPick203=el('select','',collected148);tallPick203.setAttribute('aria-label','Tall photo layout to review');tallPick203.style.cssText='display:block;max-width:100%;min-height:44px;font-size:16px';
+ const tallRepair203=el('button','Review AI photo layout repair',collected148);tallRepair203.type='button';tallRepair203.style.minHeight='44px';
+ const tallStatus203=el('p','',collected148);tallStatus203.setAttribute('aria-live','polite');tallStatus203.style.cssText='font-size:12px;margin:4px 0';
  let previewOrigin149=null
  function reviewable149(){
   const p=previewOrigin149
@@ -46,6 +49,22 @@
   if(doc||imageRefs35.length){repairLayoutStatus149.textContent='Remove current attachments before a text-only revision.';return}
   const goal='Fix measured horizontal overflow in '+x.path+' at '+x.width+' px viewport ('+x.overflow+' px overflow). Static HTML/CSS observation, not runtime diagnosis. Preserve design, behavior, other widths and local photo paths. Do not invent images, add external resources or clip content just to suppress scrolling.'
   try{edit(p.reply,p.chat,p.entries,goal);d.close()}catch(e){repairLayoutStatus149.textContent=e.message||'Could not review layout repair.'}
+ }
+ function renderTall203(){
+  const chosen=tallPick203.value,rows=[...measurements148].filter(([,x])=>x.tallImages>0)
+  tallPick203.replaceChildren(new Option('Choose measured tall photo',''),...rows.map(([k,x])=>new Option(x.path+' · '+x.width+' × '+x.height+' · tallest '+x.tallest+' px',k)))
+  if(rows.some(([k])=>k===chosen))tallPick203.value=chosen;
+  tallPick203.hidden=tallRepair203.hidden=tallStatus203.hidden=!rows.length;tallPick203.style.display=rows.length?'block':'none';
+  tallRepair203.disabled=!tallPick203.value||!reviewable149();
+  tallStatus203.textContent=rows.length?'Review if unintended: a wide image taller than the viewport may push key content below the fold. Intentional long-form imagery is not a defect. No model call until you send.':''
+ }
+ tallPick203.onchange=()=>{tallRepair203.disabled=!tallPick203.value||!reviewable149()}
+ tallRepair203.onclick=()=>{
+  const p=previewOrigin149,x=measurements148.get(tallPick203.value);
+  if(!audit147||!d.open||!x?.tallImages||!reviewable149()){tallStatus203.textContent='Source or preview changed. Reopen the project and measure again.';return}
+  if(doc||imageRefs35.length){tallStatus203.textContent='Remove current attachments before a text-only revision.';return}
+  const goal='Review tall photo layout in '+x.path+' at '+x.width+' × '+x.height+' px: '+x.tallImages+' wide above-fold photo(s), tallest '+x.tallest+' px. Not a defect if intentional. If unintended, bound hero height/aspect ratio, preserve subject and keep heading/actions reachable. Preserve picture/srcset paths, local photos, behavior and other widths. Do not hide images, clip content, invent assets or add network resources.'
+  try{edit(p.reply,p.chat,p.entries,goal);d.close()}catch(e){tallStatus203.textContent=e.message||'Could not review photo layout repair.'}
  }
  // Explain static HTML image sanitization in the current page without exposing remote URLs.
  const photoReadiness190=el('details','',d);photoReadiness190.id='appPhotoReadiness190';photoReadiness190.hidden=true;photoReadiness190.style.cssText='font-size:12px;flex:none';
@@ -67,8 +86,8 @@
  function renderReport148(){
   const rows=[...measurements148.values()]
   collectedTitle148.textContent='Measured layout report · '+rows.length+' observation(s)'
-  auditRows148.textContent=rows.map(x=>x.path+' · '+x.preset+' '+x.width+' px · '+x.overflow+' px overflow · '+x.missing+'/'+x.images+' HTML image(s) not loaded').join('\n')
-  copyAudit148.disabled=clearAudit148.disabled=!rows.length;renderRepair149()
+  auditRows148.textContent=rows.map(x=>x.path+' · '+x.preset+' '+x.width+' px · '+x.overflow+' px overflow · '+x.missing+'/'+x.images+' HTML image(s) not loaded'+(x.tallImages?' · '+x.tallImages+' tall above-fold photo(s), tallest '+x.tallest+' px at '+x.height+' px viewport height':'')).join('\n')
+  copyAudit148.disabled=clearAudit148.disabled=!rows.length;renderRepair149();renderTall203()
  }
  copyAudit148.onclick=()=>{if(measurements148.size)copy('Static HTML/CSS measurements of the current local preview; project scripts disabled. Not runtime or physical-device certification. Only measured page/viewport combinations are listed.\n'+auditRows148.textContent)}
  clearAudit148.onclick=()=>{measurements148.clear();renderReport148()}
@@ -369,8 +388,12 @@
    bridge.textContent=`(()=>{
     const token=${JSON.stringify(nonce)};let timer=0
     const measure=()=>{
-     const width=window.innerWidth,scrollWidth=Math.max(document.documentElement.scrollWidth,document.body?.scrollWidth||0),images=[...document.images].filter(x=>x.getClientRects().length>0)
-     parent.postMessage({type:'nox-static-layout147',token,width,overflow:Math.max(0,scrollWidth-width),images:images.length,missing:images.filter(x=>!x.complete||!x.naturalWidth).length},'*')
+     const width=window.innerWidth,height=window.innerHeight,scrollWidth=Math.max(document.documentElement.scrollWidth,document.body?.scrollWidth||0),images=[...document.images].filter(x=>x.getClientRects().length>0)
+     // Heuristic only: loaded visible wide photos overlapping the first viewport,
+     // and taller than 125% of it. Normal deliberate page scrolling is fine.
+     const tall=images.filter(x=>x.complete&&x.naturalWidth&&getComputedStyle(x).visibility!=='hidden').map(x=>x.getBoundingClientRect()).filter(r=>r.width>=width*.5&&r.height>height*1.25&&r.top+window.scrollY<height&&r.bottom+window.scrollY>0)
+     const tallest=tall.reduce((n,r)=>Math.max(n,Math.min(1000000,Math.ceil(r.height))),0)
+     parent.postMessage({type:'nox-static-layout147',token,width,height,overflow:Math.max(0,scrollWidth-width),images:images.length,missing:images.filter(x=>!x.complete||!x.naturalWidth).length,tallImages:tall.length,tallest},'*')
     }
     const schedule=()=>{clearTimeout(timer);timer=setTimeout(measure,120)}
     document.addEventListener('click',e=>e.preventDefault(),true);document.addEventListener('submit',e=>e.preventDefault(),true)
@@ -454,13 +477,13 @@
   const data=e.data
   if(audit147){
    if(!data||data.type!=='nox-static-layout147'||data.token!==token)return
-   const nums=[data.width,data.overflow,data.images,data.missing]
-   if(!nums.every(n=>Number.isSafeInteger(n)&&n>=0&&n<=1000000)||data.width<1||data.missing>data.images)return
-   const expected=viewports119[viewport119.value]?.[0]||host.clientWidth;if(Math.abs(data.width-expected)>1)return
-   const preset=viewport119.value,measurement={path:page,preset,width:data.width,overflow:data.overflow,images:data.images,missing:data.missing}
+   const nums=[data.width,data.height,data.overflow,data.images,data.missing,data.tallImages,data.tallest]
+   if(!nums.every(n=>Number.isSafeInteger(n)&&n>=0&&n<=1000000)||data.width<1||data.height<1||data.missing>data.images||data.tallImages>data.images-data.missing||(!data.tallImages&&data.tallest)||data.tallImages&&data.tallest<=data.height*1.25)return
+   const expected=viewports119[viewport119.value]||[frame.clientWidth,frame.clientHeight];if(Math.abs(data.width-expected[0])>1||Math.abs(data.height-expected[1])>1)return
+   const preset=viewport119.value,measurement={path:page,preset,width:data.width,height:data.height,overflow:data.overflow,images:data.images,missing:data.missing,tallImages:data.tallImages,tallest:data.tallest}
    const key=page+'|'+preset
    if(measurements148.has(key)||measurements148.size<120){measurements148.set(key,measurement);renderReport148()}
-   clearTimeout(auditTimer147);layoutReport147.textContent='Static layout · '+data.width+' px · '+(data.overflow?data.overflow+' px horizontal overflow':'No horizontal overflow detected')+' · '+data.missing+' of '+data.images+' visible HTML image(s) not loaded. Project scripts disabled; no runtime or device certification.'
+   clearTimeout(auditTimer147);layoutReport147.textContent='Static layout · '+data.width+' px · '+(data.overflow?data.overflow+' px horizontal overflow':'No horizontal overflow detected')+' · '+data.missing+' of '+data.images+' visible HTML image(s) not loaded.'+(data.tallImages?' Review: '+data.tallImages+' wide above-fold photo(s) taller than 125% of viewport height; tallest '+data.tallest+' px in '+data.height+' px. Intentional tall images may be fine.':'')+' Project scripts disabled; no runtime or device certification.'
    return
   }
   if(data?.token===token&&data.type==='nox-runtime180-ready'){if(!runtimeReady180){runtimeReady180=true;updateRuntime180()}return}
