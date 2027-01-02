@@ -32,7 +32,7 @@ with sync_playwright() as p:
   panel.get_by_role('button',name='Revoke cloud image permission').click()
   expect(panel).to_contain_text('permission: off')
   expect(panel.get_by_role('status')).to_contain_text('permission revoked')
-  assert page.evaluate("localStorage.getItem('nox.image.consent35')===null && imageConsent35===false")
+  assert page.evaluate("localStorage.getItem(imageConsentKey200)===null && imageConsent35===false")
   panel.get_by_role('button',name='Close',exact=True).click()
   expect(q).to_have_value('Unsent photo draft');expect(page.locator('#imageRefs35 img')).to_be_visible()
   page.reload();page.evaluate("cloudAccess=true;cloudConsent=true;cloudMode=true;select24('storm',false);document.querySelectorAll('dialog[open]').forEach(d=>d.close())")
@@ -42,9 +42,9 @@ with sync_playwright() as p:
   # Explicit allow sends only the current reviewed prompt.
   page.get_by_role('button',name='Allow cloud image processing').click()
   expect(page.locator('#thread').get_by_role('img',name='Image result')).to_be_visible(timeout=15000)
-  assert len(posts)==1 and page.evaluate("localStorage.getItem('nox.image.consent35')==='yes'")
+  assert len(posts)==1 and page.evaluate("localStorage.getItem(imageConsentKey200)==='yes'")
   # Simulate another same-origin tab clearing permission; current tab honors it.
-  page.evaluate("localStorage.removeItem('nox.image.consent35');window.dispatchEvent(new StorageEvent('storage',{key:'nox.image.consent35',newValue:null}))")
+  page.evaluate("localStorage.removeItem(imageConsentKey200);window.dispatchEvent(new StorageEvent('storage',{key:imageConsentKey200,newValue:null}))")
   assert page.evaluate('imageConsent35===false')
   q.fill('/image generate a simple blue square');q.press('Enter')
   expect(page.get_by_role('button',name='Allow cloud image processing')).to_be_visible()

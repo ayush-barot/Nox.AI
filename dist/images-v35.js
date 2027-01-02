@@ -1,14 +1,17 @@
 /* In-chat image pipeline. No separate generator screen. */
 let imageRefs35=[],refUrls35=[],imageConsent35=false;
-function refreshImageConsent116(){try{imageConsent35=localStorage.getItem('nox.image.consent35')==='yes'}catch{imageConsent35=false}return imageConsent35}
+// The managed account storage proxy (scope52.js) already isolates this key.
+// Keep existing same-account consent; recheck it before every image send.
+const imageAccount110=window.noxIdentity52?.account==='legacy'?'legacy':/^[a-f0-9]{64}$/.test(window.noxIdentity52?.account||'')?window.noxIdentity52.account:'anonymous'
+const imageConsentKey200='nox.image.consent35'
+function refreshImageConsent116(){try{imageConsent35=localStorage.getItem(imageConsentKey200)==='yes'}catch{imageConsent35=false}return imageConsent35}
 function setImageConsent116(allow){
- try{if(allow)localStorage.setItem('nox.image.consent35','yes');else localStorage.removeItem('nox.image.consent35')}catch{return false}
+ try{if(allow)localStorage.setItem(imageConsentKey200,'yes');else localStorage.removeItem(imageConsentKey200)}catch{return false}
  return refreshImageConsent116()===!!allow
 }
 refreshImageConsent116()
 window.addEventListener?.('storage',refreshImageConsent116)
 // Separate image bytes and personalized home backgrounds for each account.
-const imageAccount110=window.noxIdentity52?.account==='legacy'?'legacy':/^[a-f0-9]{64}$/.test(window.noxIdentity52?.account||'')?window.noxIdentity52.account:'anonymous'
 const imageStore110='nox-generated-images-v110.'+imageAccount110
 function openImageDb110(name){return new Promise((resolve,reject)=>{const r=indexedDB.open(name,1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('images'))r.result.createObjectStore('images')};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
 function imageDb32(){return openImageDb110(imageStore110)}
@@ -592,7 +595,7 @@ async function continueImages174(m){
  const plan=remainingImagePlan174(m);if(!plan)return notice('This incomplete batch has no unattempted images available.');
  const prepared=imagePromptBudget179({...plan,prompt:m.imagePrompt});if(prepared.error)return notice(prepared.error+' Start a new shortened request if needed; your old images are unchanged.');
  if($('q').value.trim()||imageRefs35.length)return notice('Keep your current draft safe: finish or clear it before continuing the incomplete batch.');
- if(!cloudAccess||!cloudConsent||!imageConsent35)return notice('Enable cloud image processing and sign in before continuing this batch.');
+ if(!cloudAccess||!cloudConsent||!refreshImageConsent116())return notice('Enable cloud image processing for this browser account and sign in before continuing this batch.');
  const owner=active,refs=[];reading=true;
  try{for(const id of plan.referenceIds){const blob=await imageGet32(id);if(!(blob instanceof Blob))throw Error('An original reference is missing on this device. No image request was sent.');refs.push({id,blob,name:'Original reference'})}}
  catch(e){notice(e.message||'Original references could not be loaded.');return}finally{reading=false}
@@ -622,7 +625,7 @@ async function renderImage35(row,m){
  else if(m.imageLabel==='Combined photos · collage')add('p','Local collage · no AI request',box).className='imageBatch168';
  else if(m.imageLabel==='AI-generated image · FLUX.2 Klein')add('p','AI-generated · FLUX.2 Klein',box).className='imageBatch168';
  if(m.imageFailure172)renderPhotoDiagnostic172(box,m.imageFailure172);
- const batch=m.imageBatch;if(batch&&Number.isInteger(batch.requested)&&batch.requested>1&&batch.requested<=3){const saved=ids.filter(Boolean).length,ending=batch.status==='partial'?'. Next image did not complete'+(batch.notAttempted>0?'; '+batch.notAttempted+' not attempted':'')+'.':batch.status==='stopped'?'. Stopped'+(batch.notAttempted>0?'; '+batch.notAttempted+' not attempted':'')+'.':batch.status==='running'?'. Batch unfinished; an in-flight request may have completed. No automatic resume.':'';const label=add('p',saved+' of '+batch.requested+' images saved'+ending,box);label.className='imageBatch168';}
+ const batch=m.imageBatch;if(batch&&Number.isInteger(batch.requested)&&batch.requested>1&&batch.requested<=3){const saved=ids.filter(Boolean).length,ending=batch.status==='partial'?(m.imageFailure172?.reason==='consent-revoked'?'. Permission revoked':'. Next image did not complete')+(batch.notAttempted>0?'; '+batch.notAttempted+' not attempted':'')+'.':batch.status==='stopped'?'. Stopped'+(batch.notAttempted>0?'; '+batch.notAttempted+' not attempted':'')+'.':batch.status==='running'?'. Batch unfinished; an in-flight request may have completed. No automatic resume.':'';const label=add('p',saved+' of '+batch.requested+' images saved'+ending,box);label.className='imageBatch168';}
  if(remainingImagePlan174(m)){const resume=action(box,'Generate '+m.imageResume174.remaining+' unattempted image'+(m.imageResume174.remaining===1?'':'s'),()=>continueImages174(m));resume.type='button';add('p',batch?.status==='partial'?'Only never-attempted slots. The failed request is not replayed; continue when ready.':'Only never-attempted slots; the interrupted request is not replayed.',box)}
  else if(m.imageResume174?.used===true)add('p','Continuation already requested; saved images remain unchanged.',box);
  for(const id of ids){let blob;try{blob=await imageGet32(id)}catch{}if(!row.isConnected)return;if(!(blob instanceof Blob)){add('p','Image unavailable in this browser.',box);continue}
@@ -692,7 +695,7 @@ function sanitizeImageDiagnostic172(d={}){
  return {version:/^\d{2,5}$/.test(String(d.version||''))?String(d.version):'unknown',time:typeof d.time==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(d.time)?d.time:null,
  surface:oneOf(d.surface,['chat','website'],'chat'),operation:oneOf(d.operation,['create','edit','variations','expand','merge','website-photo'],'create'),aspect:oneOf(d.aspect,['square','portrait','landscape','wide','tall','match'],'unknown'),
  references:integer(d.references,0,4),requested:integer(d.requested,1,3),index:integer(d.index,1,3),attempts:integer(d.attempts,0,2),apiStatus:integer(d.apiStatus,100,599),providerStatus:integer(d.providerStatus,100,599),providerCode:integer(d.providerCode,1000,99999),retryAfter:integer(d.retryAfter,1,120),
- reason:oneOf(d.reason,['local-busy','local-rate','daily-quota','temporary-capacity','paid-required','authorization','input-too-large','timeout','model-unavailable','moderation','dimensions','model-input','invalid-request','provider-error','preflight','session-expired','invalid-output','network-or-interrupted','local-storage','unclassified'],'unclassified')};
+ reason:oneOf(d.reason,['local-busy','local-rate','daily-quota','temporary-capacity','paid-required','authorization','input-too-large','timeout','model-unavailable','moderation','dimensions','model-input','invalid-request','provider-error','preflight','consent-revoked','session-expired','invalid-output','network-or-interrupted','local-storage','unclassified'],'unclassified')};
 }
 // Keep at most the latest sanitized failure on this browser/account for 24h.
  // It is not a chat log, does not contain input data and is never synced.
@@ -720,14 +723,15 @@ function renderPhotoDiagnostic172(parent,raw){
 }
 // A single bounded retry for explicit local busy / documented Cloudflare
 // capacity only. Never retry a 400, quota, moderation, or ambiguous timeout.
-async function requestImage167(payload,signal,onWait=()=>{},onAttempt=()=>{}){
+async function requestImage167(payload,signal,onWait=()=>{},onAttempt=()=>{},allowSend=()=>true){
  if(typeof payload?.prompt!=='string'||!payload.prompt.trim()||payload.prompt.length>2048||/[\uD800-\uDFFF]/u.test(payload.prompt))throw Error('Image description exceeds the provider limit or contains incomplete Unicode. Nothing was sent.');
- const started=Date.now(),send=()=>{onAttempt();return fetch('/api/chat',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json','x-nox-session-action':'image'},body:JSON.stringify(payload),signal})}
+ const checkAllowed=()=>{if(!allowSend()){const e=Error('Cloud image permission was revoked in this browser account. No further requests were sent.');e.reason='consent-revoked';throw e}};
+ const started=Date.now(),send=()=>{checkAllowed();onAttempt();return fetch('/api/chat',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json','x-nox-session-action':'image'},body:JSON.stringify(payload),signal})}
  const first=await send()
  if(first.status!==429||signal?.aborted)return first
  const v=await first.clone().json().catch(()=>({})),seconds=Number(v.retryAfter)
  if(!((v.reason==='local-busy')||(v.reason==='temporary-capacity'&&v.providerCode===3040))||!Number.isInteger(seconds)||seconds<1||seconds>8||Date.now()-started>8000)return first
- onWait(seconds)
+ checkAllowed();onWait(seconds)
  await new Promise((resolve,reject)=>{let timer;const abort=()=>{clearTimeout(timer);reject(new DOMException('Aborted','AbortError'))};if(signal?.aborted)return abort();signal?.addEventListener('abort',abort,{once:true});timer=setTimeout(()=>{signal?.removeEventListener('abort',abort);resolve()},seconds*1000)})
  if(signal?.aborted)throw new DOMException('Aborted','AbortError')
  return send()
@@ -757,7 +761,7 @@ async function runImage35(query,request){
   if(!cloudHost||business||doc)return notice('Use a regular hosted cloud chat for generative image tools.');
   if(!cloudMode){cloudMode=true;try{localStorage.setItem(cloudModeKey,'cloud')}catch{}updateCloudMode()}
   if(!cloudAccess||!cloudConsent){if(cloudChecking)return notice('Connecting…');showCloudSetup();return}
-  if(!vision&&!imageConsent35){imageNoticeText35('Cloud generation and editing send the prompt and selected reference photos to Cloudflare Workers AI.',true);return}
+  if(!vision&&!refreshImageConsent116()){imageNoticeText35('Cloud generation and editing send the prompt and selected reference photos to Cloudflare Workers AI. Allow for this browser account (remembered until revoked) to send the current request.',true);return}
  }
  if(vision){
   const count=imageRefs35.length||recentPhotos40().length
@@ -805,8 +809,8 @@ async function runImage35(query,request){
    const references=await Promise.all(refs.slice(0,4).map(r=>reference35(r.blob)));
    const aspect=resume174?resume174.resolvedAspect:await imageAspect164(request,refs);diagnosticContext.references=references.length;diagnosticContext.aspect=aspect;
    for(let k=0;k<request.count;k++){
-    ctrl.signal.throwIfAborted();if(k===0&&resume174){await reserveContinuation174(resume174);ctrl.signal.throwIfAborted()}if(incremental175&&receipt175){diagnosticReason='local-storage';await saveReceipt175('running',request.count-k-1);ctrl.signal.throwIfAborted()}loader.step(k+1,request.count);diagnosticContext.index=k+1;diagnosticContext.attempts=0;diagnosticReason='network-or-interrupted';
-    const res=await requestImage167({prompt:prepared179.prompt,references,aspect},ctrl.signal,n=>notice('Image provider busy · retrying once in '+n+' seconds.'),()=>diagnosticContext.attempts++).catch(e=>{globalThis.NoxUsage65?.record('Image generation','network error','Cloudflare');throw e});
+    ctrl.signal.throwIfAborted();if(!refreshImageConsent116()){diagnosticContext.index=k+1;diagnosticContext.attempts=0;const e=Error('Cloud image permission was revoked in this browser account. No further requests were sent.');e.reason='consent-revoked';throw e}if(k===0&&resume174){await reserveContinuation174(resume174);ctrl.signal.throwIfAborted()}if(incremental175&&receipt175){diagnosticReason='local-storage';await saveReceipt175('running',request.count-k-1);ctrl.signal.throwIfAborted()}loader.step(k+1,request.count);diagnosticContext.index=k+1;diagnosticContext.attempts=0;diagnosticReason='network-or-interrupted';
+    const res=await requestImage167({prompt:prepared179.prompt,references,aspect},ctrl.signal,n=>notice('Image provider busy · retrying once in '+n+' seconds.'),()=>diagnosticContext.attempts++,refreshImageConsent116).catch(e=>{if(e.reason!=='consent-revoked')globalThis.NoxUsage65?.record('Image generation','network error','Cloudflare');throw e});
     ctrl.signal.throwIfAborted();globalThis.NoxUsage65?.record('Image generation','HTTP '+res.status,'Cloudflare');
     if(res.status===401){cloudAccess=false;cloudConsent=false;updateCloudMode();throw photoFailure172(res,{error:'Session expired. Retry to sign in again.',reason:'session-expired'},diagnosticContext)}
     if(!res.ok){const v=await res.json().catch(()=>({}));throw photoFailure172(res,v,diagnosticContext)}
@@ -828,9 +832,9 @@ async function runImage35(query,request){
   if(cancelled||ctrl.signal.aborted)throw Error('Stopped');
  }catch(e){
   if(active!==photoOwner173){results.length=0;return}
-  if(!local&&!vision&&!cancelled){failureDiagnostic=e.photoDiagnostic||photoDiagnostic172(diagnosticContext,{reason:deadlineExpired189?'timeout':diagnosticReason});rememberPhotoFailure189(failureDiagnostic)}
+  if(!local&&!vision&&!cancelled){failureDiagnostic=e.photoDiagnostic||photoDiagnostic172(diagnosticContext,{reason:deadlineExpired189?'timeout':e.reason==='consent-revoked'?'consent-revoked':diagnosticReason});rememberPhotoFailure189(failureDiagnostic)}
   if(!results.length||cancelled&&(local||vision)){if(!resume174&&!$('q').value){$('q').value=query;$('q').oninput();if(explicit45)window.selectImage45?.()}render();if(!cancelled){main.classList.remove('empty');add('p',query).className='user';add('p',e.message||'Image request failed.').className='img35-error';if(e.retryAfter)add('p','Wait about '+e.retryAfter+' seconds before retrying. Your prompt and references are still available.').className='img35-error';if(!resume174)action($('thread'),'Retry',()=>retry45(query,explicit45));else add('p','Previous images remain saved. This continuation does not automatically retry.');renderPhotoDiagnostic172($('thread'),failureDiagnostic)}notice(resume174?'Continuation not completed · Previous images kept.':cancelled?'Stopped · Draft retained.':'Image request not completed. Draft retained.')}
-  else if(results.length<request.count){batchStopped=cancelled;batchFailure=batchStopped?'Stopped by user; completed images kept.':'The next image did not complete; remaining images were not attempted.';notice(batchStopped?'Stopped · Completed images kept.':'Partial batch completed: '+e.message)}
+  else if(results.length<request.count){batchStopped=cancelled;batchFailure=batchStopped?'Stopped by user; completed images kept.':e.reason==='consent-revoked'?'Cloud image permission was revoked; no further images were requested.':'The next image did not complete; remaining images were not attempted.';notice(batchStopped?'Stopped · Completed images kept.':'Partial batch completed: '+e.message)}
  }
 
  finally{

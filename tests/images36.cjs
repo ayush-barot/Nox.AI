@@ -6,7 +6,7 @@ const requests = []
 const context = vm.createContext({
   window:{},active:[],message(){}, $:id=>controls[id]??={}, AbortController, setTimeout,clearTimeout,
   main:{classList:{remove(){}}},add:()=>({}),notice(){},persist(){},render(){},
-  temporary:false,cloudHost:true,business:false,doc:'',cloudMode:true,cloudAccess:true,ns:'',localStorage:{},
+  temporary:false,cloudHost:true,business:false,doc:'',cloudMode:true,cloudAccess:true,ns:'',localStorage:{getItem(k){return this[k]??null},setItem(k,v){this[k]=String(v)},removeItem(k){delete this[k]}},
   cloudConsent:true,dot25:false,bot:false,meta:()=>({}),group:'',chats:[],crypto,
   createImageBitmap:async()=>({width:32,height:32,close(){}}),
   fetch:async (url,init)=> {
@@ -17,7 +17,7 @@ const context = vm.createContext({
 })
 vm.runInContext(fs.readFileSync(__dirname+'/../dist/images-v35.js','utf8'),context)
 const run=code=>vm.runInContext(code,context)
-run('imageConsent35=true')
+run('setImageConsent116(true)')
 assert.equal(run('imageIntent35("3 portrait images banao").aspect'),'portrait')
 assert.equal(run('imageIntent35("upscale 2x")'),null)
 controls.thread={replaceChildren(){}}

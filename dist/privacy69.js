@@ -65,7 +65,7 @@
   make('p',report.temporaryChat?'Temporary chat: regular chat history and draft saving are excluded.':report.cloudChatEligible?'Current chat is eligible for cloud text requests.':'Current chat is not eligible for ordinary cloud text requests.',content)
   make('p','Using cloud AI, images, web research or connected apps can send the needed inputs to their respective providers. Local AI may download model files. Encrypted sync is a separate opt-in setting.',content).className='note69'
   make('p','Remembered Cloudflare image generation and editing permission: '+(report.cloudImageConsent?'on':'off')+'.',content)
-  make('p','Revoking asks again before a future cloud image request. Existing images and current local edits are kept. Explicit one-off website photo confirmations and vision consent are separate.',content).className='note69'
+  make('p','Permission applies to this browser account only. Revoking blocks further cloud image requests without deleting existing images or local edits. Explicit one-off website photo confirmations and vision consent are separate.',content).className='note69'
   make('p','Matching saved-memory sharing: '+(report.memoryRecall?'enabled by your preference (only when applicable)':'off')+'.',content)
   const lastPhoto=readLastPhotoFailure189();
   if(lastPhoto){make('h3','Last image failure',content);make('p','Available for 24 hours in this browser account only; expired details clear the next time you open this panel. No prompt, photo or account identity is included. Nothing is sent automatically.',content).className='note69';renderPhotoDiagnostic172(content,lastPhoto);button('Clear last image failure',()=>render(clearLastPhotoFailure189()?'Last image failure cleared.':'Could not clear image failure.'),content)}
