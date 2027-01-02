@@ -67,17 +67,37 @@
  runtimeInfo180.setAttribute('aria-live','polite');
  const runtimeList180=el('pre','',runtime180);runtimeList180.style.cssText='max-height:94px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0';
  const runtimeCopy180=el('button','Copy runtime report',runtime180);runtimeCopy180.type='button';
+ const runtimePick181=el('select','',runtime180);runtimePick181.setAttribute('aria-label','Runtime event to repair');runtimePick181.style.cssText='display:block;width:100%;max-width:100%;min-height:44px;font-size:16px';
+ const runtimeRepair181=el('button','Review AI runtime repair',runtime180);runtimeRepair181.type='button';
+ const runtimeRepairStatus181=el('p','',runtime180);runtimeRepairStatus181.setAttribute('aria-live','polite');runtimeRepairStatus181.style.cssText='margin:4px 0';
+ const canRepair181=kind=>kind.startsWith('js-')||kind==='promise';
+ const observedSize181=row=>row.width&&row.height?row.width+' × '+row.height+' px':'viewport unavailable';
  const runtimeKinds180=Object.freeze({'js-reference':'JavaScript ReferenceError','js-type':'JavaScript TypeError','js-syntax':'JavaScript SyntaxError','js-range':'JavaScript RangeError','js-other':'JavaScript error','promise':'Unhandled promise rejection','network':'Sandbox blocked a network connection','policy':'Sandbox blocked another resource or operation','image':'Image failed to load','resource':'Resource failed to load'});
  let runtimeEvents180=[],runtimeReady180=false,runtimeStopped180=false;
  function updateRuntime180(){
   const n=runtimeEvents180.length;
   runtimeTitle180.textContent='Runtime observations · '+n+(n===24?'+':'')+' event'+(n===1?'':'s')+(runtimeStopped180?' · preview stopped':'');
-  runtimeInfo180.textContent=(runtimeStopped180?'Unexpected navigation stopped. ':runtimeReady180?'Page loaded. ':'Waiting for preview load. ')+(n?'Observed events in this page run. ':runtimeReady180?'No events observed in this page run. ':'')+'Reported by the isolated page; categories only, no messages or URLs. Preview line numbers refer to generated sandbox HTML, not source files. Not proof of correctness. Reloading or changing page resets this report.';
-  runtimeList180.textContent=runtimeEvents180.map((row,i)=>(i+1)+'. '+runtimeKinds180[row.kind]+(row.line?' · preview line '+row.line:'')).join('\n');
+  runtimeInfo180.textContent=(runtimeStopped180?'Unexpected navigation stopped. ':runtimeReady180?'Page loaded. ':'Waiting for preview load. ')+(n?'Observed events in this page run. ':runtimeReady180?'No events observed in this page run. ':'')+'Reported by the isolated page; categories only, no messages or URLs. Viewport is parent-observed when each event arrives; preview line refers to generated sandbox HTML, not source files. Not proof of correctness. Reloading or changing page resets this report.';
+  runtimeList180.textContent=runtimeEvents180.map((row,i)=>(i+1)+'. '+runtimeKinds180[row.kind]+' · '+observedSize181(row)+(row.line?' · preview line '+row.line:'')).join('\n');
   runtimeCopy180.disabled=!runtimeReady180&&!n&&!runtimeStopped180;
+  const picked=runtimePick181.value,eligible=runtimeEvents180.map((row,i)=>({row,i})).filter(x=>canRepair181(x.row.kind));
+  runtimePick181.replaceChildren(new Option('Choose a JavaScript event',''),...eligible.map(({row,i})=>new Option((i+1)+'. '+runtimeKinds180[row.kind]+' · '+observedSize181(row),String(i))));
+  if(eligible.some(x=>String(x.i)===picked))runtimePick181.value=picked;
+  runtimeRepair181.disabled=!runtimePick181.value||!reviewable149();
+  runtimeRepairStatus181.textContent=!eligible.length?'No JavaScript exception selected. Sandbox policy/resource observations are not repair requests.':!reviewable149()?'Open an unchanged saved app within the source review limit.':'Choose an event and review exact source. Add the action that reproduced it; no model call until Send.';
+
  }
  function resetRuntime180(){runtimeEvents180=[];runtimeReady180=false;runtimeStopped180=false;runtime180.open=false;runtime180.hidden=audit147;updateRuntime180()}
  runtimeCopy180.onclick=()=>copy('Local runtime observations · '+page+'\n'+runtimeInfo180.textContent+'\n'+runtimeList180.textContent);
+ runtimePick181.onchange=()=>{runtimeRepair181.disabled=!runtimePick181.value||!reviewable149()};
+ runtimeRepair181.onclick=()=>{
+  const selected=runtimePick181.value,row=selected===''?null:runtimeEvents180[Number(selected)],p=previewOrigin149;
+  if(!d.open||audit147||!row||!canRepair181(row.kind)||!reviewable149()){runtimeRepairStatus181.textContent='Source or preview changed. Reopen and reproduce the event.';return}
+  if(doc||imageRefs35.length){runtimeRepairStatus181.textContent='Remove current attachments before a text-only revision.';return}
+  const goal='Investigate and repair '+runtimeKinds180[row.kind]+' observed in '+page+' at '+observedSize181(row)+(row.line?' (sandbox preview line '+row.line+', not source line)':'')+'. Reproduce with the user action described below. Inspect the selected source; preserve behavior, layout, photo paths and sandbox/security controls. Do not add external resources or claim a successful repair without testing.';
+  try{edit(p.reply,p.chat,p.entries,goal);d.close()}catch(e){runtimeRepairStatus181.textContent=e.message||'Could not review runtime repair.'}
+ };
+
  const status=el('p','',d);status.setAttribute('role','status');status.style.cssText='margin:0;overflow-wrap:anywhere;font-size:12px'
  const host=el('div','',d);host.style.cssText='flex:1;min-height:0;min-width:0;overflow:hidden;position:relative;background:var(--hover,#7772)'
  document.body.append(d)
@@ -328,7 +348,7 @@
   if(data?.token===token&&data.type==='nox-runtime180-ready'){if(!runtimeReady180){runtimeReady180=true;updateRuntime180()}return}
   if(data?.token===token&&data.type==='nox-runtime180'){
    if(runtimeEvents180.length>=24||typeof data.kind!=='string'||!Object.prototype.hasOwnProperty.call(runtimeKinds180,data.kind)||!Number.isSafeInteger(data.line)||data.line<0||data.line>1000000)return
-   runtimeEvents180.push({kind:data.kind,line:data.line});updateRuntime180();return
+   const width=frame.clientWidth,height=frame.clientHeight;runtimeEvents180.push({kind:data.kind,line:data.line,width:Number.isSafeInteger(width)&&width>0&&width<=4000?width:0,height:Number.isSafeInteger(height)&&height>0&&height<=4000?height:0});updateRuntime180();return
   }
   if(!data||data.type!=='nox-local-route106'||data.token!==token||typeof data.path!=='string'||!files?.has(data.path)||!/\.html$/i.test(data.path)||typeof data.hash!=='string'||data.hash.length>200)return
   const move=()=>{routeTimer109=0;if(!d.open||!frame||e.source!==frame.contentWindow||data.token!==token)return;lastMove=performance.now();show(data.path,data.hash)}
