@@ -252,3 +252,5 @@ jobs:
         run: |
           node tests/version-shell204.mjs
           python tests/update-safety204.py
+      - name: Verify stable new image arrival, full-size preview and reader scroll
+        run: python tests/image-result-arrival205.py

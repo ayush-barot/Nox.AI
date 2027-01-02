@@ -626,6 +626,26 @@ async function reserveContinuation174(c){
  c.plan.used=true;
  try{localStorage[ns+'nox']=JSON.stringify(chats)}catch{throw Error('Could not safely record continuation. No image request was sent.')}
 }
+ // Reserve room synchronously before IndexedDB/image decode finishes.
+ // Follow only a just-completed result if the user was at the latest message.
+ let imageArrival205=null;
+ function validImageSize205(size){return Array.isArray(size)&&size.length===2&&size.every(n=>Number.isSafeInteger(n)&&n>0&&n<=10000)&&size[0]*size[1]<=40000000}
+ function armImageArrival205(owner,message,count){
+  const pane=typeof document!=='undefined'?document.querySelector('article'):null;if(!pane)return {pane:null,follow:false,top:0};
+  const top=pane.scrollTop,follow=pane.scrollHeight-pane.clientHeight-top<100;
+  imageArrival205=null;
+  if(follow&&message&&count>0){
+   const ticket={owner,message,pending:count};imageArrival205=ticket;
+   setTimeout(()=>{if(imageArrival205===ticket)imageArrival205=null},8000)
+  }
+  return {pane,follow,top}
+ }
+ function settleImageArrival205(m,row){
+  const ticket=imageArrival205;
+  if(!ticket||ticket.owner!==active||ticket.message!==m||!row.isConnected)return;
+  if(--ticket.pending>0)return;
+  requestAnimationFrame(()=>{if(imageArrival205!==ticket||ticket.owner!==active||!row.isConnected)return;imageArrival205=null;const pane=document.querySelector('article');if(pane)pane.scrollTop=pane.scrollHeight})
+ }
 async function renderImage35(row,m){
  const ids=m.imageIds||[m.imageId],box=add('div','',row);box.className='img32 img35-batch';
  if(m.imageLocalEdit177===true)add('p','Adjusted locally · original kept · no AI request',box).className='imageBatch168';
@@ -635,9 +655,25 @@ async function renderImage35(row,m){
  const batch=m.imageBatch;if(batch&&Number.isInteger(batch.requested)&&batch.requested>1&&batch.requested<=3){const saved=ids.filter(Boolean).length,ending=batch.status==='partial'?(m.imageFailure172?.reason==='consent-revoked'?'. Permission revoked':'. Next image did not complete')+(batch.notAttempted>0?'; '+batch.notAttempted+' not attempted':'')+'.':batch.status==='stopped'?'. Stopped'+(batch.notAttempted>0?'; '+batch.notAttempted+' not attempted':'')+'.':batch.status==='running'?'. Batch unfinished; an in-flight request may have completed. No automatic resume.':'';const label=add('p',saved+' of '+batch.requested+' images saved'+ending,box);label.className='imageBatch168';}
  if(remainingImagePlan174(m)){const resume=action(box,'Generate '+m.imageResume174.remaining+' unattempted image'+(m.imageResume174.remaining===1?'':'s'),()=>continueImages174(m));resume.type='button';add('p',batch?.status==='partial'?'Only never-attempted slots. The failed request is not replayed; continue when ready.':'Only never-attempted slots; the interrupted request is not replayed.',box)}
  else if(m.imageResume174?.used===true)add('p','Continuation already requested; saved images remain unchanged.',box);
- for(const id of ids){let blob;try{blob=await imageGet32(id)}catch{}if(!row.isConnected)return;if(!(blob instanceof Blob)){add('p','Image unavailable in this browser.',box);continue}
+ // All placeholders exist before the first asynchronous database read.
+ const pending205=ids.map((id,index)=>{
   const card=add('div','',box);card.className='imageCard37';
-  const img=add('img','',card);img.className='img32-result';img.alt='Image result';const url=URL.createObjectURL(blob);img.onload=img.onerror=()=>URL.revokeObjectURL(url);img.src=url;bindViewer38(img,blob,id);
+  const load=add('div','Loading saved photo…',card);load.className='imageLoading205';if(imageArrival205?.message===m)load.setAttribute('role','status');
+  const size=validImageSize205(m.imageSizes205?.[index])?m.imageSizes205[index]:null;
+  if(size)load.style.aspectRatio=size[0]+' / '+size[1];
+  return {id,card,load,size}
+ })
+ for(const {id,card,load,size} of pending205){
+  let blob;try{blob=await imageGet32(id)}catch{}if(!row.isConnected)return;
+  if(!(blob instanceof Blob)){load.remove();add('p','Image unavailable in this browser.',card);settleImageArrival205(m,row);continue}
+  load.remove();
+  const img=add('img','',card);img.className='img32-result';img.alt='Image result';if(size){img.width=size[0];img.height=size[1]}
+  const url=URL.createObjectURL(blob);let settled=false;
+  function settle(ok){if(settled)return;settled=true;URL.revokeObjectURL(url);if(!row.isConnected)return;
+   if(!ok){img.hidden=true;add('p','Saved photo could not be decoded here. Download original if needed.',card)}
+   settleImageArrival205(m,row)
+  }
+  img.onload=()=>settle(true);img.onerror=()=>settle(false);img.src=url;bindViewer38(img,blob,id);
   const bar=add('div','',card);bar.className='imageBar37';
   function icon(label,path,fn){
    const button=action(bar,'',fn);
@@ -695,7 +731,7 @@ async function understand40(refs,prompt,signal){
  return answer
 }
 // A copy-only support summary. No prompt, photo, URL, identity, raw response or token.
-const imageBuild172='204'; // Actual script build; never infer it from a requested cache URL.
+const imageBuild172='205'; // Actual script build; never infer it from a requested cache URL.
 window.NoxImageBuild204=imageBuild172;
 function sanitizeImageDiagnostic172(d={}){
  const oneOf=(v,values,fallback)=>values.includes(v)?v:fallback;
@@ -790,6 +826,7 @@ async function runImage35(query,request){
   const ids=results.map(r=>r.id);if(!ids.length)return;
   if(!receipt175){receipt175={role:'assistant'};active.push({role:'user',content:query,imageRefs:refIds.slice()},receipt175);if(dot25)meta(active).dot25=true;if(bot)active[0].bot=bot;if(!meta(active).project&&active.length===2)meta(active).project=dot25?'':group}
   Object.assign(receipt175,{content:results.map(r=>r.label).join('; ')+(request.count>1?' · '+ids.length+' of '+request.count+' images saved. '+(status==='running'?'Batch unfinished.':batchFailure):''),imageId:ids[0],imageIds:ids,imagePrompt:request.prompt,imageLabel:results[0].label});
+  if(results.some(r=>validImageSize205(r.size)))receipt175.imageSizes205=results.map(r=>validImageSize205(r.size)?r.size:null);
   if(request.count>1)receipt175.imageBatch={requested:request.count,saved:ids.length,notAttempted,status};
   if(failureDiagnostic)receipt175.imageFailure172=failureDiagnostic;if(nextPlan174)receipt175.imageResume174=nextPlan174;
   chats=[active,...chats.filter(c=>c!==active)];
@@ -831,8 +868,8 @@ async function runImage35(query,request){
       const scale=Math.max(w/decoded.width,h/decoded.height)
       ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high'
       ctx.drawImage(decoded.image,(w-decoded.width*scale)/2,(h-decoded.height*scale)/2,decoded.width*scale,decoded.height*scale)
-      const fitted=await blob35(out,'image/jpeg',.96);ctrl.signal.throwIfAborted();results.push({blob:fitted,label:'Phone wallpaper · '+w+' × '+h+' · fitted to screen'})
-     }else results.push({blob,label:'AI-generated image · FLUX.2 Klein'})
+      const fitted=await blob35(out,'image/jpeg',.96);ctrl.signal.throwIfAborted();results.push({blob:fitted,label:'Phone wallpaper · '+w+' × '+h+' · fitted to screen',size:[w,h]})
+     }else results.push({blob,label:'AI-generated image · FLUX.2 Klein',size:[decoded.width,decoded.height]})
     }finally{decoded.close()}
     if(incremental175){diagnosticReason='local-storage';await saveReceipt175(results.length===request.count?'complete':'running',request.count-k-1)}
    }
@@ -855,13 +892,15 @@ async function runImage35(query,request){
   }else if(results.length&&(!cancelled||!local&&!vision)){
    const notAttempted174=Math.max(0,request.count-Math.max(results.length,diagnosticContext.attempts>0?diagnosticContext.index:results.length));
    if((batchStopped||eligiblePartial194({status:'partial',requested:request.count,saved:results.length,notAttempted:notAttempted174},failureDiagnostic))&&notAttempted174>0&&['create','edit','variations','merge'].includes(request.op))nextPlan174={op:request.op,aspect:request.aspect,resolvedAspect:diagnosticContext.aspect,size:request.size||null,referenceIds:refIds.slice(),ordinalContext188:request.ordinalContext188===true||Number.isInteger(request.referenceOrdinal)&&request.referenceOrdinal>0,remaining:notAttempted174,used:false};
-   await saveReceipt175(batchStopped?'stopped':batchFailure?'partial':'complete',notAttempted174);resetImageRefs35();render();if(results.length===request.count)notice('');else if(batchStopped)notice('Stopped · '+results.length+' of '+request.count+' images saved.')}}
+   await saveReceipt175(batchStopped?'stopped':batchFailure?'partial':'complete',notAttempted174);const arrival=armImageArrival205(photoOwner173,receipt175,results.length);resetImageRefs35();render();if(arrival.pane&&!arrival.follow)arrival.pane.scrollTop=arrival.top;if(results.length===request.count)notice('');else if(batchStopped)notice('Stopped · '+results.length+' of '+request.count+' images saved.')}}
   catch(e){if(!receipt175&&!resume174&&!$('q').value){$('q').value=query;$('q').oninput();if(explicit45)window.selectImage45?.()}if(receipt175)render();notice('Could not save the result locally. No further requests were sent.')}
   finally{loader?.stop();clearTimeout(timer);busy=false;inflight=null;$('stop').hidden=true;$('send').hidden=false;for(const id of ['q','attach','remove','model','tools','plus','learn','code','write','temp'])$(id).disabled=false;$('send').disabled=false}
  }
 }
 
 function initImages35(){
+ const arrivalPane205=document.querySelector('article');
+ for(const event of ['pointerdown','wheel','touchmove','keydown'])arrivalPane205?.addEventListener(event,()=>{imageArrival205=null},{passive:true});
  add('style',`
  #viewer38{inset:0;position:fixed;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:#0d0d0e;color:white;overflow:hidden;box-sizing:border-box}
  #viewer38[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto auto}
@@ -907,7 +946,9 @@ function initImages35(){
  #viewer38 .viewerEdit button:last-child{background:white;color:black}
  @media(max-width:380px){#viewer38 .viewerBar{padding-inline:8px}#viewer38 button{padding:0 9px}}
  .imageCard37{position:relative;min-width:0}
- .imageCard37 .img32-result{margin:0}
+ .imageCard37 .img32-result{margin:0;max-height:min(72dvh,640px);object-fit:contain;object-position:center}
+ .imageLoading205{width:100%;aspect-ratio:1;max-height:min(72dvh,640px);display:grid;place-items:center;border:1px solid var(--line);border-radius:14px;background:var(--hover);color:var(--muted);font-size:13px;box-sizing:border-box}
+ @media(max-width:700px){.imageCard37 .img32-result,.imageLoading205{max-height:min(58dvh,480px)}}
  .imageBar37{position:absolute;bottom:10px;right:10px;display:flex;gap:6px}
  .imageBar37 button{display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:#1119;color:white;backdrop-filter:blur(12px)}
  .imageBar37 button:last-child path{stroke-width:3.6}
