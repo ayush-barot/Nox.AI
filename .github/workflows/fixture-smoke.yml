@@ -260,3 +260,5 @@ jobs:
         run: python tests/image-no-reference207.py
       - name: Verify recorded cloud and local photo provenance in gallery
         run: python tests/image-origin-gallery208.py
+      - name: Verify actual image output dimensions and aspect mismatch display
+        run: python tests/image-output-dimensions209.py

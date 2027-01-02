@@ -659,6 +659,19 @@ async function reserveContinuation174(c){
  }
 // Recorded image provenance, including recognized labels from old chats.
  // Do not claim cloud generation for an older output with no recorded origin.
+ const requestedRatios209={square:1,portrait:3/4,landscape:4/3,wide:16/9,tall:9/16};
+ function imageDetails209(message,size){
+  if(!validImageSize205(size))return '';
+  const [w,h]=size;let a=w,b=h;while(b){const r=a%b;a=b;b=r}
+  const ratio=w/a<=40&&h/a<=40?' · '+w/a+':'+h/a:'';
+  let expected=typeof message?.imageRequestedAspect209==='string'&&Object.hasOwn(requestedRatios209,message.imageRequestedAspect209)?requestedRatios209[message.imageRequestedAspect209]:null;
+  const originalSize=validImageSize205(message?.imageRequestedSize209)?message.imageRequestedSize209:null;
+  if(originalSize)expected=originalSize[0]/originalSize[1];
+  let note='';
+  if(originalSize&&(originalSize[0]!==w||originalSize[1]!==h))note=' · Requested '+originalSize.join(' × ')+'; returned size kept.';
+  else if(expected&&Math.abs((w/h)/expected-1)>.035)note=' · Requested '+({square:'1:1',portrait:'3:4',landscape:'4:3',wide:'16:9',tall:'9:16'}[message.imageRequestedAspect209]||'different aspect')+'; returned aspect kept.';
+  return w+' × '+h+ratio+note
+ }
  function imageOrigin208(m){
   if(m?.imageLocalEdit177===true)return 'adjusted';
   if(m?.imageOrigin208==='cloud'||m?.imageOrigin208==='local')return m.imageOrigin208;
@@ -690,14 +703,17 @@ async function renderImage35(row,m){
   let blob;try{blob=await imageGet32(id)}catch{}if(!row.isConnected)return;
   if(!(blob instanceof Blob)){load.remove();add('p','Image unavailable in this browser.',card);settleImageArrival205(m,row);continue}
   load.remove();
-  const img=add('img','',card);img.className='img32-result';img.alt='Image result';if(size){img.width=size[0];img.height=size[1]}
+  const visual=add('div','',card);visual.className='imageVisual209';
+  const img=add('img','',visual);img.className='img32-result';img.alt='Image result';if(size){img.width=size[0];img.height=size[1]}
+  const dims=add('small',size?imageDetails209(m,size):'',card);dims.className='imageDetails209';dims.hidden=!dims.textContent;
   const url=URL.createObjectURL(blob);let settled=false;
   function settle(ok){if(settled)return;settled=true;URL.revokeObjectURL(url);if(!row.isConnected)return;
-   if(!ok){img.hidden=true;add('p','Saved photo could not be decoded here. Download original if needed.',card)}
+   if(!ok){img.hidden=true;dims.hidden=true;visual.style.minHeight='44px';add('p','Saved photo could not be decoded here. Download original if needed.',card)}
+   else{dims.textContent=imageDetails209(m,[img.naturalWidth,img.naturalHeight]);dims.hidden=!dims.textContent}
    settleImageArrival205(m,row)
   }
   img.onload=()=>settle(true);img.onerror=()=>settle(false);img.src=url;bindViewer38(img,blob,id);
-  const bar=add('div','',card);bar.className='imageBar37';
+  const bar=add('div','',visual);bar.className='imageBar37';
   function icon(label,path,fn){
    const button=action(bar,'',fn);
    button.type='button';button.title=label;button.setAttribute('aria-label',label);
@@ -706,7 +722,7 @@ async function renderImage35(row,m){
   }
   icon('Edit','M4 16 16 4a2.83 2.83 0 0 1 4 4L8 20l-5 1zM14 6l4 4',()=>useImage35([id]));
   icon('Download','M12 3v12m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4',()=>downloadImage35(blob,id));
-  const menu=add('div','',card);menu.className='imageMenu37';menu.popover='auto';
+  const menu=add('div','',visual);menu.className='imageMenu37';menu.popover='auto';
   const more=icon('More image options','M5 12h.1M12 12h.1M19 12h.1',()=>{
    if(menu.matches(':popover-open'))return menu.hidePopover();
    menu.showPopover({source:more});
@@ -754,7 +770,7 @@ async function understand40(refs,prompt,signal){
  return answer
 }
 // A copy-only support summary. No prompt, photo, URL, identity, raw response or token.
-const imageBuild172='208'; // Actual script build; never infer it from a requested cache URL.
+const imageBuild172='209'; // Actual script build; never infer it from a requested cache URL.
 window.NoxImageBuild204=imageBuild172;
 function sanitizeImageDiagnostic172(d={}){
  const oneOf=(v,values,fallback)=>values.includes(v)?v:fallback;
@@ -851,6 +867,8 @@ async function runImage35(query,request){
   if(!receipt175){receipt175={role:'assistant'};active.push({role:'user',content:query,imageRefs:refIds.slice()},receipt175);if(dot25)meta(active).dot25=true;if(bot)active[0].bot=bot;if(!meta(active).project&&active.length===2)meta(active).project=dot25?'':group}
   Object.assign(receipt175,{content:results.map(r=>r.label).join('; ')+(request.count>1?' · '+ids.length+' of '+request.count+' images saved. '+(status==='running'?'Batch unfinished.':batchFailure):''),imageId:ids[0],imageIds:ids,imagePrompt:request.prompt,imageLabel:results[0].label,imageOrigin208:local?'local':'cloud'});
   if(results.some(r=>validImageSize205(r.size)))receipt175.imageSizes205=results.map(r=>validImageSize205(r.size)?r.size:null);
+  if(!local&&!vision&&Object.hasOwn(requestedRatios209,diagnosticContext.aspect))receipt175.imageRequestedAspect209=diagnosticContext.aspect;
+  if(!local&&!vision&&validImageSize205(request.size))receipt175.imageRequestedSize209=request.size.slice();
   if(request.count>1)receipt175.imageBatch={requested:request.count,saved:ids.length,notAttempted,status};
   if(failureDiagnostic)receipt175.imageFailure172=failureDiagnostic;if(nextPlan174)receipt175.imageResume174=nextPlan174;
   chats=[active,...chats.filter(c=>c!==active)];
@@ -969,7 +987,8 @@ function initImages35(){
  #viewer38 .viewerEdit button{padding:0}
  #viewer38 .viewerEdit button:last-child{background:white;color:black}
  @media(max-width:380px){#viewer38 .viewerBar{padding-inline:8px}#viewer38 button{padding:0 9px}}
- .imageCard37{position:relative;min-width:0}
+ .imageCard37,.imageVisual209{position:relative;min-width:0}
+ .imageDetails209{display:block;margin:5px 0 2px;padding-right:2px;font-size:11px;line-height:1.35;color:var(--muted);overflow-wrap:anywhere}
  .imageCard37 .img32-result{margin:0;max-height:min(72dvh,640px);object-fit:contain;object-position:center}
  .imageLoading205{width:100%;aspect-ratio:1;max-height:min(72dvh,640px);display:grid;place-items:center;border:1px solid var(--line);border-radius:14px;background:var(--hover);color:var(--muted);font-size:13px;box-sizing:border-box}
  @media(max-width:700px){.imageCard37 .img32-result,.imageLoading205{max-height:min(58dvh,480px)}}
