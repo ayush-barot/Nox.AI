@@ -468,7 +468,7 @@ main.empty.work34 #status{position:static;min-height:0;margin:6px auto}main.empt
  main:not(.dot25):not(.business34) article{min-height:0;overscroll-behavior:contain}
 }
 </style>
-<script src="./office.js"></script><script src="./advanced.js?v=163"></script><script src="./context.js?v=66"></script><script src="./math.js"></script><script src="./data.js"></script><script src="./session.js"></script><script src="./backup.js?v=197"></script><script src="./backup-archive116.js"></script><script src="./transfer.js?v=126"></script><script src="./rag.js"></script><script src="./images-v35.js?v=206"></script><script>
+<script src="./office.js"></script><script src="./advanced.js?v=163"></script><script src="./context.js?v=66"></script><script src="./math.js"></script><script src="./data.js"></script><script src="./session.js"></script><script src="./backup.js?v=197"></script><script src="./backup-archive116.js"></script><script src="./transfer.js?v=126"></script><script src="./rag.js"></script><script src="./images-v35.js?v=207"></script><script>
 const $=id=>document.getElementById(id), mobile=()=>innerWidth<=700
 const business=['#business','#business-example'].includes(location.hash),ns=business?'biz.':''
 let company=JSON.parse(localStorage['biz.company']||'{}')
@@ -995,7 +995,7 @@ $('q').onkeydown=e=>{
  if(e.repeat||busy||reading||preparing||!$('q').value.trim())return
  $('q').form.requestSubmit()
 }
-function imageAssetReady204(){return window.NoxImageBuild204==='206'}
+function imageAssetReady204(){return window.NoxImageBuild204==='207'}
 function imageAssetUpdate204(){notice('Image tools are not loaded from this release. Your draft is retained; copy or save it before updating Nox online.');return}
 function retry45(query,image=false){
  if($('q').value&&$('q').value.trim()!==query&&!confirm('Replace the current draft with the previous request?'))return
@@ -3906,7 +3906,7 @@ body.light main.empty.wall43:not(.dot25) :is(#quick button,#workCards34 button){
 </style>
 <script>
 ;(()=>{
- const build='206',account=$('account')
+ const build='207',account=$('account')
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
  const label='Nox '+build+(installed?' · Home Screen':'')
  const status=add('small',label,account)

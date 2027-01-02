@@ -86,16 +86,21 @@ async function attachImages35(files){
 // Route each message independently. History supplies a reference only for visual edits.
 function imageIntent35(query,attachedOverride=null){
  const q=query.trim(),attached=attachedOverride??(imageRefs35.length>0);
+ // Never send a previously selected image when the current brief explicitly
+ // says not to use or upload source/reference photos. Local-only tools can
+ // remain local, but a conflicting brief must retain its draft for review.
+ const noReference207=/\b(?:without\s+(?:using|sending|uploading)\s+|(?:do not|don['’]t|never)\s+(?:use|send|upload|include)\s+|ignore\s+|exclude\s+)(?:(?:the|a|any|my|these|those|this|that)\s+){0,2}(?:(?:attached|selected|previous|prior|last|reference|source|original)\s+){0,2}(?:photos?|images?|pictures?|pics?|references?)\b|\b(?:without|no)\s+(?:any\s+)?references?\b|\b(?:do not|don['’]t|never)\s+(?:send|upload)\s+(?:it|them)\b|\bbina\s+(?:(?:pichli|pichhli|purani|attached|selected)\s+)?(?:reference|photo|image)(?:\s+(?:photo|image|use|kiye|ke)){0,4}\b|\b(?:(?:pichli|pichhli|purani|attached|selected|reference|source|is|iss|yeh)\s+)?(?:photos?|images?|references?)(?:\s+ko)?\s*(?:use|upload|bhej(?:o|na)?)?\s*(?:mat|nahi|nhi|nahin)\b/i.test(q);
+ const noUse207=noReference207&&/\b(?:without\s+using|(?:do not|don['’]t|never)\s+use|ignore|exclude|(?:without|no)\s+(?:any\s+)?references?|bina|use\s*(?:mat|nahi|nhi|nahin))\b/i.test(q);
  const latest=active.slice().reverse().find(m=>m.role==='assistant');
  const recent=!!(latest?.imageId||latest?.imageIds?.length||latest?.source==='Cloud vision'&&active.at(-2)?.imageRefs?.length);
  const has=attached||recent;
  const visual=/\b(?:images?|photos?|pics?|pictures?|illustrations?|artwork|wallpapers?|posters?|logos?|thumbnails?|banners?|avatars?|portraits?|sketch|drawing|dp|tasveer|chitra)\b|तस्वीर|फोटो|इमेज/i.test(q);
- if(/^\/cutout\b|(?:ai|neural|portrait) (?:background removal|remove background|cutout)|remove background (?:with )?ai/i.test(q))return {op:'matte',count:1,prompt:q}
- if(/^\/superres\b|(?:ai upscale|neural upscale|super[- ]?resolution|upscale (?:with )?ai)/i.test(q))return {op:'superres',count:1,prompt:q}
+ if(/^\/cutout\b|(?:ai|neural|portrait) (?:background removal|remove background|cutout)|remove background (?:with )?ai/i.test(q))return {op:'matte',count:1,noReference207,noUse207,prompt:q}
+ if(/^\/superres\b|(?:ai upscale|neural upscale|super[- ]?resolution|upscale (?:with )?ai)/i.test(q))return {op:'superres',count:1,noReference207,noUse207,prompt:q}
  const direct=/^\/image(?:\s|$)/i.test(q);
  if(!direct&&!attached&&!/^\/(?:ocr|vision)\b/i.test(q)&&(/\b(?:prompt|tutorial|how to|kaise|kaisa|code|explain|website|component|css|javascript|python|lyrics|essay|article|email|poem)\b/i.test(q)||/^(?:how (?:can|do)|what is|why|write|describe|tell me about)\b/i.test(q)))return null;
- if(/^\/(?:vision|ocr)\b/i.test(q)||(has&&/^(?:describe (?:this|the) (?:image|photo|picture)|what (?:is|can you see) in (?:this|the) (?:image|photo)|read (?:the )?text|extract text|ocr\b)|^(?:is|iss|yeh) (?:photo|image).*(?:likha|dikh)/i.test(q)))return {op:'vision',count:1,prompt:q.replace(/^\/vision\s*/i,'').replace(/^\/ocr\b/i,'Transcribe all visible text exactly. ')||'Describe this image.'}
- if(attached&&/^(?:describe|analyze|analyse|what (?:is|are|do you see)|read|extract text|ocr)\b|(?:kya hai|ky hai|kya dikh)/i.test(q))return {op:'vision',count:1,prompt:q};
+ if(/^\/(?:vision|ocr)\b/i.test(q)||(has&&/^(?:describe (?:this|the) (?:image|photo|picture)|what (?:is|can you see) in (?:this|the) (?:image|photo)|read (?:the )?text|extract text|ocr\b)|^(?:is|iss|yeh) (?:photo|image).*(?:likha|dikh)/i.test(q)))return {op:'vision',count:1,noReference207,noUse207,prompt:q.replace(/^\/vision\s*/i,'').replace(/^\/ocr\b/i,'Transcribe all visible text exactly. ')||'Describe this image.'}
+ if(attached&&/^(?:describe|analyze|analyse|what (?:is|are|do you see)|read|extract text|ocr)\b|(?:kya hai|ky hai|kya dikh)/i.test(q))return {op:'vision',count:1,noReference207,noUse207,prompt:q};
  const wallpaper=/\b(?:wall\s*papers?|lock\s*screen (?:image|background)|home\s*screen background)\b/i.test(q)
  const phone=/\b(?:i\s*phone\s*\d*|mobile|phone|android|samsung|pixel\s*\d*|lock\s*screen)\b/i.test(q)
  const asking=/\b(?:i\s+(?:need|want|would like)|i['’]d like|give me|send me|can i get|looking for|please make|mujhei?|chahiye|chaiye|bna do|bana do|banao|dedo|de do)\b/i.test(q)
@@ -128,20 +133,21 @@ function imageIntent35(query,attachedOverride=null){
  const token='(?:'+Object.keys(ordinals).join('|')+'|\\d+(?:st|nd|rd|th))';
  const clauses=[...command.matchAll(new RegExp('\\b('+token+'(?:\\s*(?:,|and|aur|&)\\s*'+token+')*)\\s+(?:photos?|images?|pictures?|pics?|tasveer)\\b','gi'))];
  const targets=[...new Set(clauses.flatMap(m=>[...m[1].matchAll(new RegExp('\\b'+token+'\\b','gi'))].map(v=>ordinals[v[0].toLowerCase()]??parseInt(v[0],10))))];
- const referenceAmbiguous=mergeIntent196?targets.length>0:edit&&targets.length>1,referenceOrdinal=!mergeIntent196&&edit&&targets.length===1?targets[0]:null;
+ const referenceAmbiguous=!noReference207&&(mergeIntent196?targets.length>0:edit&&targets.length>1),referenceOrdinal=!noReference207&&!mergeIntent196&&edit&&targets.length===1?targets[0]:null;
 
 
  const variationReference=namedReference&&/\b(?:variations?|variants?|versions?)\b/i.test(command);
  const explicitReference=referenceOrdinal!==null||referenceAmbiguous||!freshPhoto&&(variationReference||direct&&/^(?:edit|recolou?r|restyle|replace|remove|change|variations?|extend|expand|upscale)\b/i.test(command)||namedReference&&edit);
  const reuse=explicitReference||recent&&!freshPhoto&&(edit&&refers||/^(?:variations?|extend|expand)\b/i.test(command));
  const transform=transformIntent39(command);
- if(referenceAmbiguous)return {op:mergeIntent196?'merge':'edit',prompt:command,count:1,referenceAmbiguous:true};
- if(has&&transform)return {op:'transform',prompt:command,count:1,referenceOrdinal};
+ if(referenceAmbiguous)return {op:mergeIntent196?'merge':'edit',prompt:command,count:1,referenceAmbiguous:true,noReference207,noUse207};
+ if(has&&transform)return {op:'transform',prompt:command,count:1,referenceOrdinal,noReference207,noUse207};
  let op;
  // Explicit photo merge must use the AI composition path even if the brief
  // places subjects side by side or asks for background changes. An explicit
  // collage/contact sheet remains a separate local, literal layout operation.
- if(mergeIntent196&&!namedCollage199)op='merge';
+ if(noReference207&&!attached&&freshPhoto&&create&&!mergeIntent196&&!namedCollage199)op='create';
+ else if(mergeIntent196&&!namedCollage199)op='merge';
  else if((has||mergeIntent196||bothPhotoInputs201)&&namedCollage199)op='collage';
  else if((direct&&!attached&&!reuse)||(!attached&&create&&!reuse))op=attached?'edit':'create';
  else if(has||explicitReference){
@@ -173,7 +179,7 @@ function imageIntent35(query,attachedOverride=null){
  const aspect=/\b16\s*:\s*9\b/i.test(q)?'wide':/\b9\s*:\s*16\b/i.test(q)?'tall':mobileWall?'portrait':/\b(?:landscape|4:3|wide)\b/i.test(q)?'landscape':/\b(?:portrait|3:4|vertical|phone wallpaper)\b/i.test(q)?'portrait':/\b(?:square|1:1)\b/i.test(q)?'square':op==='create'?'square':'match';
  const fit=mobileWall&&['create','edit','variations'].includes(op)&&!/\b(?:9\s*:\s*16|3\s*:\s*4|4\s*:\s*3)\b/.test(q)
  const size=fit?(/\bi\s*phone\s*17\b(?!\s*(?:pro|max|air|e)\b)/i.test(q)?[1206,2622]:[1080,2340]):null
- return {op,prompt:q.replace(/^\/image\s*/i,''),count,aspect,size,referenceOrdinal,referenceAmbiguous};
+ return {op,prompt:q.replace(/^\/image\s*/i,''),count,aspect,size,referenceOrdinal,referenceAmbiguous,noReference207,noUse207};
 }
 // Request the nearest supported composition for an edit unless the user
 // explicitly asks for a new output ratio. A reference is never stretched.
@@ -736,7 +742,7 @@ async function understand40(refs,prompt,signal){
  return answer
 }
 // A copy-only support summary. No prompt, photo, URL, identity, raw response or token.
-const imageBuild172='206'; // Actual script build; never infer it from a requested cache URL.
+const imageBuild172='207'; // Actual script build; never infer it from a requested cache URL.
 window.NoxImageBuild204=imageBuild172;
 function sanitizeImageDiagnostic172(d={}){
  const oneOf=(v,values,fallback)=>values.includes(v)?v:fallback;
@@ -800,7 +806,8 @@ async function runImage35(query,request){
  const vision=request.op==='vision';let answer40='',batchFailure='',failureDiagnostic=null,batchStopped=false
  const local=['matte','superres','transform','remove-background','upscale','expand-canvas','collage','animate'].includes(request.op);
  if(temporary){return notice('Leave temporary chat before using image tools; results are stored in this browser.')}
- if(!Number.isInteger(request.count)||request.count<1||request.count>3)return notice('Choose 1, 2 or 3 separate images per request. Your prompt is retained.')
+ if(request.noReference207&&(!local||request.noUse207)&&(imageRefs35.length||request.op!=='create'))return notice('Your prompt says not to use or send source photos. Nothing was sent. Remove attached photos to create a fresh image, or use a local photo tool. Your draft is retained.')
+ if(!Number.isInteger(request.count)||request.count<1||request.count>3)return notice('Choose 1, 2 or 3 separate images per request.'+(Number.isInteger(request.count)?' Nox read this as '+request.count+' outputs.':' The count was unclear.')+' Your prompt is retained.')
  if(request.referenceAmbiguous)return notice(request.op==='merge'?'Select exactly the photos to merge using attachments or Saved Images, then remove numbered references from the prompt. Your prompt is retained.':'More than one numbered photo requested. Choose one image to edit, or explicitly attach multiple photos for a merge. Your prompt is retained.')
  if(request.op==='merge'&&!request.continuation174&&imageRefs35.length<2)return notice('Attach at least two exact photos to merge. No image request was sent; your prompt is retained.')
  if(request.referenceOrdinal!==null&&request.referenceOrdinal!==undefined){const available=imageRefs35.length||lastImageResult169().length;if(!available||request.referenceOrdinal<1||request.referenceOrdinal>available)return notice('That numbered image is unavailable. Select the exact photo using its Edit button. If it is already the only attachment, remove the ordinal from your prompt. Your prompt is retained.')}

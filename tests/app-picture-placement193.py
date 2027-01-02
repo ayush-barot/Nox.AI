@@ -59,9 +59,19 @@ with sync_playwright() as p:
   preview.get_by_label('App preview viewport').select_option('desktop')
   readiness=preview.locator('#appPhotoReadiness190');readiness.locator('summary').click();expect(readiness).to_contain_text('Referenced local image is unavailable')
   frame=page.frame_locator('#appPreview106 iframe')
-  expect(frame.locator('#responsive')).to_be_visible();assert frame.locator('#responsive').evaluate('(im)=>im.currentSrc')=='data:image/png;base64,'+base64.b64encode(red).decode()
+  def responsive_loaded205(color):
+   img=frame.locator('#responsive');expect(img).to_be_visible()
+   expected='data:image/png;base64,'+base64.b64encode(color).decode()
+   # Media selection and image decoding occur asynchronously after resizing.
+   # Keep the exact assertion but wait for the selected source to finish.
+   for _ in range(50):
+    if img.evaluate('(im)=>im.complete&&im.naturalWidth>0&&im.currentSrc')==expected:return
+    page.wait_for_timeout(100)
+   assert img.evaluate('(im)=>im.currentSrc')==expected
+   assert img.evaluate('(im)=>im.complete&&im.naturalWidth>0')
+  responsive_loaded205(red)
   preview.get_by_label('App preview viewport').select_option('phone')
-  expect(frame.locator('#responsive')).to_be_visible();assert frame.locator('#responsive').evaluate('(im)=>im.currentSrc')=='data:image/png;base64,'+base64.b64encode(blue).decode()
+  responsive_loaded205(blue)
   preview.get_by_role('button',name='Close app preview').click()
   with page.expect_download() as dl:card.get_by_role('button',name='Download project ZIP').click()
   with zipfile.ZipFile(dl.value.path()) as z:export={n:z.read(n) for n in z.namelist()}

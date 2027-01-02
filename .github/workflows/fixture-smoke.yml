@@ -256,3 +256,5 @@ jobs:
         run: python tests/image-result-arrival205.py
       - name: Verify numeric photo aspect ratios never become batch counts
         run: python tests/image-ratio-count206.py
+      - name: Verify explicit no-reference and no-upload image requests
+        run: python tests/image-no-reference207.py
