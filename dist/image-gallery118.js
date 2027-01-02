@@ -10,7 +10,7 @@
  const controls=make('div','',D);controls.className='galleryControls118'
  const search=make('input','',controls);search.type='search';search.placeholder='Search chat or project';search.setAttribute('aria-label','Search saved images')
  const filter=make('select','',controls);filter.setAttribute('aria-label','Image source')
- for(const [v,label] of [['','All sources'],['Generated','Generated'],['Reference','Reference'],['Website','Website photos']])filter.add(new Option(label,v))
+ for(const [v,label] of [['','All sources'],['Generated','Generated'],['Adjusted','Adjusted locally'],['Reference','Reference'],['Website','Website photos']])filter.add(new Option(label,v))
  const create=button('Create an image',()=>{
   if(busy||reading||temporary||attaching||zipping||comparing)return
   if(by('q').value.trim()||doc||imageRefs35.length){status.textContent='Your current draft or attachments are still open. Send or clear them first.';return}
@@ -96,7 +96,7 @@
   finally{comparing=false;updateSelection()}
  }
  function collect(){
-  const map=new Map(),priority={Generated:3,Website:2,Reference:1}
+  const map=new Map(),priority={Adjusted:4,Generated:3,Website:2,Reference:1}
   const add=(id,kind,chat,prompt)=>{
    if(typeof id!=='string'||!uuid.test(id))return
    const info=meta(chat),title=String(info.title||info.content||'Saved chat').slice(0,150),project=String(info.project||'').slice(0,100)
@@ -107,8 +107,9 @@
   }
   for(const chat of chats)for(let i=chat.length-1;i>=0;i--){
    const m=chat[i],prompt=m.role==='user'?m.content:chat[i-1]?.role==='user'?chat[i-1].content:meta(chat).content
-   for(const id of Array.isArray(m.imageIds)?m.imageIds:[])add(id,'Generated',chat,prompt)
-   add(m.imageId,'Generated',chat,prompt)
+   const kind=m.imageLocalEdit177===true?'Adjusted':'Generated';
+   for(const id of Array.isArray(m.imageIds)?m.imageIds:[])add(id,kind,chat,prompt)
+   add(m.imageId,kind,chat,prompt)
    for(const id of Array.isArray(m.imageRefs)?m.imageRefs:[])add(id,'Reference',chat,prompt)
    for(const id of NoxSite75.ids(m))add(id,'Website',chat,prompt)
   }

@@ -282,7 +282,7 @@ function imageLoader35(label){
  const badge=add('span','0 s',frame);badge.className='img32-progress';const start=performance.now(),timer=setInterval(()=>badge.textContent=Math.floor((performance.now()-start)/1000)+' s',1000);
   document.querySelector('article').scrollTop=document.querySelector('article').scrollHeight;return {step(i,n){box.firstChild.textContent=label+' · '+i+' of '+n},stop(){clearInterval(timer);box.remove()}}
 }
-function downloadImage35(blob,id){const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download='nox-image-'+id+'.'+({ 'image/jpeg':'jpg','image/gif':'gif','image/webp':'webp','image/png':'png'}[blob.type]||'png');a.click();setTimeout(()=>URL.revokeObjectURL(url),1500)}
+function downloadImage35(blob,id){const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download='nox-image-'+id+'.'+({ 'image/jpeg':'jpg','image/gif':'gif','image/webp':'webp','image/png':'png'}[blob.type]||'png');a.hidden=true;document.body.append(a);try{a.click()}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),15000)}}
 async function useImage35(ids,prompt=''){
  if(busy||reading)return;const next=[];reading=true;
  try{for(const id of ids.slice(0,4)){const blob=await imageGet32(id);if(blob instanceof Blob)next.push({id,blob,name:'Previous image'})}if(next.length!==ids.slice(0,4).length){notice('Selected image is unavailable. Existing draft and attachments kept.');return}if(busy)return;clearFile();imageRefs35=next;updateRefs35()}catch{notice('Could not load selected image. Existing draft and attachments kept.');return}finally{reading=false}
@@ -515,7 +515,7 @@ function openViewer38(blob,id,alt){
  const resize=new ResizeObserver(refresh);
  resize.observe(stage);resize.observe(image);
  const controls=add('div','',viewer);controls.className='viewerEdit';controls.hidden=true;
- button(controls,'Adjust photo','M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7zM13 15h4v4h-4z',()=>edit36(blob));
+ button(controls,'Adjust photo','M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7zM13 15h4v4h-4z',()=>edit36(blob,id));
  const field=add('input','',controls);
  field.placeholder='Describe your edit…';field.maxLength=2048;field.setAttribute('aria-label','Describe your edit');
  function submitEdit(){
@@ -588,6 +588,7 @@ async function reserveContinuation174(c){
 }
 async function renderImage35(row,m){
  const ids=m.imageIds||[m.imageId],box=add('div','',row);box.className='img32 img35-batch';
+ if(m.imageLocalEdit177===true)add('p','Adjusted locally · original kept · no AI request',box).className='imageBatch168';
  if(m.imageFailure172)renderPhotoDiagnostic172(box,m.imageFailure172);
  const batch=m.imageBatch;if(batch&&Number.isInteger(batch.requested)&&batch.requested>1&&batch.requested<=3){const saved=ids.filter(Boolean).length,ending=batch.status==='partial'?'. Next image did not complete'+(batch.notAttempted>0?'; '+batch.notAttempted+' not attempted':'')+'.':batch.status==='stopped'?'. Stopped'+(batch.notAttempted>0?'; '+batch.notAttempted+' not attempted':'')+'.':batch.status==='running'?'. Batch unfinished; an in-flight request may have completed. No automatic resume.':'';const label=add('p',saved+' of '+batch.requested+' images saved'+ending,box);label.className='imageBatch168';}
  if(remainingImagePlan174(m)){const resume=action(box,'Generate '+m.imageResume174.remaining+' unattempted image'+(m.imageResume174.remaining===1?'':'s'),()=>continueImages174(m));resume.type='button';add('p','Only never-attempted slots; the interrupted request is not replayed.',box)}
@@ -616,7 +617,7 @@ async function renderImage35(row,m){
   more.setAttribute('aria-expanded','false');
   menu.ontoggle=()=>more.setAttribute('aria-expanded',String(menu.matches(':popover-open')));
   function item(label,fn){action(menu,label,()=>{menu.hidePopover();fn()}).type='button'}
-  item('Adjust',()=>edit36(blob));
+  item('Adjust',()=>edit36(blob,id));
   item('Variations',()=>useImage35([id],'Create 2 variations'));
   item('Remove background',()=>useImage35([id],'Remove background'));
   item('Expand',()=>useImage35([id],'Extend the image'));
@@ -912,8 +913,12 @@ function paint36(source,state){
  return out;
 }
 
-async function edit36(blob){
+// Save only a new copy of an existing image in the same ordinary saved chat.
+async function deleteAdjusted177(id){const db=await imageDb32();try{await new Promise((ok,no)=>{const tx=db.transaction('images','readwrite');tx.objectStore('images').delete(id);tx.oncomplete=ok;tx.onabort=tx.onerror=()=>no(tx.error)})}finally{db.close()}}
+async function edit36(blob,sourceId=null){
  if(!blob||busy||reading||$('editor36'))return;
+ const owner=active;
+ const canKeep=()=>!temporary&&!busy&&!reading&&active===owner&&chats.includes(owner)&&!!sourceId&&owner.some(m=>m.imageId===sourceId||m.imageIds?.includes(sourceId)||m.imageRefs?.includes(sourceId));
  const dialog=add('dialog','',document.body);dialog.id='editor36';dialog.setAttribute('aria-label','Adjust photo');
  dialog.onclose=()=>dialog.remove();
  dialog.showModal();
@@ -1046,6 +1051,7 @@ async function edit36(blob){
   }
   add('small','Center crop · Local PNG up to 4096 px · Original unchanged. Covers are flattened in the exported copy; review it before sharing.',dialog);
   const footer=add('section','',dialog);
+  const exportStatus=add('output','',dialog);exportStatus.setAttribute('aria-live','polite');
   action(footer,'Reset',()=>{state={...initial,strokes:[],covers:[],recolor:initialRecolor()};mode='none';crop.selectedIndex=0;reset.forEach(f=>f());recolorEnabled.checked=false;fromColor.value=state.recolor.from;toColor.value=state.recolor.to;tolerance.input.value=tolerance.output.textContent=state.recolor.tolerance;sat.input.value=sat.output.textContent=state.recolor.saturation;update()});
   action(footer,'Cancel',()=>dialog.close());
   const save=action(footer,'Save copy',async()=>{
@@ -1053,9 +1059,33 @@ async function edit36(blob){
    save.disabled=true;
    try{
     const output=await blob35(paint36(original,state));
-    if(dialog.open)downloadImage35(output,'edited-'+Date.now());
-   }catch{notice('PNG export failed.')}finally{save.disabled=false}
+    if(dialog.open){downloadImage35(output,'edited-'+Date.now());exportStatus.textContent='PNG download requested. Check your downloads; some embedded previews may not show them.'}
+   }catch{exportStatus.textContent='PNG export failed. Your preview is kept.'}finally{save.disabled=false}
   });
+  if(canKeep()){
+   const keep=action(footer,'Keep copy in chat',async()=>{
+    if(drawing||!dialog.open||!canKeep()||keep.disabled)return;
+    keep.disabled=true;save.disabled=true;
+    exportStatus.textContent='Saving a separate PNG locally…';
+    let id=null,committed=false;
+    try{
+     const baseline=localStorage[ns+'nox'];
+     if(baseline!==JSON.stringify(chats))throw Error('Saved chats changed in another tab. Download PNG instead.');
+     const output=await blob35(paint36(original,state));
+     if(output.type!=='image/png'||!output.size||output.size>10000000)throw Error('Copy exceeds 10 MB. Download PNG instead.');
+     if(!dialog.open||!canKeep())throw Error('Chat changed. Copy not saved.');
+     id=crypto.randomUUID();await imagePut32(id,output);
+     if(!dialog.open||!canKeep()||localStorage[ns+'nox']!==baseline)throw Error('Chat changed. Copy not saved; download PNG instead.');
+     const turns=[{role:'user',content:'Keep an adjusted photo copy',imageRefs:[sourceId]},{role:'assistant',content:'Adjusted locally. Original kept.',imageId:id,imageIds:[id],imageLabel:'Local adjustment',imageLocalEdit177:true}];
+     owner.push(...turns);
+     try{localStorage[ns+'nox']=JSON.stringify(chats)}catch{owner.splice(owner.length-2,2);throw Error('Browser storage could not save the copy. Download PNG instead.')}
+     committed=true;
+     dialog.close();$('viewer38')?.close();render();notice('Adjusted copy saved in this chat and Saved images. Original and draft kept.');
+    }catch(e){if(id&&!committed)try{await deleteAdjusted177(id)}catch{}if(dialog.open)exportStatus.textContent=e.message||'Could not save this copy. Your preview is kept.'}
+    finally{keep.disabled=false;save.disabled=false}
+   });
+   keep.type='button';
+  }
   action(footer,'Use for AI edit',async()=>{
    if(drawing)return
    try{

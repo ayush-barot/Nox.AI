@@ -196,3 +196,5 @@ jobs:
         run: python tests/image-hard-close175.py
       - name: Verify deterministic local hue replacement and region bounds
         run: python tests/image-recolor176.py
+      - name: Verify local adjusted photo copy persistence and gallery labeling
+        run: python tests/image-keep177.py
