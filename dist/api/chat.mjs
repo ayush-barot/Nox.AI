@@ -50,7 +50,7 @@ function imageEnabled(){return /^[a-f0-9]{32}$/i.test(process.env.CLOUDFLARE_ACC
 let imageWindow=0,imageRequests=0,imageActive=0;
 // Provider error messages may contain prompt/account details. Inspect a
 // bounded reply in memory, then expose only safe numeric codes and categories.
-async function imageError166(response){
+async function imageError166(response,actualStatus=response.status){
  let data=null
  try{
   const reader=response.body?.getReader(),chunks=[];let total=0
@@ -60,7 +60,7 @@ async function imageError166(response){
  const candidates=[...(Array.isArray(data?.errors)?data.errors.slice(0,5):[]),data?.error,data]
  const code=candidates.map(x=>typeof x?.code==='string'&&/^\d{4,5}$/.test(x.code)?Number(x.code):x?.code).find(n=>Number.isInteger(n)&&n>=1000&&n<=99999)||null
  const messages=candidates.map(x=>typeof x?.message==='string'?x.message.slice(0,512):'').join(' ')
- const status=response.status,diagnostic={providerStatus:status,...(code?{providerCode:code}:{})}
+ const status=response.status,diagnostic={providerStatus:actualStatus,...(code?{providerCode:code}:{})}
  let error='Image provider rejected the request (HTTP '+status+').',reason='provider-error',retryAfter=0
  if(code===3036||/daily free allocation|daily neuron (?:limit|quota)|used up your daily/i.test(messages)){
   reason='daily-quota';error='Cloudflare daily free image quota is exhausted. Try after the daily reset (00:00 UTC).'
@@ -78,6 +78,20 @@ async function imageError166(response){
  else if(status===400){reason='invalid-request';error='The image provider rejected this prompt or input (HTTP 400). Change the prompt or reference and retry.'}
  if(code)error+=' Cloudflare code '+code+'.'
  return reply({error,reason,...diagnostic,...(retryAfter?{retryAfter}:{})},reason==='daily-quota'||reason==='temporary-capacity'?429:status===400?400:502)
+}
+// Limit the upstream body while reading, not after allocating arbitrary bytes.
+async function boundedImageBody186(response,limit){
+ const reader=response.body?.getReader();if(!reader)return Buffer.alloc(0)
+ const chunks=[];let total=0,finished=false;
+ try{
+  const length=response.headers.get('content-length');
+  if(length&&/^\d+$/.test(length)&&Number(length)>limit)return null
+  while(true){const {done,value}=await reader.read();if(done){finished=true;break}total+=value.byteLength;if(total>limit)return null;chunks.push(Buffer.from(value))}
+  return Buffer.concat(chunks,total)
+ }finally{if(!finished)await reader.cancel().catch(()=>{});reader.releaseLock()}
+}
+function invalidImage186(error,providerStatus){
+ return reply({error,reason:'invalid-output',providerStatus},502)
 }
 async function generateImage(req,body){
  if(!imageEnabled())return reply({error:'Cloud image service not connected. Configure the Cloudflare Workers AI Free credentials in Vercel.'},503);
@@ -112,25 +126,22 @@ async function generateImage(req,body){
   stage='read';
   if(!response.ok)return await imageError166(response)
   // Workers AI may reply with image bytes or a JSON envelope.
-  const raw=Buffer.from(await response.arrayBuffer());
-  if(!raw.length||raw.length>4100000)return reply({error:'Unexpected image response size.'},502);
+  const raw=await boundedImageBody186(response,4100000);
+  if(!raw?.length)return invalidImage186('Image provider returned an empty or oversized response. Your draft is retained.',response.status);
   let bytes=raw;
   if(raw.toString('ascii',0,32).trimStart().startsWith('{')){
-   const data=JSON.parse(raw.toString('utf8'));
+   let data;try{data=JSON.parse(raw.toString('utf8'))}catch{return invalidImage186('Image provider returned an incomplete or malformed response. Your draft is retained.',response.status)}
    const encoded=data?.result?.image??data?.image;
-   if(data.success===false)return await imageError166(new Response(raw,{status:400,headers:{'content-type':'application/json'}}));
-   if(typeof encoded!=='string'||encoded.length>4000000||!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded))return reply({error:'Image provider did not return a usable image.'},502);
+   if(data?.success===false)return await imageError166(new Response(raw,{status:400,headers:{'content-type':'application/json'}}),response.status);
+   if(typeof encoded!=='string'||encoded.length>4000000||!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded))return invalidImage186('Image provider did not return a usable image. Your draft is retained.',response.status);
    bytes=Buffer.from(encoded,'base64');
   }
   const mime=bytes[0]===255&&bytes[1]===216&&bytes[2]===255?'image/jpeg':bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))?'image/png':bytes.toString('ascii',0,4)==='RIFF'&&bytes.toString('ascii',8,12)==='WEBP'?'image/webp':'';
-  if(!mime||bytes.length>3000000)return reply({error:'Invalid image output format or size.'},502);
+  if(!mime||bytes.length>3000000)return invalidImage186('Invalid image output format or size. Your draft is retained.',response.status);
   return new Response(bytes,{headers:{...headers,'content-type':mime}});
  }catch(e){
-  if(e.name==='TimeoutError'||e.name==='AbortError')return reply({error:'Image request timed out or was interrupted.'},504);
-  const kind=['TypeError','RangeError','ReferenceError','SyntaxError'].includes(e.name)?e.name:'Error';
-  const code=String(e.cause?.code||e.code||'');
-  const reason=/^(UND_ERR_[A-Z_]+|ERR_[A-Z_]+|ECONNRESET|ENOTFOUND)$/.test(code)?' '+code:'';
-  return reply({error:'Workers AI '+stage+' failed ('+kind+reason+').'},502)
+  if(controller.signal.aborted||e.name==='TimeoutError'||e.name==='AbortError')return reply({error:'Image request timed out or was interrupted. The provider outcome is unknown; retry only if needed.',reason:'timeout'},504);
+  return reply({error:'Workers AI '+stage+' failed. The provider outcome is unknown; retry only if needed.',reason:'network-or-interrupted'},502)
  }
  finally{clearTimeout(timeout);req.signal?.removeEventListener('abort',stop);imageActive--}
 }
@@ -159,7 +170,7 @@ export default {async fetch(req){
  const parsed47=new URL(req.url)
  if(parsed47.pathname.startsWith('/api/auth/')||parsed47.searchParams.has('auth52'))return account52(req,(user,h,expires)=>issue52(req,user,h,expires))
  if(req.method==='GET'&&parsed47.searchParams.has('state'))return callbackHandler47(req,parsed47)
- if(req.method==='GET')return reply({cloud:enabled(),authenticated:authenticated(req),syncSession:authenticated(req)?owner47(req):null,account:identity52(req)||null,accessRequired:false,appleSignIn:process.env.NOX_APPLE_LOGIN==='enabled',imageAvailable:imageEnabled(),imageEditing:imageEnabled(),version:'185',setup:enabled()?'ready':(process.env.NOX_ACCESS_CODE||'').length<16?'access-code-missing-or-too-short':'provider-configuration-missing'});
+ if(req.method==='GET')return reply({cloud:enabled(),authenticated:authenticated(req),syncSession:authenticated(req)?owner47(req):null,account:identity52(req)||null,accessRequired:false,appleSignIn:process.env.NOX_APPLE_LOGIN==='enabled',imageAvailable:imageEnabled(),imageEditing:imageEnabled(),version:'186',setup:enabled()?'ready':(process.env.NOX_ACCESS_CODE||'').length<16?'access-code-missing-or-too-short':'provider-configuration-missing'});
  if(req.method!=='POST')return reply({error:'Method not allowed'},405);
  if(req.headers.get('origin')!==new URL(req.url).origin)return reply({error:'Origin denied'},403);
  if(req.headers.get('x-nox-session-action')==='logout'){

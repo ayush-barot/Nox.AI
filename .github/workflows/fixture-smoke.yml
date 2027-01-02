@@ -206,3 +206,7 @@ jobs:
         run: python tests/site-photo-intent182.py
       - name: Verify complete website photo briefs and unique long-prefix mappings
         run: python tests/site-photo-brief183.py
+      - name: Verify bounded image provider response and safe failure reasons
+        run: node tests/image-response186.mjs
+      - name: Verify terminal image failures keep the exact composer draft
+        run: python tests/image-response186.py
