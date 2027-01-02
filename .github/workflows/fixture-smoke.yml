@@ -214,3 +214,5 @@ jobs:
         run: python tests/image-decode187.py
       - name: Verify exact numbered photo context and missing input guard
         run: python tests/image-ordinal188.py
+      - name: Verify short-lived local image failure support details
+        run: python tests/image-last-failure189.py

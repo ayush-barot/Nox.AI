@@ -679,6 +679,19 @@ function sanitizeImageDiagnostic172(d={}){
  references:integer(d.references,0,4),requested:integer(d.requested,1,3),index:integer(d.index,1,3),attempts:integer(d.attempts,0,2),apiStatus:integer(d.apiStatus,100,599),providerStatus:integer(d.providerStatus,100,599),providerCode:integer(d.providerCode,1000,99999),retryAfter:integer(d.retryAfter,1,120),
  reason:oneOf(d.reason,['local-busy','local-rate','daily-quota','temporary-capacity','paid-required','authorization','input-too-large','timeout','model-unavailable','moderation','dimensions','model-input','invalid-request','provider-error','preflight','session-expired','invalid-output','network-or-interrupted','local-storage','unclassified'],'unclassified')};
 }
+// Keep at most the latest sanitized failure on this browser/account for 24h.
+ // It is not a chat log, does not contain input data and is never synced.
+const lastPhotoFailureKey189='nox.photo.failure189.'+imageAccount110;
+function clearLastPhotoFailure189(){if(temporary||business)return false;try{localStorage.removeItem(lastPhotoFailureKey189);return true}catch{return false}}
+function readLastPhotoFailure189(){
+ if(temporary||business)return null;
+ try{const raw=localStorage.getItem(lastPhotoFailureKey189);if(!raw)return null;if(raw.length>1600){clearLastPhotoFailure189();return null}const d=sanitizeImageDiagnostic172(JSON.parse(raw)),age=Date.now()-Date.parse(d.time||'');if(!Number.isFinite(age)||age< -120000||age>=86400000){clearLastPhotoFailure189();return null}return d}catch{return null}
+}
+function rememberPhotoFailure189(raw){
+ if(temporary||business||!raw)return;
+ const d=sanitizeImageDiagnostic172(raw);if(!d.time)return;
+ try{localStorage.setItem(lastPhotoFailureKey189,JSON.stringify(d))}catch{}
+}
 function photoDiagnostic172(context,meta={}){return sanitizeImageDiagnostic172({...context,...meta,version:imageBuild172,time:new Date().toISOString()})}
 function photoFailure172(response,data,context){
  const e=Error(typeof data?.error==='string'?data.error:'Image request failed.');e.retryAfter=Number.isFinite(data?.retryAfter)?Math.max(1,Math.min(120,Math.ceil(data.retryAfter))):undefined;e.reason=data?.reason;
@@ -737,7 +750,8 @@ async function runImage35(query,request){
  }
  const photoOwner173=active,resume174=request.continuation174;let nextPlan174=null;
  const diagnosticContext={surface:'chat',operation:request.op,aspect:request.aspect,references:imageRefs35.length,requested:request.count,index:1,attempts:0};let diagnosticReason='preflight';
- const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),['matte','superres'].includes(request.op)?900000:request.count>1?155000:55000),results=[],refIds=[];let loader;
+ let deadlineExpired189=false;
+ const ctrl=new AbortController(),timer=setTimeout(()=>{deadlineExpired189=true;ctrl.abort()},['matte','superres'].includes(request.op)?900000:request.count>1?155000:55000),results=[],refIds=[];let loader;
  const incremental175=!local&&!vision&&request.count>1;let receipt175=null;
  // Write every fully validated image and its receipt before starting another
  // request. A hard close can lose an in-flight response, never auto-replay it.
@@ -798,7 +812,7 @@ async function runImage35(query,request){
   if(cancelled||ctrl.signal.aborted)throw Error('Stopped');
  }catch(e){
   if(active!==photoOwner173){results.length=0;return}
-  if(!local&&!vision&&!cancelled)failureDiagnostic=e.photoDiagnostic||photoDiagnostic172(diagnosticContext,{reason:diagnosticReason});
+  if(!local&&!vision&&!cancelled){failureDiagnostic=e.photoDiagnostic||photoDiagnostic172(diagnosticContext,{reason:deadlineExpired189?'timeout':diagnosticReason});rememberPhotoFailure189(failureDiagnostic)}
   if(!results.length||cancelled&&(local||vision)){if(!resume174&&!$('q').value){$('q').value=query;$('q').oninput();if(explicit45)window.selectImage45?.()}render();if(!cancelled){main.classList.remove('empty');add('p',query).className='user';add('p',e.message||'Image request failed.').className='img35-error';if(e.retryAfter)add('p','Wait about '+e.retryAfter+' seconds before retrying. Your prompt and references are still available.').className='img35-error';if(!resume174)action($('thread'),'Retry',()=>retry45(query,explicit45));else add('p','Previous images remain saved. This continuation does not automatically retry.');renderPhotoDiagnostic172($('thread'),failureDiagnostic)}notice(resume174?'Continuation not completed · Previous images kept.':cancelled?'Stopped · Draft retained.':'Image request not completed. Draft retained.')}
   else if(results.length<request.count){batchStopped=cancelled;batchFailure=batchStopped?'Stopped by user; completed images kept.':'The next image did not complete; remaining images were not attempted.';notice(batchStopped?'Stopped · Completed images kept.':'Partial batch completed: '+e.message)}
  }

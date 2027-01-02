@@ -127,7 +127,7 @@
   try{const r=await requestImage167({prompt,aspect,references:[]},signal,n=>notice('Image provider busy · retrying once in '+n+' seconds.'),()=>context.attempts++)
   window.NoxUsage65?.record('Website photo','HTTP '+r.status,'Cloudflare')
   if(!r.ok){const v=await r.json().catch(()=>({})),e=photoFailure172(r,v,context);if(e.retryAfter)e.message+=' Wait about '+e.retryAfter+' seconds before retrying.';throw e}
-  reason='invalid-output';return await jpeg(await r.blob())}catch(e){if(!e.photoDiagnostic)e.photoDiagnostic=photoDiagnostic172(context,{reason});throw e}
+  reason='invalid-output';return await jpeg(await r.blob())}catch(e){if(!e.photoDiagnostic)e.photoDiagnostic=photoDiagnostic172(context,{reason});if(!signal?.aborted)rememberPhotoFailure189(e.photoDiagnostic);throw e}
 
  }
  function missingLinks(d){

@@ -67,6 +67,8 @@
   make('p','Remembered Cloudflare image generation and editing permission: '+(report.cloudImageConsent?'on':'off')+'.',content)
   make('p','Revoking asks again before a future cloud image request. Existing images and current local edits are kept. Explicit one-off website photo confirmations and vision consent are separate.',content).className='note69'
   make('p','Matching saved-memory sharing: '+(report.memoryRecall?'enabled by your preference (only when applicable)':'off')+'.',content)
+  const lastPhoto=readLastPhotoFailure189();
+  if(lastPhoto){make('h3','Last image failure',content);make('p','Available for 24 hours in this browser account only; expired details clear the next time you open this panel. No prompt, photo or account identity is included. Nothing is sent automatically.',content).className='note69';renderPhotoDiagnostic172(content,lastPhoto);button('Clear last image failure',()=>render(clearLastPhotoFailure189()?'Last image failure cleared.':'Could not clear image failure.'),content)}
   const actions=make('div','',content);actions.className='actions69'
   button('Refresh counts',()=>render(),actions)
   button('Download metadata report',()=>download(collect()),actions)
