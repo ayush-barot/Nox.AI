@@ -256,6 +256,7 @@
   for(const img of root.querySelectorAll('img')){
    imageIndex190++;
    const src=img.getAttribute('src')||'',srcset=img.hasAttribute('srcset');img.removeAttribute('srcset')
+   if(img.closest('picture'))imageNote190('Responsive picture: this offline preview uses the fallback src only. Review all alternate picture sources manually.')
    if(srcset)imageNote190('Responsive srcset ignored in this local preview; only supported src fallback is used.')
    const local=resolve(path,src,sourceMap),raster=photoUrl140(path,src,rasterMap)
    if(raster){img.setAttribute('src',raster);linked++}
@@ -832,10 +833,11 @@
   const results=[]
   for(const [path,source] of entries){
    if(!/\.html$/i.test(path))continue
-   let i=0
+   let i=0,pictureDepth193=0
    while(i<source.length&&results.length<80){
     const start=source.indexOf('<',i);if(start<0)break
     if(source.startsWith('<!--',start)){const k=source.indexOf('-->',start+4);i=k<0?source.length:k+3;continue}
+    const pictureEnd193=source.slice(start).match(/^<\/picture\s*>/i);if(pictureEnd193){pictureDepth193=Math.max(0,pictureDepth193-1);i=start+pictureEnd193[0].length;continue}
     const tag=source.slice(start).match(/^<([a-z][a-z0-9:-]*)\b/i);if(!tag){i=start+1;continue}
     const name=tag[1].toLowerCase();let pos=start+tag[0].length,quote='',end=pos
     for(;end<source.length;end++){const c=source[end];if(quote){if(c===quote)quote='';continue}if(c==='"'||c==="'")quote=c;else if(c==='>')break}
@@ -844,7 +846,8 @@
     if(['script','style','textarea','title','xmp','iframe','noembed','noframes'].includes(name)){
      const closing=new RegExp('</'+name+'(?:\\s|>)','ig');closing.lastIndex=i;const rawEnd=closing.exec(source);i=rawEnd?rawEnd.index+rawEnd[0].length:source.length;continue
     }
-    if(name!=='img')continue
+    if(name==='picture'){pictureDepth193++;continue}
+    if(name!=='img'||pictureDepth193)continue
     let src=null,duplicate=false,srcset=false
     while(pos<end){
      while(pos<end&&/\s|\//.test(source[pos]))pos++
@@ -916,9 +919,10 @@
  }
  const place143=el('dialog');place143.id='appPlacePhoto143';place143.setAttribute('aria-label','Place local photo in source');place143.style.cssText='width:min(730px,94vw);max-height:90dvh;overflow:auto;box-sizing:border-box'
  el('h2','Place local photo in source',place143)
- el('p','Choose a simple quoted HTML image src or a single background-image/background url() in a CSS stylesheet and a saved local photo. Review the exact source change. Complex tags, multiple CSS backgrounds and source strings/comments are not rewritten. Apply updates only the unsaved working copy; save the project draft to retain it.',place143)
+ el('p','Choose a simple quoted HTML image src or a single background-image/background url() in a CSS stylesheet and a saved local photo. Review the exact source change. Responsive picture/srcset sets, complex tags, multiple CSS backgrounds and source strings/comments need manual edits and are not rewritten. Apply updates only the unsaved working copy; save the project draft to retain it.',place143)
  const target143=el('select','',place143);target143.setAttribute('aria-label','Source image to replace')
  const asset143=el('select','',place143);asset143.setAttribute('aria-label','Local photo to place')
+ for(const field of [target143,asset143])field.style.cssText='display:block;width:100%;max-width:100%;min-width:0;min-height:44px;font-size:16px;margin:6px 0';
  const thumbnail143=el('img','',place143);thumbnail143.alt='Selected local project photo';thumbnail143.style.cssText='display:block;max-width:180px;max-height:100px;object-fit:contain;margin:8px 0'
  const before143=el('pre','',place143);before143.setAttribute('aria-label','Current image tag')
  const after143=el('pre','',place143);after143.setAttribute('aria-label','Proposed image tag')
@@ -926,6 +930,7 @@
  const status143=el('p','',place143);status143.setAttribute('role','status')
  const apply143=el('button','Apply photo to working source',place143),cancel143=el('button','Cancel photo placement',place143)
  apply143.type=cancel143.type='button';cancel143.onclick=()=>place143.close();document.body.append(place143)
+ css.textContent+='#appPlacePhoto143{overflow-x:hidden;overflow-wrap:anywhere}#appPlacePhoto143 select{box-sizing:border-box}#appPlacePhoto143 button{min-height:44px;max-width:100%}@media(max-width:700px){#appPlacePhoto143[open]{position:fixed!important;inset:var(--phoneY,0px) 0 auto!important;width:100%!important;height:var(--phoneH,100dvh)!important;max-width:none!important;max-height:none!important;margin:0!important;border:0!important;border-radius:0!important;padding:calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom))!important}#appPlacePhoto143 button{display:block;width:100%;margin-top:6px}}';
  let placement143=null
  function updatePlacement143(){
   const p=placement143;if(!p)return

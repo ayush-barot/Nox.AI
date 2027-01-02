@@ -140,8 +140,8 @@
    const htmlImages=[...t.content.querySelectorAll('img')],counts191=new Map();
    for(const im of htmlImages){const raw=im.getAttribute('src');counts191.set(raw,(counts191.get(raw)||0)+1)}
    for(const im of htmlImages){
-    const raw=im.getAttribute('src'),matches=raw!==null&&!im.hasAttribute('srcset')&&counts191.get(raw)===1?supported191.filter(x=>!x.kind&&x.path===path&&x.value===raw):[];
-    ref(path,raw,'HTML image',matches.length===1?exact191(matches[0]):null)
+    const raw=im.getAttribute('src'),picture193=!!im.closest('picture'),matches=raw!==null&&!picture193&&!im.hasAttribute('srcset')&&counts191.get(raw)===1?supported191.filter(x=>!x.kind&&x.path===path&&x.value===raw):[];
+    ref(path,raw,picture193?'HTML picture fallback (alternate responsive sources not checked; review manually)':'HTML image',matches.length===1?exact191(matches[0]):null)
    }
    for(const st of t.content.querySelectorAll('style'))css(path,st.textContent,'Inline CSS background')
    for(const st of t.content.querySelectorAll('[style]'))css(path,'x{'+st.getAttribute('style')+'}','Style attribute background')
