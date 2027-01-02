@@ -234,3 +234,5 @@ jobs:
         run: |
           node tests/github-secret-guard197.mjs
           python tests/github-secret-guard197.py
+      - name: Verify bounded gallery thumbnails and original photo integrity
+        run: python tests/image-gallery-thumbnail198.py

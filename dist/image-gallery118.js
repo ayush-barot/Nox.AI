@@ -225,6 +225,27 @@
   }
   D.close();if(mobile())sidebar(true)
  }
+ // Grid cards display bounded local thumbnails, not decoded full-size originals.
+ // All view/download/attach/adjust/project actions keep the original saved blob.
+ let thumbnailActive198=0;const thumbnailWait198=[];
+ async function thumbnail198(blob,valid){
+  if(thumbnailActive198>=2)await new Promise(resolve=>thumbnailWait198.push(resolve));
+  else thumbnailActive198++;
+  try{if(!valid())return null;return await thumbnailDecode198(blob)}
+  finally{const next=thumbnailWait198.shift();if(next)next();else thumbnailActive198--}
+ }
+ async function thumbnailDecode198(blob){
+  if(!blob.size||blob.size>10000000)throw Error('Image exceeds thumbnail limit.');
+  const source=await decodePhoto187(blob);
+  try{
+   const limit=mobile()?384:512,scale=Math.min(1,limit/Math.max(source.width,source.height));
+   if(scale===1&&blob.type!=='image/gif')return blob;
+   const canvas=canvas35(source.width*scale,source.height*scale),ctx=canvas.getContext('2d');
+   if(!ctx)throw Error('Thumbnail canvas unavailable.');
+   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(source.image,0,0,canvas.width,canvas.height);
+   return await blob35(canvas,'image/png');
+  }finally{source.close()}
+ }
  async function render(){
   const ticket=++revision;purge();grid.replaceChildren();selected.clear();unavailable=0;recovery.hidden=true;updateSelection()
   if(projectPick152&&!projectPick152.valid()){D.close();return}
@@ -245,16 +266,24 @@
    unavailable++;recovery.hidden=!!projectPick152
    recoveryText.textContent=unavailable+' image'+(unavailable===1?'':'s')+' on this page unavailable here. Cloud sync transfers chat history, not original photo files. On your previous device, export chats with images; on this device, restore missing originals from that ZIP. Existing files, including unreadable ones, are not overwritten.'
   }
-  // Three concurrent reads, bounded page. A changed filter closes old object URLs.
-  for(let i=0;i<work.length;i+=3){
-   await Promise.all(work.slice(i,i+3).map(async({item,place,bar,card})=>{
+  // Two concurrent decodes. A changed filter stops queued work and revokes old URLs.
+  for(let i=0;i<work.length;i+=2){
+   if(ticket!==revision||!D.open)return;
+   await Promise.all(work.slice(i,i+2).map(async({item,place,bar,card})=>{
     let blob
     try{blob=await imageGet32(item.id)}catch{}
     if(ticket!==revision||!D.open)return
     if(!(blob instanceof Blob)||!/^image\/(png|jpeg|gif|webp)$/.test(blob.type)){place.textContent='Image unavailable on this device';missing();return}
-    const u=URL.createObjectURL(blob);urls.push(u)
+    let preview;
+    try{preview=await thumbnail198(blob,()=>ticket===revision&&D.open)}catch{
+     if(ticket===revision&&D.open){place.textContent='Image preview unavailable';missing();
+      if(!projectPick152&&blob.size)button('Download original',()=>downloadImage35(blob,item.id),bar)}
+     return
+    }
+    if(ticket!==revision||!D.open||!preview)return
+    const u=URL.createObjectURL(preview);urls.push(u)
     place.replaceChildren();const thumb=button('',()=>view(blob,item),place);thumb.setAttribute('aria-label','View '+item.kind.toLowerCase()+' image')
-    const img=make('img','',thumb);img.alt=item.kind+' image';img.loading='lazy';img.src=u
+    const img=make('img','',thumb);img.alt=item.kind+' image';img.loading='lazy';img.decoding='async';img.src=u
     img.onerror=()=>{if(ticket===revision){thumb.remove();place.textContent='Image could not be decoded';missing()}}
     if(projectPick152){
      const pick=projectPick152,choose=button('Use in project',()=>{
